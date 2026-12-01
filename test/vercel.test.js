@@ -109,6 +109,31 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     assert.match(rewrittenAdmin.body.toString('utf8'), /Admin sign in/);
     console.log('  ok  Vercel __p rewrite restores /api/health and /admin paths');
 
+    // Simulate Vercel's non-writable req.url getter/setter
+    {
+      const req = new http.IncomingMessage();
+      req.method = 'GET';
+      req.headers = { host: 'blueflame.vercel.app', 'x-forwarded-proto': 'https' };
+      Object.defineProperty(req, 'url', { get: () => '/api/index.js?__p=%2Fapi%2Fhealth&path=health', set() {} });
+      const roRes = await new Promise((resolve, reject) => {
+        const chunks = [], rh = {};
+        const r = {
+          req, statusCode: 200, headersSent: false,
+          setHeader(k, v) { rh[k.toLowerCase()] = v; },
+          getHeader(k) { return rh[k.toLowerCase()]; },
+          writeHead(c, h = {}) { r.statusCode = c; for (const [k, v] of Object.entries(h)) rh[k.toLowerCase()] = v; r.headersSent = true; },
+          write(c) { chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); return true; },
+          once() {},
+          end(c) { if (c) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)); resolve({ status: r.statusCode, body: Buffer.concat(chunks) }); }
+        };
+        Promise.resolve(handler(req, r)).catch(reject);
+        req.push(null);
+      });
+      assert.equal(roRes.status, 200);
+      assert.equal(JSON.parse(roRes.body.toString('utf8')).ok, true);
+      console.log('  ok  Vercel handler works even when req.url is read-only');
+    }
+
     const loginRes = await callHandler(handler, {
       method: 'POST',
       url: '/api/auth/login',
