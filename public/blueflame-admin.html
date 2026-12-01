@@ -1831,10 +1831,13 @@ async function boot(){
  if(BACK){document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":"Data saved on your server";$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;$("hdtag").textContent="Connected";
   $("v_mod").querySelector("p").textContent='Reports from guests ("This isn\'t me", "Remove my photo").';
   document.querySelector("#up small").textContent="Photos upload to your server. Faces are found inside your browser, and your camera originals are never touched.";
-  Object.assign(INFO.cld,{tag:"Working here",c:"ok",st:"Photos are stored on your server, private and per event.",note:"Files live in the data/photos folder next to server.js."});
+  const gn=document.querySelector("#v_guest > p:last-of-type");if(gn)gn.textContent="Saved per event in your database and served live to guests on /live and /e/<token>.";
+  const u3=document.querySelector("#v_photos .cd ol li:nth-child(3)");if(u3)u3.textContent="Run watch-folder.js or use Camera Connect to point to that folder.";
+  Object.assign(INFO.cld,{tag:"Working here",c:"ok",st:"Photos are stored on your server, private and per event.",note:"Files live in PostgreSQL / S3 or the data/photos folder next to server.js."});
   Object.assign(INFO.ai,{tag:"Working here",c:"ok",st:"Faces are found in your browser while you upload. The server keeps only numeric face codes.",note:"Matching is probabilistic and never 100% accurate."});
   Object.assign(INFO.mat,{tag:"Working here",c:"ok",st:"The server compares the guest's face code with the event index.",note:"Strictness is set per event on the Guest page screen."});
-  Object.assign(INFO.upl,{tag:"Manual upload",c:"ok",st:"Drag photos onto the Photos page. A folder-watching uploader is a future add-on.",note:"Your camera originals are never deleted."});
+  Object.assign(INFO.upl,{tag:"Working here",c:"ok",st:"Use watch-folder.js or manual upload on the Photos page.",note:"Your camera originals are never deleted."});
+  Object.assign(INFO.dl,{tag:"Working here",c:"ok",st:"Guests preview and download their matched photos.",note:"Guests open /live or /e/<token> for live matching and downloads."});
   try{const me=await api("GET","/api/auth/me");if(me.email){authed=true;await afterLogin()}}catch(e){}}
  route()}
 boot();

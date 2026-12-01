@@ -1579,12 +1579,12 @@ async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
 /* ---------- static files (public/) ---------- */
 const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream' };
 const s3Csp = s3Store && s3Store.endpointOrigin ? ' ' + s3Store.endpointOrigin : '';
-const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://picsum.photos https://*.picsum.photos https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com${s3Csp}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com${s3Csp}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SC = new Map();
 
 function resolveStaticFile(pn) {
-  const adminHtml = fs.existsSync(path.join(PUB, 'blueflame-admin.html')) ? 'blueflame-admin.html' : 'vowlens-admin.html';
-  const guestHtml = fs.existsSync(path.join(PUB, 'vowlens.html')) ? 'vowlens.html' : 'blueflame.html';
+  const adminHtml = 'blueflame-admin.html';
+  const guestHtml = 'vowlens.html';
   if (pn === '/') {
     if (APP_MODE === 'guest' || (APP_MODE === 'both' && ROOT_IS_GUEST)) return guestHtml;
     return adminHtml;

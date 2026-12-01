@@ -8,6 +8,4 @@ data/
 .vowlens-watch-state.json
 start.bat
 start-mobile.bat
-public/vowlens-admin.html
-public/blueflame.html
 .vercel

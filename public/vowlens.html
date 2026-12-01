@@ -467,6 +467,7 @@ async function bootLive(){
     const hz = await gapi("GET","/api/health").catch(()=>null);
     if(!hz) return;
     HEALTH = hz;
+    document.body.classList.add("live");
 
     if(!TOKEN){
       const act = await gapi("GET","/api/events/active").catch(()=>({events:[]}));
