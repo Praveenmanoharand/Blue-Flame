@@ -1629,7 +1629,15 @@ function serveStatic(req, res, pn) {
 }
 
 async function handle(req, res, overrideUrl) {
-  const u = new URL(overrideUrl || req.url, 'http://x'), pn = u.pathname;
+  let u = new URL(overrideUrl || req.url || '/', 'http://x');
+  const __p = u.searchParams.get('__p');
+  if (__p) {
+    u.searchParams.delete('__p');
+    u.searchParams.delete('path');
+    const qs = u.searchParams.toString();
+    u = new URL((__p.startsWith('/') ? __p : '/' + __p) + (qs ? '?' + qs : ''), 'http://x');
+  }
+  const pn = u.pathname;
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
   let kvErr = null;
   try {
@@ -1652,7 +1660,7 @@ async function handle(req, res, overrideUrl) {
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
     catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message }); console.error(e); return send(res, 500, { error: 'server error' }); }
   }
-  send(res, 404, { error: 'not found' });
+  send(res, 404, IS_VERCEL ? { error: 'not found', v: 'd3', pn, reqUrl: req.url, ov: overrideUrl || null } : { error: 'not found' });
 }
 
 let server = null;
