@@ -5,8 +5,14 @@
    - A guest's selfie never reaches the server; only its face code is sent, compared, and dropped.
    - Storage: local JSON/binary files by default; PostgreSQL (pgkv) & S3/R2 (s3) when configured. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), vm = require('vm');
-const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
 const IS_VERCEL = !!process.env.VERCEL;
+if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.env'))) {
+  for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
+    const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/.exec(line);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+  }
+}
+const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
 const APP_MODE = ['guest', 'admin', 'both'].includes((process.env.APP_MODE || '').toLowerCase()) ? process.env.APP_MODE.toLowerCase() : 'both';
 const ROOT_IS_GUEST = process.env.ROOT_IS_GUEST ? process.env.ROOT_IS_GUEST === '1' : IS_VERCEL;
 const GUEST_BASE = (process.env.PUBLIC_GUEST_URL || '').trim().replace(/\/+$/, '');
@@ -485,6 +491,7 @@ const rmFiles = id => {
   ['', '.t', '.w'].forEach(x => {
     try { fs.unlinkSync(path.join(PH, id + x)); } catch (e) { /* already gone */ }
     if (s3Store) s3Store.del(id + x).catch(() => {});
+    if (kvStore) kvStore.delBlob(id + x).catch(() => {});
   });
 };
 
@@ -815,7 +822,8 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   try { nm = decodeURIComponent(c.req.headers['x-filename'] || 'photo'); } catch (er) { /* keep default */ }
   const id = 'p_' + rid(8);
   if (s3Store) await s3Store.put(id, buf);
-  if (!IS_VERCEL || !s3Store) await fs.promises.writeFile(path.join(PH, id), buf);
+  else if (kvStore && IS_VERCEL) await kvStore.putBlob(id, buf);
+  if (!IS_VERCEL || (!s3Store && !kvStore)) await fs.promises.writeFile(path.join(PH, id), buf);
   const out = await mutateDb(() => {
     const evNow = getEv(c.p.id);
     if (!evNow) throw new HE(404, 'no such event');
@@ -866,7 +874,8 @@ for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth:
   if (mimeOf(buf) !== 'image/jpeg') throw new HE(415, 'JPEG only');
   const suf = (k === 'thumb' ? '.t' : '.w');
   if (s3Store) await s3Store.put(p0.id + suf, buf);
-  if (!IS_VERCEL || !s3Store) await fs.promises.writeFile(path.join(PH, p0.id + suf), buf);
+  else if (kvStore && IS_VERCEL) await kvStore.putBlob(p0.id + suf, buf);
+  if (!IS_VERCEL || (!s3Store && !kvStore)) await fs.promises.writeFile(path.join(PH, p0.id + suf), buf);
   await mutateDb(() => {
     const p = getPh(c.p.pid);
     if (!p) throw new HE(404, 'no such photo');
@@ -948,6 +957,15 @@ async function servePhoto(c, p, k, name, dl, quality) {
         return;
       }
     } catch (err) {}
+  }
+  if (kvStore) {
+    const buf = await kvStore.getBlob(f).catch(() => null);
+    if (buf) {
+      h['Content-Length'] = buf.length;
+      c.res.writeHead(200, h);
+      c.res.end(buf);
+      return;
+    }
   }
   throw new HE(404, 'file missing');
 }
@@ -1142,7 +1160,8 @@ route('POST', '/api/connect/sessions/:id/photo', { adminOnly: 1 }, async c => {
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
   const fname = 'test_' + c.p.id + '.jpg';
   if (s3Store) await s3Store.put(fname, buf);
-  if (!IS_VERCEL || !s3Store) await fs.promises.writeFile(path.join(PH, fname), buf);
+  else if (kvStore && IS_VERCEL) await kvStore.putBlob(fname, buf);
+  if (!IS_VERCEL || (!s3Store && !kvStore)) await fs.promises.writeFile(path.join(PH, fname), buf);
   const s = await mutateDb(() => {
     const sess = db.connectSessions && db.connectSessions[c.p.id];
     if (!sess) throw new HE(404, 'no such session');
@@ -1166,6 +1185,14 @@ route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async
     if (obj && obj.stream) {
       c.res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache', ...SEC });
       obj.stream.pipe(c.res);
+      return;
+    }
+  }
+  if (kvStore) {
+    const buf = await kvStore.getBlob(fname).catch(() => null);
+    if (buf) {
+      c.res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': buf.length, 'Cache-Control': 'no-cache', ...SEC });
+      c.res.end(buf);
       return;
     }
   }
@@ -1410,10 +1437,10 @@ route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c 
   const files = [];
   for (let i = 0; i < selPhotos.length; i++) {
     const p = selPhotos[i];
-    const useW = (quality === 'compressed' || (!fs.existsSync(path.join(PH, p.id)) && !s3Store)) && p.w;
+    const useW = (quality === 'compressed' || (!fs.existsSync(path.join(PH, p.id)) && !s3Store && !kvStore)) && p.w;
     const keyName = p.id + (useW ? '.w' : '');
     const filePath = path.join(PH, keyName);
-    if (fs.existsSync(filePath) || s3Store) {
+    if (fs.existsSync(filePath) || s3Store || kvStore) {
       const safeName = `${String(i + 1).padStart(3, '0')}_${p.name.replace(/[^\w.\- ]/g, '_')}`;
       files.push({ name: safeName, path: filePath, s3Key: keyName });
     }
@@ -1519,6 +1546,9 @@ async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
     } else if (s3Store && f.s3Key) {
       const obj = await s3Store.open(f.s3Key);
       if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream });
+    } else if (kvStore && f.s3Key) {
+      const buf = await kvStore.getBlob(f.s3Key).catch(() => null);
+      if (buf) streams.push({ name: f.name, open: async function* () { yield buf; } });
     }
   }
   if (!streams.length) throw new HE(404, 'photo files missing');

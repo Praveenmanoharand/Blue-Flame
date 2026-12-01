@@ -3,10 +3,11 @@
    so Postgres gives you durability, backups and managed hosting, with advisory locking for serverless concurrency. */
 module.exports.open = async url => {
   let pg; try { pg = require('pg'); } catch (e) { throw new Error('DATABASE_URL is set but the "pg" package is missing. Run: npm install pg'); }
-  const useSsl = process.env.PGSSL === '1' || /sslmode=require/i.test(url) || (process.env.VERCEL && !/localhost|127\.0\.0\.1/.test(url));
+  const useSsl = process.env.PGSSL === '1' || (!/sslmode=disable/i.test(url) && !/localhost|127\.0\.0\.1/.test(url));
   const pool = new pg.Pool({ connectionString: url, max: 4, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
   try {
     await pool.query('create table if not exists vl_kv (k text primary key, v bytea not null, updated timestamptz default now())');
+    await pool.query('create table if not exists vl_blobs (k text primary key, v bytea not null, created timestamptz default now())');
   } catch (err) {
     await pool.end().catch(() => {});
     if (!err.message && Array.isArray(err.errors) && err.errors.length) {
@@ -32,6 +33,9 @@ module.exports.open = async url => {
       return r.rows[0] ? Number(r.rows[0].ts) || Date.now() : Date.now();
     },
     async del(k) { await pool.query('delete from vl_kv where k=$1', [k]); },
+    async putBlob(k, buf) { await pool.query('insert into vl_blobs (k, v) values ($1, $2) on conflict (k) do update set v = excluded.v', [k, buf]); },
+    async getBlob(k) { const r = await pool.query('select v from vl_blobs where k=$1', [k]); return r.rows[0] ? r.rows[0].v : null; },
+    async delBlob(k) { await pool.query('delete from vl_blobs where k=$1', [k]); },
     async withLock(fn, lockId = 42819) {
       const client = await pool.connect();
       try {

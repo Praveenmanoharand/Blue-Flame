@@ -6,12 +6,12 @@
 - **Client Album Proofing**: `https://<your-app>.vercel.app/proof/<token>`
 - **Admin Dashboard (Private)**: `https://<your-app>.vercel.app/admin`
 
-## 1. Create Free Storage
-1. **PostgreSQL (Neon)**: Create a free Neon Postgres project (or add Neon from Vercel Marketplace) and copy `DATABASE_URL`.
-2. **Cloudflare R2 (Photo Storage)**:
-   - Create an R2 bucket (e.g., `blueflame-photos`).
-   - Create an R2 API Token (Object Read & Write) and copy `S3_ACCESS_KEY`, `S3_SECRET_KEY`, and your S3 endpoint (`https://<account_id>.r2.cloudflarestorage.com`).
-   - In **R2 Bucket -> Settings -> CORS Policy**, allow `GET` and `PUT` from your Vercel URL (`https://<your-app>.vercel.app`):
+## 1. Storage Setup (Supabase Postgres Ready)
+1. **PostgreSQL (`DATABASE_URL`)**: Connected to your Supabase / Neon Postgres database (`vl_kv` for events/face codes and `vl_blobs` as built-in photo storage fallback).
+2. **Cloudflare R2 (Optional Upgrade for Full-Res >4.5 MB DSLR Originals)**:
+   - Without `S3_*`, photos automatically fall back to 1600px web JPEGs stored in Postgres `vl_blobs` (so everything works immediately on Vercel!).
+   - To store unlimited 25 MB originals with zero egress fees, create an R2 bucket (e.g., `blueflame-photos`), create an R2 API Token (Object Read & Write), and add `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION=auto`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+   - In **R2 Bucket -> Settings -> CORS Policy**, allow `GET`, `PUT`, `HEAD` from your Vercel URL (`https://<your-app>.vercel.app`):
      ```json
      [
        {

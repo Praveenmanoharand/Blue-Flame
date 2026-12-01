@@ -1773,7 +1773,8 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
        return comp?comp.photo.id:null;
       }
      }
-     const r=await fetch("/api/events/"+ev.id+"/photos",{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(f.name)},body:f});if(r.status===409)return null;if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"upload failed")}return(await r.json()).photo.id;
+      const payload = (!HEALTH.s3 && HEALTH.vercel && f.size > (HEALTH.maxDirectUpload || 4e6)) ? pr.web : f;
+      const r=await fetch("/api/events/"+ev.id+"/photos",{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(f.name)},body:payload});if(r.status===409)return null;if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"upload failed")}return(await r.json()).photo.id;
     })();
     const [pid,fc]=await Promise.all([upl,lockDet(()=>detectFaces(pr.canvas)).catch(()=>null)]);
     if(!pid){dup++;st("Duplicate, skipped");return}
