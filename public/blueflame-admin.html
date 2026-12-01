@@ -479,6 +479,58 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 .cx-pu{transform-box:fill-box;transform-origin:center;animation:cxu 1.8s ease-in-out infinite}@keyframes cxu{50%{transform:scale(1.14)}}
 @media(prefers-reduced-motion:reduce){.cx-pk,.cx-wv{opacity:1}.cx-rp{opacity:.5}}
 @keyframes cxsw{to{transform:rotate(360deg)}}.cx-sw{transform-origin:100px 100px;animation:cxsw 3s linear infinite}
+
+/* ===== QR codes page ===== */
+.tag.ok{background:rgba(46,160,90,.16);color:#1e8a4c}.tag.wn{background:rgba(217,130,20,.16);color:#a8620c}
+@media(prefers-color-scheme:dark){.tag.ok{color:#5fe39a}.tag.wn{color:#f0b35a}}
+.tag .dt{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.qrp{padding:28px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:center}
+.qrp-cw{display:flex;flex-direction:column;align-items:center;gap:10px}
+.qrp-code{width:240px;aspect-ratio:1;background:#fff;border-radius:24px;padding:14px;box-shadow:0 10px 28px rgba(40,30,90,.18);display:grid;place-items:center;overflow:hidden}
+.qrp-code img{width:100%!important;height:auto!important;display:block}.qrp-code canvas{display:none!important}
+.qrp-code .qe{color:#555;font-size:12px;text-align:center;padding:10px}
+.qrp-cap{font-size:12px;color:var(--ink2);font-weight:600}
+.qrp-body{min-width:0;display:flex;flex-direction:column;gap:14px}
+.qrp-top{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.qrp-body h3{margin:0;font-size:26px}
+.qrp-body>p{margin:0;font-size:14px;color:var(--ink2);line-height:1.55;max-width:560px}
+.qrp-url{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:var(--in);box-shadow:inset 0 0 0 1px rgba(91,77,208,.2);min-width:0}
+.qrp-url .lk{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+.qrp-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.qrp-acts .gb{width:100%;white-space:nowrap}
+.qrp-tip{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:18px;border:1px dashed rgba(91,77,208,.35);font-size:13px;line-height:1.5;color:var(--ink2)}
+.qrp-tip svg{flex:none;margin-top:2px;color:var(--ac)}.qrp-tip b{color:var(--ink)}
+.qr-sh{margin:30px 2px 14px}.qr-sh h2{margin:0 0 4px;font-size:22px}.qr-sh p{margin:0;color:var(--ink2);font-size:14px;line-height:1.5}
+.qr-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.qev{padding:18px 20px;margin-bottom:14px;display:flex;flex-direction:column;gap:10px;cursor:pointer}
+.qev.sel{outline:2px solid var(--ac);outline-offset:-2px}.qev.rev .lk{text-decoration:line-through;opacity:.6}
+.qev-h{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.qev-n{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-width:0}.qev-n h3{margin:0;font-size:19px;overflow-wrap:anywhere}
+.qev .lk{margin:0}
+.qev-a{display:flex;gap:8px;flex-wrap:wrap}
+.qrs{padding:24px;text-align:center;position:sticky;top:20px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.qrs small{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.qrs h3{margin:0;font-size:20px;overflow-wrap:anywhere}
+.qrs #qrbox{margin:4px 0;padding:14px;width:248px;min-height:248px;display:grid;place-items:center}
+.qrs #qrbox:empty{display:none}.qrs .lk{margin:0;max-width:100%}.qrs .lk:empty{display:none}
+.qrs .row{justify-content:center;width:100%}.qrs select.in{max-width:220px}
+@media(max-width:960px){.qr-grid{grid-template-columns:1fr}.qrs{position:static}}
+@media(max-width:720px){.qrp{grid-template-columns:1fr;justify-items:center;padding:22px;gap:22px}.qrp-code{width:min(240px,68vw)}.qrp-body{width:100%}.qrp-body h3{font-size:22px}}
+/* ===== Downloads ===== */
+.dllg{display:flex;gap:14px;font-size:12px;font-weight:600;color:var(--ink2)}.dllg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.dllg .s,.hb-f .s{background:var(--ac)}.dllg .z,.hb-f .z{background:var(--zp,#b9b0f2)}
+@media(prefers-color-scheme:dark){:root{--zp:#4a3f8f}}
+.hbars{display:flex;flex-direction:column;gap:14px}
+.hb{display:grid;grid-template-columns:minmax(70px,150px) minmax(0,1fr) 44px;gap:14px;align-items:center;font-size:14px}
+.hb-n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hb-t{height:14px;border-radius:99px;background:rgba(91,77,208,.12);overflow:hidden}
+.hb-f{height:100%;display:flex;border-radius:99px;overflow:hidden;transition:width .8s var(--sp);min-width:0}.hb-f i{display:block;height:100%}
+.hb b{text-align:right;font:600 16px "Outfit",system-ui,sans-serif}
+.hb-e{margin:2px 0 0;font-size:13px;color:var(--ink2);text-align:center}
+.lgl li.dlr{align-items:center;padding-top:12px;border-top:1px solid rgba(91,77,208,.14)}.lgl li.dlr:first-child{border-top:0;padding-top:0}
+.dlr-n{display:flex;gap:10px;align-items:center;min-width:0}.dlr-n b{overflow-wrap:anywhere}
+.dlr-m{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px}
+@media(max-width:560px){.hb{grid-template-columns:70px minmax(0,1fr) 36px;gap:10px}}
 </style>
 </head>
 <body data-r="home">
@@ -550,7 +602,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
 <div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
-<div class="vw" id="v_overview"><div id="permanentBannerCard" style="margin-bottom:22px"></div><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
+<div class="vw" id="v_overview"><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
 <div class="vw" id="v_events"><div class="row r" style="margin-bottom:18px"><button class="gb pr" id="ne">+ New event</button></div><div id="evl"></div></div>
 <div class="vw" id="v_proofing">
   <div class="row" style="margin-bottom:16px;justify-content:space-between;flex-wrap:wrap;gap:12px">
@@ -656,8 +708,13 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <ul class="upq" id="upq"></ul><div class="phg" id="phg"></div><div id="ph_mw" class="row" style="justify-content:center;margin:12px 0"></div>
 <div class="lg soft cd" style="margin-top:22px"><h3 class="pf" style="margin:0 0 10px">Live upload: Canon EOS M50 Mark II</h3><ol class="lgl" style="padding-left:20px;list-style:decimal"><li>Install Canon Image Transfer Utility 2 on your laptop and pair the camera over Wi-Fi.</li><li>Choose a watch folder for incoming JPEGs.</li><li>Run the BlueFlame Uploader and point it to that folder (coming with the backend).</li><li>Photos appear here a short while later. Tested combinations will be documented; other cameras are not guaranteed.</li></ol></div></div>
 <div class="vw" id="v_connect"><div id="cx"></div></div>
-<div class="vw" id="v_qr"><div id="permanentBannerCardQr" style="margin-bottom:20px"></div><p style="color:var(--ink2);margin:0 0 18px;font-size:14px">QR is a locator, not proof of identity. Set your guest page URL in Settings before printing.</p><div class="two" style="align-items:start"><div id="qrl"></div><div class="lg soft cd" style="text-align:center;position:sticky;top:20px"><h3 class="pf" style="margin:0" id="qrt"></h3><div id="qrbox"></div><div class="row" style="justify-content:center;margin-bottom:12px"><select class="in" id="q_t" style="max-width:200px"><option value="poster">A4 poster</option><option value="tent">Table tent</option><option value="card">Business card</option></select></div><div class="row" style="justify-content:center"><button class="gb pr" id="q_pr">Print</button><button class="gb" id="q_png">Download PNG</button></div></div></div></div>
-<div class="vw" id="v_downloads"><div class="g g4" id="dlk" style="margin-bottom:18px"></div><div class="lg soft cd" style="margin-bottom:18px"><h3 class="pf" style="margin:0 0 16px">Downloads this week <span class="tag">DEMO</span></h3><div class="bars" id="bars"></div></div><div class="lg soft cd"><div class="row" style="justify-content:space-between;margin-bottom:12px"><h3 class="pf" style="margin:0">By event</h3><button class="gb sm" id="dcsv">Export CSV</button></div><ul class="lgl" id="dtb"></ul></div></div>
+<div class="vw" id="v_qr"><div id="permanentBannerCardQr"></div>
+<div class="qr-sh"><h2 class="pf">Event QR codes</h2><p>One private link per event or function. A QR is a locator, not proof of identity. Set your guest page URL in Settings before printing.</p></div>
+<div class="qr-grid"><div id="qrl"></div>
+<aside class="lg soft qrs"><small>Selected event</small><h3 class="pf" id="qrt"></h3><div id="qrbox"></div><p class="lk" id="qrurl"></p>
+<select class="in" id="q_t" aria-label="Print layout"><option value="poster">A4 poster</option><option value="tent">Table tent</option><option value="card">Business card</option></select>
+<div class="row"><button class="gb pr" id="q_pr">Print</button><button class="gb" id="q_png">Download PNG</button></div></aside></div></div>
+<div class="vw" id="v_downloads"><div class="g g4" id="dlk" style="margin-bottom:18px"></div><div class="lg soft cd" style="margin-bottom:18px"><div class="row" style="justify-content:space-between;margin-bottom:18px"><h3 class="pf" id="dlh" style="margin:0">Downloads this week <span class="tag">DEMO</span></h3><div class="dllg" id="dllg"></div></div><div class="bars" id="bars"></div></div><div class="lg soft cd"><div class="row" style="justify-content:space-between;margin-bottom:14px"><h3 class="pf" style="margin:0">By event</h3><button class="gb sm" id="dcsv">Export CSV</button></div><ul class="lgl" id="dtb"></ul></div></div>
 <div class="vw" id="v_mod"><p style="color:var(--ink2);margin:0 0 18px;font-size:14px">Reports from guests ("This isn't me", "Remove my photo"). Sample reports below are DEMO.</p><div id="modl"></div><div class="lg soft cd" style="margin-top:8px"><h3 class="pf" style="margin:0 0 12px">Action log</h3><ul class="lgl" id="mlog"></ul></div></div>
 <div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com/e/"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% storage</label></div>
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Retention <span class="tag">UI only</span></h3><label class="f">Originals<select class="in" id="s_orig"><option>30 days after event</option><option>90 days after event</option><option>1 year after event</option><option>Until I delete</option></select></label><label class="f">Guest selfies<select class="in" id="s_ref"><option>Delete right after matching</option><option>1 hour</option><option>24 hours</option></select></label><label class="f">ZIP files<select class="in" id="s_zip"><option>24 hours</option><option>7 days</option></select></label></div></div>
@@ -1195,78 +1252,102 @@ $("l_demo").onclick=()=>{$("l_e").value=DEMO_ADMIN.email;$("l_p").value=DEMO_ADM
 $("lo").onclick=()=>{if(BACK)return bLogout();authed=false;toast("Signed out");nav("/")};
 
 /* ===== permanent banner qr + high res generator ===== */
-async function downloadPermanentQrPng(size = 3000) {
-  try {
-    toast("Generating 3000px high-res PNG...");
-    const res = await fetch('/api/qr/permanent.svg');
-    if (!res.ok) throw new Error("Could not load vector QR");
-    const svgText = await res.text();
-    const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, size, size);
-      ctx.drawImage(img, 0, 0, size, size);
-      URL.revokeObjectURL(url);
-      const a = document.createElement('a');
-      a.download = 'blueflame-permanent-banner-3000px.png';
-      a.href = canvas.toDataURL('image/png');
-      a.click();
-      toast("3000px PNG downloaded!");
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); toast("Error rendering QR image"); };
-    img.src = url;
-  } catch (err) { toast("Download error: " + err.message); }
+function permLiveUrl(){
+  let o="";
+  try{
+    if(BACK&&GUEST_ORIGIN)o=new URL(GUEST_ORIGIN).origin;
+    if(!o){const b=(SET&&SET.base)||ST.get("vl_settings",{}).base||"";if(b)o=new URL(b).origin}
+    if(!o&&location.protocol!=="file:")o=location.origin;
+    if(!o&&typeof GUEST_BASE==="string")o=new URL(GUEST_BASE).origin;
+  }catch(e){}
+  return (o||"").replace(/\/+$/,"")+"/live";
+}
+function qrMatrix(text){
+  if(!window.QRCode)throw new Error("QR library not loaded");
+  const d=document.createElement("div"),q=new QRCode(d,{text,width:64,height:64,correctLevel:QRCode.CorrectLevel.M}),m=q._oQRCode;
+  return {n:m.getModuleCount(),on:(r,c)=>m.isDark(r,c)};
+}
+function qrToCanvas(text,size){
+  const {n,on}=qrMatrix(text),pad=4,cell=Math.floor(size/(n+pad*2)),px=cell*(n+pad*2),off=0;
+  const c=document.createElement("canvas");c.width=c.height=size;const x=c.getContext("2d");
+  x.fillStyle="#fff";x.fillRect(0,0,size,size);x.fillStyle="#000";
+  const o=Math.floor((size-px)/2)+cell*pad;
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(on(r,k))x.fillRect(o+k*cell,o+r*cell,cell,cell);
+  return c;
+}
+function qrToSvg(text){
+  const {n,on}=qrMatrix(text),pad=4,t=n+pad*2;let p="";
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(on(r,k))p+=`M${k+pad} ${r+pad}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
+}
+function saveBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function downloadPermanentQrSvg(){
+  try{
+    let svg="";
+    if(BACK){try{const r=await fetch("/api/qr/permanent.svg");if(r.ok)svg=await r.text()}catch(e){}}
+    if(!svg)svg=qrToSvg(permLiveUrl());
+    saveBlob(new Blob([svg],{type:"image/svg+xml"}),"blueflame-permanent-banner-qr.svg");
+    toast("Banner QR (SVG) downloaded");
+  }catch(err){toast("Download error: "+err.message)}
+}
+async function downloadPermanentQrPng(size=3000){
+  try{
+    toast("Generating "+size+"px PNG…");
+    let canvas=null;
+    if(BACK){
+      try{
+        const r=await fetch("/api/qr/permanent.svg");
+        if(r.ok){
+          const url=URL.createObjectURL(new Blob([await r.text()],{type:"image/svg+xml;charset=utf-8"}));
+          const img=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url});
+          canvas=document.createElement("canvas");canvas.width=canvas.height=size;
+          const x=canvas.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,size,size);x.imageSmoothingEnabled=false;x.drawImage(img,0,0,size,size);
+          URL.revokeObjectURL(url);
+        }
+      }catch(e){canvas=null}
+    }
+    if(!canvas)canvas=qrToCanvas(permLiveUrl(),size);
+    canvas.toBlob(b=>{if(!b){toast("Could not create PNG");return}saveBlob(b,"blueflame-permanent-banner-"+size+"px.png");toast(size+"px PNG downloaded")},"image/png");
+  }catch(err){toast("Download error: "+err.message)}
 }
 
-function renderPermanentBannerCard(targetId = "permanentBannerCard") {
-  const el = $(targetId);
-  if (!el) return;
-  const liveEv = events.find(e => e.status === "Live" && !e.revoked);
-  const base = (SET && SET.base) || (window.BACK_SETTINGS && window.BACK_SETTINGS.base) || GUEST_ORIGIN || location.origin;
-  const liveUrl = `${base.replace(/\/+$/, '')}/live`;
-
-  el.innerHTML = `
-    <div class="lg soft cd" style="padding:18px;border:1px solid rgba(255,255,255,0.12);background:linear-gradient(135deg,rgba(255,255,255,0.05),rgba(255,255,255,0.01));box-shadow:0 8px 32px rgba(0,0,0,0.2)">
-      <div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;margin-bottom:14px">
-        <div style="flex:1;min-width:260px">
-          <div class="row" style="gap:8px;align-items:center;margin-bottom:4px">
-            <span style="font-size:18px">🏛️</span>
-            <h3 class="pf" style="margin:0;font-size:18px">Studio Permanent Banner QR</h3>
-            ${liveEv 
-              ? `<span class="tag" style="background:rgba(46,204,113,0.18);color:#2ecc71;border:1px solid rgba(46,204,113,0.3);font-weight:600">● Active: ${esc(liveEv.name)}</span>`
-              : `<span class="tag" style="background:rgba(243,156,18,0.18);color:#f39c12;border:1px solid rgba(243,156,18,0.3)">● No event is currently Live (scans show waiting screen)</span>`
-            }
-          </div>
-          <p style="margin:0;font-size:13px;color:var(--ink2);line-height:1.45">
-            Prints once on your studio banner, easel, or welcome stand. Always points to whichever event is currently <b>Live</b>.
-          </p>
-        </div>
-        <div class="row" style="gap:8px;flex-wrap:wrap">
-          <a class="gb sm pr" href="/api/qr/permanent.svg?download=1" target="_blank" download="blueflame-permanent-banner-qr.svg" title="Sharp vector for pull-up banner printing">
-            📥 Download Banner QR (.SVG)
-          </a>
-          <button class="gb sm" onclick="downloadPermanentQrPng(3000)" title="High-res 3000x3000px PNG for print shops">
-            🖼️ Download High-Res (.PNG 3000px)
-          </button>
-          <button class="gb sm" onclick="copyTxt('${liveUrl}')" title="Copy ${liveUrl}">
-            📋 Copy Banner Link
-          </button>
-          <a class="gb sm" href="${esc(liveUrl)}" target="_blank" rel="noopener">
-            ↗ Test Link
-          </a>
-        </div>
+function renderPermanentBannerCard(targetId="permanentBannerCard"){
+  const el=$(targetId);
+  if(!el)return;
+  const liveEv=events.find(e=>e.status==="Live"&&!e.revoked),liveUrl=permLiveUrl();
+  const ico=p=>`<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const I={dl:ico('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),img:ico('<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/>'),cp:ico('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 012-2h9"/>'),ext:ico('<path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 01-2 2H6a2 2 0 01-2-2V8a2 2 0 012-2h4"/>'),tip:ico('<path d="M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>')};
+  el.innerHTML=`<section class="lg soft qrp">
+    <div class="qrp-cw"><div class="qrp-code" id="permQrBox" aria-label="Permanent banner QR code"></div><span class="qrp-cap">Scan to test</span></div>
+    <div class="qrp-body">
+      <div class="qrp-top"><span class="tag">Studio banner</span>${liveEv
+        ?`<span class="tag ok"><span class="dt"></span>Active: ${esc(liveEv.name)}</span>`
+        :`<span class="tag wn"><span class="dt"></span>No event is Live. Scans show a waiting screen</span>`}</div>
+      <h3 class="pf">Studio Permanent Banner QR</h3>
+      <p>Print it once on your studio banner, easel or welcome stand. It always points to whichever event is currently <b>Live</b>.</p>
+      <div class="qrp-url"><span class="lk" title="${esc(liveUrl)}">${esc(liveUrl)}</span><button class="gb sm" id="pq_copy" type="button">${I.cp} Copy</button></div>
+      <div class="qrp-acts">
+        <button class="gb pr" id="pq_svg" type="button" title="Sharp vector for pull-up banner printing">${I.dl} Download SVG</button>
+        <button class="gb" id="pq_png" type="button" title="High-res 3000x3000px PNG for print shops">${I.img} Download PNG (3000px)</button>
+        <a class="gb" href="${esc(liveUrl)}" target="_blank" rel="noopener">${I.ext} Test link</a>
       </div>
-      <div class="row" style="background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);padding:10px 14px;border-radius:10px;font-size:12px;color:var(--ink2);align-items:center;gap:8px">
-        <span style="font-size:16px">💡</span>
-        <span style="flex:1"><b>Tip:</b> Print this QR code once on your pull-up banner or welcome board. Never change your domain once printed. When you mark any event <b>Live</b>, guests scanning your permanent banner automatically open that event!</span>
-      </div>
-    </div>`;
+      <div class="qrp-tip">${I.tip}<span><b>Tip:</b> Print this QR once and never change your domain afterwards. When you mark any event <b>Live</b>, guests scanning the banner open that event automatically.</span></div>
+    </div></section>`;
+  $("pq_svg").onclick=downloadPermanentQrSvg;
+  $("pq_png").onclick=()=>downloadPermanentQrPng(3000);
+  $("pq_copy").onclick=()=>copyTxt(liveUrl);
+  const box=$("permQrBox");
+  const local=(n=0)=>{
+    if(window.QRCode){try{new QRCode(box,{text:liveUrl,width:480,height:480,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});return}catch(e){}}
+    if(n<20)setTimeout(()=>{if(box.isConnected)local(n+1)},300);
+    else box.innerHTML='<div class="qe">QR library could not load. Check your internet connection.</div>';
+  };
+  if(BACK){
+    const im=new Image();im.alt="Permanent banner QR";
+    im.onload=()=>{box.innerHTML="";box.appendChild(im)};
+    im.onerror=()=>local();
+    im.src="/api/qr/permanent.svg?t="+Date.now();
+  }else local();
 }
 
 async function openFeedbackModal(ev) {
@@ -1349,7 +1430,6 @@ async function openFeedbackModal(ev) {
 
 /* ===== overview ===== */
 async function overview(){
- renderPermanentBannerCard();
  let st=null;if(BACK){try{st=await api("GET","/api/stats")}catch(e){}}const live=events.filter(e=>e.status==="Live").length,K=st?[["Total events",st.events,""],["Live events",st.live,""],["Photos uploaded",st.photos,fmtB(st.bytes)],["Faces indexed",st.faces,st.indexed+" of "+st.photos+" photos"],["Guest downloads",st.dl.single+st.dl.zip,st.dl.single+" single · "+st.dl.zip+" ZIP"],["Open reports",st.reportsOpen,""]]:[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","—","Needs backend"],["AI indexing","—","Needs backend"],["Guest downloads","—","Needs backend"],["Revenue","Coming Later",""]];
  $("kpis").innerHTML=K.map(k=>`<div class="lg soft kp hov"><small>${k[0]}</small><b${typeof k[1]==="number"?` data-n="${k[1]}"`:""}>${k[1]}</b><i>${k[2]||"&nbsp;"}</i></div>`).join("");document.querySelectorAll(".kp b[data-n]").forEach(cnt);
  if(!$("appFlow").dataset.on){$("appFlow").dataset.on=1;FL.push(createFlow($("appFlow"),{app:1}))}
@@ -1433,10 +1513,10 @@ $("ge").onclick=()=>{const a=document.createElement("a");a.href=URL.createObject
 /* ===== QR codes ===== */
 let qsel=0;const base=()=>{const b=(SET&&SET.base)||ST.get("vl_settings",{}).base||(BACK?(GUEST_ORIGIN||location.origin):"");return b?(b.replace(/\/+$/,"").endsWith("/e")?b.replace(/\/+$/,"")+"/":b.replace(/\/+$/,"")+"/e/"):GUEST_BASE};
 function renderQR(){renderPermanentBannerCard("permanentBannerCardQr");const L=$("qrl"),b=$("qrbox");b.innerHTML="";
- if(!events.length){L.innerHTML=`<div class="lg soft empty"><h3 class="pf">No links yet</h3><p>Create an event to generate its private guest link and QR.</p><button class="gb pr" data-go="events">Create event</button></div>`;$("qrt").textContent="";return}
+ if(!events.length){L.innerHTML=`<div class="lg soft empty"><h3 class="pf">No links yet</h3><p>Create an event to generate its private guest link and QR.</p><button class="gb pr" data-go="events">Create event</button></div>`;$("qrt").textContent="";$("qrurl").textContent="";return}
  if(qsel>=events.length)qsel=0;
- L.innerHTML=events.map((e,i)=>`<div class="lg soft ev${i===qsel?" sel":""}"><div><h3 class="pf">${esc(e.name)}</h3><p class="lk" style="${e.revoked?"text-decoration:line-through;opacity:.6":""}">${esc(base()+e.token)}</p></div><span class="tag">${e.revoked?"Revoked":"Active"}</span><div class="row"><button class="gb sm" data-q="s" data-i="${i}">Show QR</button><button class="gb sm" data-q="c" data-i="${i}">Copy</button>${e.revoked?"":`<button class="gb sm dg" data-q="r" data-i="${i}">Revoke</button>`}<button class="gb sm" data-q="g" data-i="${i}">Regenerate</button></div></div>`).join("");
- const e=events[qsel];$("qrt").textContent=e.name;
+ L.innerHTML=events.map((e,i)=>`<div class="lg soft qev${i===qsel?" sel":""}${e.revoked?" rev":""}" data-q="s" data-i="${i}"><div class="qev-h"><div class="qev-n"><h3 class="pf">${esc(e.name)}</h3>${e.status==="Live"&&!e.revoked?'<span class="tag ok">Live</span>':""}</div><span class="tag${e.revoked?" wn":""}">${e.revoked?"Revoked":"Active"}</span></div><p class="lk">${esc(base()+e.token)}</p><div class="qev-a"><button class="gb sm" data-q="s" data-i="${i}">Show QR</button><button class="gb sm" data-q="c" data-i="${i}">Copy link</button>${e.revoked?"":`<button class="gb sm dg" data-q="r" data-i="${i}">Revoke</button>`}<button class="gb sm" data-q="g" data-i="${i}">Regenerate</button></div></div>`).join("");
+ const e=events[qsel];$("qrt").textContent=e.name;$("qrurl").textContent=e.revoked?"":base()+e.token;
  if(e.revoked){b.innerHTML='<p style="color:#000;padding:30px">Link revoked</p>';return}
  if(!window.QRCode){b.innerHTML='<p style="color:#000;padding:20px;font-size:13px">QR library could not load. Check your internet connection.</p>';return}
  new QRCode(b,{text:base()+e.token,width:220,height:220,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M})}
@@ -1467,10 +1547,10 @@ function renderMod(){if(BACK)return bMod();$("modl").innerHTML=reps.map((r,i)=>`
 $("modl").onclick=e=>{if(BACK)return bModAct(e);const b=e.target.closest("[data-m]");if(!b)return;const r=reps[+b.dataset.i],k=b.dataset.m==="b";r.s=k?"Blocked":"Rejected";const m=(k?"Blocked from matching: ":"Rejected: ")+r.type;mlog.unshift(new Date().toLocaleTimeString()+" · "+m);logA(m);renderMod()};
 
 /* ===== Downloads ===== */
-function renderDl(){if(BACK)return bDl();$("dlk").innerHTML=["Single downloads","ZIP downloads","Failed downloads"].map(k=>`<div class="lg soft kp"><small>${k}</small><b>—</b><i>Needs backend</i></div>`).join("");
+function renderDl(){if(BACK)return bDl();$("bars").className="bars";$("dlk").innerHTML=["Single downloads","ZIP downloads","Failed downloads"].map(k=>`<div class="lg soft kp"><small>${k}</small><b>—</b><i>Needs backend</i></div>`).join("");
  $("bars").innerHTML=[34,58,42,76,92,64,84].map((h,i)=>`<div><i style="height:${h}%"></i><span>${"MTWTFSS"[i]}</span></div>`).join("");
  $("dtb").innerHTML=events.length?events.map(e=>`<li><b>${esc(e.name)}</b><span>${e.status} · downloads —</span></li>`).join(""):"<li>No events yet.</li>"}
-$("dcsv").onclick=()=>{const r=[["name","category","date","status"],...events.map(e=>[e.name,e.cat,e.date,e.status])].map(x=>x.map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([r],{type:"text/csv"}));a.download="blueflame-events.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+$("dcsv").onclick=()=>{const r=(window.DLSTAT?[["event","status","photos","single_downloads","zip_downloads","searches"],...window.DLSTAT.map(e=>[e.name,e.status,e.photos,e.single,e.zip,e.searches])]:[["name","category","date","status"],...events.map(e=>[e.name,e.cat,e.date,e.status])]).map(x=>x.map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([r],{type:"text/csv"}));a.download=window.DLSTAT?"blueflame-downloads-by-event.csv":"blueflame-events.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 
 /* ===== Settings ===== */
 const SF=["s_name","s_orig","s_ref","s_zip"];
@@ -1505,7 +1585,7 @@ async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){}auth
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="pf"){pfEvSel=i;nav("/app/proofing");return}
  if(a==="fb"){openFeedbackModal(ev);return}
- const run=async f=>{try{await f();await loadEvents();renderEvents();renderPermanentBannerCard()}catch(er){toast(er.message)}};
+ const run=async f=>{try{await f();await loadEvents();renderEvents()}catch(er){toast(er.message)}};
  if(a==="golive")ask(T(
    `Make "${ev.name}" Live? Going live will end any other live event so the permanent studio banner QR automatically points to this one.`,
    `"${ev.name}" நிகழ்வை நேரலை செய்யவா? பேனர் QR இந்த நிகழ்விற்கு மாறுவதற்காக தற்போது நேரலையிலுள்ள நிகழ்வு முடித்து வைக்கப்படும்.`
@@ -1820,9 +1900,13 @@ async function bMod(){try{repsB=(await api("GET","/api/reports")).reports}catch(
 async function bModAct(e){const b=e.target.closest("[data-m]");if(!b)return;const r=repsB[+b.dataset.i],k=b.dataset.m==="b";try{await api("POST","/api/reports/"+r.id+"/resolve",{action:k?"block":"reject"});logA((k?"Blocked from matching: ":"Rejected: ")+r.type);bMod()}catch(er){toast(er.message)}}
 async function bDl(){let s;try{s=await api("GET","/api/stats")}catch(er){toast(er.message);return}
  $("dlk").innerHTML=[["Single downloads",s.dl.single,""],["ZIP downloads",s.dl.zip,""],["Searches",s.searches,s.matches+" found photos"]].map(k=>`<div class="lg soft kp"><small>${k[0]}</small><b data-n="${k[1]}">${k[1]}</b><i>${k[2]||"&nbsp;"}</i></div>`).join("");document.querySelectorAll("#dlk b[data-n]").forEach(cnt);
- const ch=document.querySelector("#v_downloads .cd h3");if(ch)ch.innerHTML="Downloads by event";const pe=s.perEvent.slice(0,8),mx=Math.max(1,...pe.map(e=>e.single+e.zip));
- $("bars").innerHTML=pe.length?pe.map(e=>`<div><i style="height:${Math.max(6,(e.single+e.zip)/mx*100)}%"></i><span>${esc(e.name.slice(0,4))}</span></div>`).join(""):'<p style="color:var(--ink2);margin:auto">No events yet.</p>';
- $("dtb").innerHTML=s.perEvent.map(e=>`<li><b>${esc(e.name)}</b><span>${e.status} · ${e.photos} photos · ${e.single} single · ${e.zip} ZIP · ${e.searches} searches</span></li>`).join("")||"<li>No events yet.</li>"}
+ window.DLSTAT=s.perEvent;
+ $("dlh").textContent="Downloads by event";
+ $("dllg").innerHTML='<span><i class="s"></i>Single</span><span><i class="z"></i>ZIP</span>';
+ const pe=[...s.perEvent].sort((a,b)=>(b.single+b.zip)-(a.single+a.zip)).slice(0,8),mx=Math.max(1,...pe.map(e=>e.single+e.zip)),tot=pe.reduce((a,e)=>a+e.single+e.zip,0),bx=$("bars");
+ bx.className="hbars";
+ bx.innerHTML=pe.length?pe.map(e=>{const t=e.single+e.zip,w=t/mx*100,sw=t?e.single/t*100:0;return `<div class="hb"><span class="hb-n" title="${esc(e.name)}">${esc(e.name)}</span><div class="hb-t"><div class="hb-f" style="width:${w.toFixed(1)}%"><i class="s" style="width:${sw.toFixed(1)}%"></i><i class="z" style="width:${(100-sw).toFixed(1)}%"></i></div></div><b>${t}</b></div>`}).join("")+(tot?"":'<p class="hb-e">No downloads yet. Guest downloads will show up here.</p>'):'<p class="hb-e">No events yet.</p>';
+ $("dtb").innerHTML=s.perEvent.map(e=>`<li class="dlr"><div class="dlr-n"><b>${esc(e.name)}</b><span class="tag${e.status==="Live"?" ok":""}">${esc(e.status)}</span></div><div class="dlr-m"><span><b>${e.photos}</b> photos</span><span><b>${e.single}</b> single</span><span><b>${e.zip}</b> ZIP</span><span><b>${e.searches}</b> searches</span></div></li>`).join("")||"<li>No events yet.</li>"}
 function bLoadSet(){bTokens();const s=SET;$("s_det").value=ST.get("vl_det",608);SF.forEach(k=>{if(s[k])$(k).value=s[k]});$("s_base").value=s.base||"";$("s_warn").checked=s.warn!==false}
 async function bSaveSet(){ST.set("vl_det",+$("s_det").value);const s={base:$("s_base").value.trim(),warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){toast(er.message)}}
 async function bPass(){try{await api("POST","/api/auth/password",{old:$("p_o").value,new:$("p_n").value});$("p_o").value=$("p_n").value="";toast("Password updated")}catch(er){toast(er.message)}}
