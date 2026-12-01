@@ -1,0 +1,1631 @@
+'use strict';
+/* BlueFlame backend. Node.js 18+.   Run locally: node server.js   Or deploy on Vercel via api/index.js.
+   - Admin API (HMAC cookie session / X-Admin-Key) + public guest API (random event token)
+   - Face detection runs in the BROWSER. The server only stores/compares 128-number face codes.
+   - A guest's selfie never reaches the server; only its face code is sent, compared, and dropped.
+   - Storage: local JSON/binary files by default; PostgreSQL (pgkv) & S3/R2 (s3) when configured. */
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), vm = require('vm');
+const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
+const IS_VERCEL = !!process.env.VERCEL;
+const APP_MODE = ['guest', 'admin', 'both'].includes((process.env.APP_MODE || '').toLowerCase()) ? process.env.APP_MODE.toLowerCase() : 'both';
+const ROOT_IS_GUEST = process.env.ROOT_IS_GUEST ? process.env.ROOT_IS_GUEST === '1' : IS_VERCEL;
+const GUEST_BASE = (process.env.PUBLIC_GUEST_URL || '').trim().replace(/\/+$/, '');
+const ROOT = __dirname, PUB = path.join(ROOT, 'public');
+const DATA = process.env.DATA_DIR || (IS_VERCEL ? path.join(os.tmpdir(), 'blueflame-data') : path.join(ROOT, 'data'));
+const PH = path.join(DATA, 'photos');
+try { fs.mkdirSync(PH, { recursive: true }); } catch (e) { /* ignore if read-only */ }
+const now = () => Date.now(), rid = n => crypto.randomBytes(n).toString('hex');
+
+/* ---------- storage: local db.json + faces.bin, or PostgreSQL (pgkv) + S3/R2 (s3) ---------- */
+let db = { secret: '', admin: null, events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {} };
+const DBF = path.join(DATA, 'db.json'), FBIN = path.join(DATA, 'faces.bin'), REC = 560; /* record = 32 pid + 16 event + 128 float32 */
+let FACES = [], saveT = null, saveF = null, wDb = false, wFa = false, qDb = false, qFa = false;
+let kvStore = null, kvInitP = null, dbLoadedTs = 0, facesLoadedTs = 0, kvLoadedOnce = false;
+
+function loadLocalFiles() {
+  try { db = Object.assign(db, JSON.parse(fs.readFileSync(DBF, 'utf8'))); } catch (e) { /* first run */ }
+  if (!db.connectSessions || typeof db.connectSessions !== 'object') db.connectSessions = {};
+  if (Array.isArray(db.faces)) {
+    FACES = db.faces.map(f => ({ pid: f.pid, eid: f.eid, d: Float32Array.from(f.d) }));
+    delete db.faces;
+    setTimeout(() => { save(); saveFacesSoon(); }, 0);
+  } else {
+    try {
+      const b = fs.readFileSync(FBIN);
+      FACES = [];
+      for (let o = 0; o + REC <= b.length; o += REC) {
+        const d = new Float32Array(128);
+        for (let i = 0; i < 128; i++) d[i] = b.readFloatLE(o + 48 + i * 4);
+        FACES.push({ pid: b.toString('utf8', o, o + 32).replace(/\0+$/, ''), eid: b.toString('utf8', o + 32, o + 48).replace(/\0+$/, ''), d });
+      }
+    } catch (e) { /* none yet */ }
+  }
+}
+loadLocalFiles();
+
+const facesBuf = () => {
+  const b = Buffer.alloc(FACES.length * REC);
+  FACES.forEach((f, j) => {
+    const o = j * REC;
+    b.write(f.pid, o, 32, 'utf8');
+    b.write(f.eid, o + 32, 16, 'utf8');
+    for (let i = 0; i < 128; i++) b.writeFloatLE(f.d[i], o + 48 + i * 4);
+  });
+  return b;
+};
+
+let FI = new Map(); /* eventId -> faces[] */
+const reindex = () => {
+  FI = new Map();
+  for (const f of FACES) {
+    if (!FI.has(f.eid)) FI.set(f.eid, []);
+    FI.get(f.eid).push(f);
+  }
+};
+reindex();
+
+function parseFacesBuf(fb) {
+  const arrOut = [];
+  if (fb && fb.length >= REC) {
+    for (let o = 0; o + REC <= fb.length; o += REC) {
+      const arr = new Float32Array(128);
+      for (let i = 0; i < 128; i++) arr[i] = fb.readFloatLE(o + 48 + i * 4);
+      arrOut.push({ pid: fb.toString('utf8', o, o + 32).replace(/\0+$/, ''), eid: fb.toString('utf8', o + 32, o + 48).replace(/\0+$/, ''), d: arr });
+    }
+  }
+  return arrOut;
+}
+
+/* Optional S3-compatible Object Store (s3.js) */
+let s3Store = null;
+const s3Bucket = process.env.S3_BUCKET;
+const s3Key = process.env.S3_ACCESS_KEY || process.env.AWS_ACCESS_KEY_ID;
+const s3Secret = process.env.S3_SECRET_KEY || process.env.AWS_SECRET_ACCESS_KEY;
+if (s3Bucket && s3Key && s3Secret) {
+  try {
+    const s3 = require('./s3');
+    s3Store = s3.createStore({
+      endpoint: process.env.S3_ENDPOINT || `https://s3.${process.env.S3_REGION || 'us-east-1'}.amazonaws.com`,
+      bucket: s3Bucket,
+      prefix: process.env.S3_PREFIX || '',
+      region: process.env.S3_REGION || 'us-east-1',
+      accessKey: s3Key,
+      secretKey: s3Secret
+    });
+    console.log('[Storage] S3 store configured for bucket: ' + s3Bucket);
+  } catch (e) {
+    console.error('[Storage] S3 store setup failed:', e.message);
+  }
+}
+
+async function ensureKvOpen() {
+  if (!process.env.DATABASE_URL) return null;
+  if (kvStore) return kvStore;
+  if (!kvInitP) {
+    kvInitP = (async () => {
+      const pgkv = require('./pgkv');
+      kvStore = await pgkv.open(process.env.DATABASE_URL);
+      console.log('[Storage] Connected to PostgreSQL KV');
+      return kvStore;
+    })().catch(err => {
+      kvInitP = null;
+      console.error('[Storage] PostgreSQL init failed:', err.message);
+      throw err;
+    });
+  }
+  return kvInitP;
+}
+
+async function writeAtomic(file, data) {
+  const tmp = file + '.tmp';
+  await fs.promises.writeFile(tmp, data);
+  await fs.promises.rename(tmp, file);
+}
+
+async function flushDb() {
+  if (wDb) { qDb = true; return; }
+  wDb = true;
+  try {
+    const str = JSON.stringify(db);
+    if (kvStore) dbLoadedTs = await kvStore.set('db', Buffer.from(str, 'utf8'));
+    try { await writeAtomic(DBF, str); } catch (e) { if (!kvStore) throw e; }
+  } catch (e) { console.error('save failed:', e.message); }
+  wDb = false;
+  if (qDb) { qDb = false; await flushDb(); }
+}
+
+async function flushFaces() {
+  if (wFa) { qFa = true; return; }
+  wFa = true;
+  try {
+    const buf = facesBuf();
+    if (kvStore) facesLoadedTs = await kvStore.set('faces', buf);
+    try { await writeAtomic(FBIN, buf); } catch (e) { if (!kvStore) throw e; }
+  } catch (e) { console.error('save faces failed:', e.message); }
+  wFa = false;
+  if (qFa) { qFa = false; await flushFaces(); }
+}
+
+const save = () => { clearTimeout(saveT); saveT = setTimeout(flushDb, 100); };
+const saveFacesSoon = () => { clearTimeout(saveF); saveF = setTimeout(flushFaces, 200); };
+const flushSync = () => {
+  try {
+    fs.writeFileSync(DBF + '.tmp', JSON.stringify(db));
+    fs.renameSync(DBF + '.tmp', DBF);
+    fs.writeFileSync(FBIN + '.tmp', facesBuf());
+    fs.renameSync(FBIN + '.tmp', FBIN);
+  } catch (e) { /* ignore on read-only / serverless */ }
+};
+if (!IS_VERCEL) {
+  process.on('SIGINT', () => { flushSync(); process.exit(0); });
+  process.on('SIGTERM', () => { flushSync(); process.exit(0); });
+}
+
+function hashPw(pw, salt = rid(16)) { return salt + ':' + crypto.scryptSync(pw, salt, 64).toString('hex'); }
+function checkPw(pw, stored) {
+  if (!stored || !stored.includes(':')) return false;
+  const [salt, h] = stored.split(':');
+  const x = crypto.scryptSync(pw, salt, 64), y = Buffer.from(h, 'hex');
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+const ENV_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
+const ENV_ADMIN_PW = process.env.ADMIN_PASSWORD || '';
+
+function ensureAdminAndSecret() {
+  let dirty = false;
+  if (!db.secret) { db.secret = process.env.SESSION_SECRET || rid(32); dirty = true; }
+  if (!db.connectSessions || typeof db.connectSessions !== 'object') { db.connectSessions = {}; dirty = true; }
+  if (ENV_ADMIN_EMAIL && ENV_ADMIN_PW) {
+    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL || (!db.admin.customPw && !checkPw(ENV_ADMIN_PW, db.admin.pw))) {
+      db.admin = { email: ENV_ADMIN_EMAIL, pw: hashPw(ENV_ADMIN_PW), sv: (db.admin && db.admin.sv) || 1, customPw: false };
+      dirty = true;
+    }
+  } else if (!db.admin) {
+    const devPw = rid(8);
+    const em = ENV_ADMIN_EMAIL || 'admin@blueflame.local';
+    db.admin = { email: em, pw: hashPw(devPw), sv: 1, customPw: false };
+    dirty = true;
+    console.log(`\n  ================================================`);
+    console.log(`  Generated local admin login:`);
+    console.log(`  Email   : ${em}`);
+    console.log(`  Password: ${devPw}`);
+    console.log(`  (Set ADMIN_EMAIL & ADMIN_PASSWORD env vars to customize)`);
+    console.log(`  ================================================\n`);
+  }
+  return dirty;
+}
+if (ensureAdminAndSecret() && !process.env.DATABASE_URL) save();
+
+async function syncFromKv(force = false) {
+  if (!process.env.DATABASE_URL) return;
+  await ensureKvOpen();
+  if (!kvStore) return;
+  const meta = await kvStore.getMeta(['db', 'faces']);
+  const needDb = force || !kvLoadedOnce || (meta.db && meta.db > dbLoadedTs);
+  const needFaces = force || !kvLoadedOnce || (meta.faces && meta.faces > facesLoadedTs);
+  if (needDb) {
+    const row = await kvStore.getWithTs('db');
+    if (row && row.v) {
+      try {
+        db = Object.assign({ secret: '', admin: null, events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {} }, JSON.parse(row.v.toString('utf8')));
+        if (!db.connectSessions || typeof db.connectSessions !== 'object') db.connectSessions = {};
+        dbLoadedTs = row.ts;
+      } catch (e) { console.error('parse kv db failed:', e.message); }
+    }
+  }
+  if (needFaces) {
+    const frow = await kvStore.getWithTs('faces');
+    if (frow && frow.v) {
+      FACES = parseFacesBuf(frow.v);
+      reindex();
+      facesLoadedTs = frow.ts;
+    }
+  }
+  if (ensureAdminAndSecret()) {
+    await flushDb();
+  }
+  kvLoadedOnce = true;
+}
+
+async function mutateDb(fn, { saveFaces = false } = {}) {
+  if (kvStore) {
+    return kvStore.withLock(async () => {
+      await syncFromKv(true);
+      const res = await fn();
+      await flushDb();
+      if (saveFaces) await flushFaces();
+      return res;
+    });
+  }
+  const res = await fn();
+  if (IS_VERCEL) {
+    await flushDb();
+    if (saveFaces) await flushFaces();
+  } else {
+    save();
+    if (saveFaces) saveFacesSoon();
+  }
+  return res;
+}
+
+async function commitDbAndFaces({ dbChanged = true, facesChanged = false } = {}) {
+  if (kvStore || IS_VERCEL) {
+    if (dbChanged) await flushDb();
+    if (facesChanged) await flushFaces();
+  } else {
+    if (dbChanged) save();
+    if (facesChanged) saveFacesSoon();
+  }
+}
+
+/* ---------- helpers ---------- */
+class HE extends Error { constructor(c, m) { super(m); this.c = c; } }
+const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
+const send = (res, code, obj, h) => {
+  let b = Buffer.from(JSON.stringify(obj));
+  const hd = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SEC, ...h };
+  if (b.length > 1024 && /\bgzip\b/.test((res.req && res.req.headers['accept-encoding']) || '')) {
+    b = zlib.gzipSync(b, { level: 4 });
+    hd['Content-Encoding'] = 'gzip';
+    hd.Vary = 'Accept-Encoding';
+  }
+  hd['Content-Length'] = b.length;
+  res.writeHead(code, hd);
+  res.end(b);
+};
+const body = (req, max) => new Promise((ok, no) => {
+  let n = 0, big = false; const a = [];
+  req.on('data', c => { n += c.length; if (n > max) { big = true; a.length = 0; } else if (!big) a.push(c); });
+  req.on('end', () => big ? no(new HE(413, 'file too large')) : ok(Buffer.concat(a)));
+  req.on('error', no);
+});
+const jbody = async (req, max = 2e6) => {
+  const b = await body(req, max);
+  if (!b.length) return {};
+  try { const j = JSON.parse(b.toString()); return j && typeof j === 'object' ? j : {}; }
+  catch (e) { throw new HE(400, 'bad json'); }
+};
+const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+const ip = req => (process.env.TRUST_PROXY || IS_VERCEL) ? (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '0.0.0.0') : ((req.socket && req.socket.remoteAddress) || '0.0.0.0');
+const RL = new Map();
+function rl(k, max, win) {
+  const t = now(), a = (RL.get(k) || []).filter(x => t - x < win);
+  if (a.length >= max) { RL.set(k, a); return false; }
+  a.push(t); RL.set(k, a); return true;
+}
+
+const TK = new Map(), sha = t => crypto.createHash('sha256').update(t).digest('hex');
+if (!IS_VERCEL) {
+  setInterval(() => {
+    const t = now();
+    for (const [k, v] of TK) if (v.exp < t) TK.delete(k);
+    for (const [k, a] of RL) if (!a.some(x => t - x < 3600e3)) RL.delete(k);
+  }, 300e3).unref();
+}
+
+const getSecret = () => process.env.SESSION_SECRET || db.secret || 'blueflame-fallback-secret';
+const b64u = b => Buffer.from(b).toString('base64url');
+const unb64u = s => Buffer.from(s, 'base64url');
+function signTok(payload) {
+  const p = b64u(JSON.stringify(payload));
+  const sig = crypto.createHmac('sha256', getSecret()).update(p).digest('base64url');
+  return `${p}.${sig}`;
+}
+function verifyTok(tok) {
+  if (!tok || typeof tok !== 'string') return null;
+  const dot = tok.indexOf('.');
+  if (dot <= 0) return null;
+  const p = tok.slice(0, dot), sig = tok.slice(dot + 1);
+  const expSig = crypto.createHmac('sha256', getSecret()).update(p).digest('base64url');
+  const a = Buffer.from(sig), b = Buffer.from(expSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const obj = JSON.parse(unb64u(p).toString('utf8'));
+    if (!obj || !obj.exp || obj.exp < now()) return null;
+    return obj;
+  } catch (e) { return null; }
+}
+
+const cookie = (req, n) => {
+  const cks = (req.headers.cookie || '').split(/;\s*/);
+  if (n === 'vl_sid' || n === 'bf_sid') {
+    for (const c of cks) {
+      if (c.startsWith('bf_sid=') || c.startsWith('vl_sid=')) {
+        const val = decodeURIComponent(c.slice(c.indexOf('=') + 1));
+        if (val && verifyTok(val)) return val;
+      }
+    }
+    const c = cks.find(x => x.startsWith('bf_sid=') || x.startsWith('vl_sid='));
+    return c ? decodeURIComponent(c.slice(c.indexOf('=') + 1)) : '';
+  }
+  const m = cks.find(x => x.startsWith(n + '='));
+  return m ? decodeURIComponent(m.slice(n.length + 1)) : '';
+};
+
+const getBaseUrl = req => {
+  if (GUEST_BASE) return GUEST_BASE;
+  if (db.settings && db.settings.base) return db.settings.base.replace(/\/+$/, '');
+  const proto = (req && (req.headers['x-forwarded-proto'] || (req.socket && req.socket.encrypted ? 'https' : 'http'))) || 'http';
+  const host = (req && (req.headers['x-forwarded-host'] || req.headers.host)) || `localhost:${PORT}`;
+  return `${proto}://${host}`;
+};
+
+/* QR Code Vector SVG engine using vendor/qrcode.min.js in headless sandbox */
+let qrLib = null;
+try {
+  const qrJs = fs.readFileSync(path.join(PUB, 'vendor', 'qrcode.min.js'), 'utf8');
+  const patched = qrJs.replace('QRCode.CorrectLevel=d}()', 'QRCode.CorrectLevel=d;QRCode.Model=b;QRCode.Limit=r;}()');
+  const sb = { window: {}, document: { documentElement: { tagName: 'html' }, createElement: () => ({ style: {}, getContext: () => ({}) }) } };
+  vm.createContext(sb);
+  vm.runInContext(patched, sb);
+  qrLib = sb.QRCode;
+} catch (e) {
+  console.error('[QR Engine] Init error:', e.message);
+}
+
+function makeQrSvg(text, options = {}) {
+  if (!qrLib) throw new HE(500, 'QR generator engine not available');
+  const margin = options.margin != null ? options.margin : 4;
+  const level = options.level != null ? options.level : qrLib.CorrectLevel.H;
+  const type = qrLib.Limit(text, level);
+  const qr = new qrLib.Model(type, level);
+  qr.addData(text);
+  qr.make();
+  const count = qr.getModuleCount();
+  const total = count + margin * 2;
+  let d = '';
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (qr.isDark(r, c)) d += `M${c + margin},${r + margin}h1v1h-1z `;
+    }
+  }
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" shape-rendering="crispEdges">
+  <rect width="${total}" height="${total}" fill="${options.light || '#ffffff'}"/>
+  <path d="${d.trim()}" fill="${options.dark || '#000000'}"/>
+</svg>`;
+}
+
+const bearerOf = req => {
+  const m = /^Bearer ((?:bfu_|vlu_)[\w-]{20,80})$/.exec(req.headers.authorization || '');
+  if (!m) return null;
+  const h = sha(m[1]), t = (db.tokens || []).find(x => x.h === h);
+  if (!t) return null;
+  if (!t.used || now() - t.used > 60e3) { t.used = now(); save(); }
+  return { scope: 'upload', email: (db.admin && db.admin.email) || '', tid: t.id };
+};
+
+const adminOf = req => {
+  const key = req.headers['x-admin-key'];
+  if (key && ((ENV_ADMIN_PW && key === ENV_ADMIN_PW) || (process.env.ADMIN_KEY && key === process.env.ADMIN_KEY))) {
+    return { email: (db.admin && db.admin.email) || ENV_ADMIN_EMAIL || 'admin', scope: 'all' };
+  }
+  const cks = (req.headers.cookie || '').split(/;\s*/);
+  for (const c of cks) {
+    if (c.startsWith('vl_sid=') || c.startsWith('bf_sid=')) {
+      const val = decodeURIComponent(c.slice(c.indexOf('=') + 1));
+      const p = verifyTok(val);
+      if (p && db.admin && p.em === db.admin.email && p.sv === (db.admin.sv || 1)) {
+        return { email: p.em, scope: 'all', exp: p.exp };
+      }
+    }
+  }
+  return null;
+};
+
+const getProofing = e => {
+  if (!e.proofing) {
+    e.proofing = {
+      enabled: true,
+      token: 'pf_' + rid(10),
+      pin: '',
+      targetCount: 100,
+      allowExtras: true,
+      status: 'active',
+      clientName: (e.guest && e.guest.name) || e.name || 'Client',
+      clientPhone: (e.guest && e.guest.contact && (e.guest.contact.phone || e.guest.contact.whatsapp)) || '',
+      submittedAt: null,
+      clientNotes: '',
+      selectedIds: [],
+      photoNotes: {}
+    };
+  }
+  return e.proofing;
+};
+function getEvByProofToken(tok) {
+  if (!tok) return null;
+  for (const e of db.events) {
+    const pf = getProofing(e);
+    if (pf.token === tok || e.token === tok) return e;
+  }
+  return null;
+}
+function getEvFeedback(e) {
+  const fb = Array.isArray(e.feedback) ? e.feedback : [];
+  const count = fb.length;
+  const avg = count ? +(fb.reduce((s, x) => s + (x.rating || 0), 0) / count).toFixed(2) : null;
+  return { count, avg, items: fb };
+}
+const evPub = (e, baseUrl) => {
+  const fb = getEvFeedback(e);
+  return {
+    id: e.id,
+    name: e.name,
+    cat: e.cat,
+    date: e.date,
+    venue: e.venue,
+    multi: e.multi,
+    fns: e.fns,
+    status: e.status,
+    token: e.token,
+    revoked: e.revoked,
+    guest: e.guest,
+    created: e.created,
+    stats: e.stats,
+    proofing: getProofing(e),
+    guest_url: baseUrl ? `${baseUrl}/e/${e.token}` : `/e/${e.token}`,
+    feedback_count: fb.count,
+    feedback_avg: fb.avg
+  };
+};
+const touch = eid => { const e = db.events.find(x => x.id === eid); if (e) e.rev = (e.rev || 0) + 1; };
+const getEv = id => db.events.find(e => e.id === id) || null;
+const getPh = id => db.photos.find(p => p.id === id) || null;
+const pp = p => ({ id: p.id, eid: p.eid, src: p.src || '', name: p.name, size: p.size, priv: p.priv, blocked: p.blocked, faces: p.faces, thumb: p.t, web: p.w, created: p.created });
+function mimeOf(b) {
+  if (b.length > 12) {
+    if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
+    if (b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG') return 'image/png';
+    if (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'image/webp';
+  }
+  return null;
+}
+const rmFiles = id => {
+  ['', '.t', '.w'].forEach(x => {
+    try { fs.unlinkSync(path.join(PH, id + x)); } catch (e) { /* already gone */ }
+    if (s3Store) s3Store.del(id + x).catch(() => {});
+  });
+};
+
+/* auto-retention cleanup scheduler (local long-running mode) */
+function checkRetention() {
+  const orig = (db.settings && db.settings.orig) || '';
+  if (!orig || orig === 'Until I delete') return;
+  let days = 0;
+  if (orig.includes('30 days')) days = 30;
+  else if (orig.includes('90 days')) days = 90;
+  else if (orig.includes('1 year')) days = 365;
+  if (!days) return;
+  const cutoff = now() - days * 86400e3;
+  let changed = false;
+  for (const e of [...db.events]) {
+    const evDate = e.date ? new Date(e.date).getTime() : e.created;
+    if (evDate < cutoff || (e.status === 'Ended' && e.created < cutoff)) {
+      db.photos.filter(p => p.eid === e.id).forEach(p => rmFiles(p.id));
+      db.photos = db.photos.filter(p => p.eid !== e.id);
+      FACES = FACES.filter(f => f.eid !== e.id);
+      db.reports = db.reports.filter(r => r.eid !== e.id);
+      db.events = db.events.filter(x => x.id !== e.id);
+      changed = true;
+    }
+  }
+  if (changed) { reindex(); save(); saveFacesSoon(); }
+}
+if (!IS_VERCEL) setInterval(checkRetention, 3600e3).unref();
+
+/* ---------- router ---------- */
+const R = [];
+const route = (m, p, o, f) => R.push({ m, o, f, re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
+
+const has = f => fs.existsSync(path.join(PUB, f));
+route('GET', '/api/health', {}, c => send(c.res, 200, {
+  ok: true,
+  v: 2,
+  mode: APP_MODE,
+  vercel: IS_VERCEL,
+  guestBaseUrl: getBaseUrl(c.req),
+  maxDirectUpload: s3Store ? 25e6 : (IS_VERCEL ? 4.2e6 : 25e6),
+  lib: has('vendor/face-api.js'),
+  models: has('models/face_recognition_model-weights_manifest.json'),
+  qr: has('vendor/qrcode.min.js'),
+  pg: !!kvStore || !!process.env.DATABASE_URL,
+  s3: !!s3Store
+}));
+
+function isSecureReq(req) {
+  return !!(process.env.COOKIE_SECURE || IS_VERCEL || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https' || (req.socket && req.socket.encrypted));
+}
+function makeSessionCookies(tok, req, maxAge = 28800) {
+  const sec = isSecureReq(req) ? '; Secure' : '';
+  return [
+    `bf_sid=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${sec}`,
+    `vl_sid=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}${sec}`
+  ];
+}
+
+route('POST', '/api/auth/login', { adminOnly: 1 }, async c => {
+  if (!rl('login:' + ip(c.req), 10, 600e3)) throw new HE(429, 'too many attempts');
+  const b = await jbody(c.req, 1e4);
+  const em = clean(b.email, 120).toLowerCase();
+  const rawPw = typeof b.password === 'string' ? b.password : '';
+  const pw = rawPw.trim();
+
+  if (!db.admin || em !== db.admin.email) {
+    throw new HE(403, 'access denied');
+  }
+
+  const isPwValid = checkPw(rawPw, db.admin.pw) || checkPw(pw, db.admin.pw) || (ENV_ADMIN_PW && !db.admin.customPw && (rawPw === ENV_ADMIN_PW || pw === ENV_ADMIN_PW));
+  if (!isPwValid) throw new HE(401, 'invalid credentials');
+
+  const exp = now() + 8 * 3600e3;
+  const tok = signTok({ em: db.admin.email, sv: db.admin.sv || 1, exp });
+  send(c.res, 200, { ok: true, email: db.admin.email }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
+});
+
+route('GET', '/api/auth/me', { adminOnly: 1 }, c => send(c.res, 200, c.s ? { email: c.s.email } : {}));
+route('POST', '/api/auth/logout', { adminOnly: 1 }, c => {
+  send(c.res, 200, { ok: true }, { 'Set-Cookie': makeSessionCookies('', c.req, 0) });
+});
+route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
+  if (!rl('pw:' + ip(c.req), 6, 600e3)) throw new HE(429, 'too many attempts');
+  const b = await jbody(c.req, 1e4);
+  if (typeof b.old !== 'string' || !checkPw(b.old, db.admin.pw)) throw new HE(401, 'current password is wrong');
+  if (typeof b.new !== 'string' || b.new.length < 10 || b.new.length > 200) throw new HE(400, 'new password must be 10 to 200 characters');
+  await mutateDb(() => {
+    db.admin.pw = hashPw(b.new);
+    db.admin.customPw = true;
+  });
+  send(c.res, 200, { ok: true });
+});
+
+/* events */
+for (const p of ['/api/events', '/api/admin/events']) {
+  route('GET', p, { auth: 'u', adminOnly: 1 }, c => {
+    const baseUrl = getBaseUrl(c.req);
+    send(c.res, 200, {
+      permanent_url: `${baseUrl}/live`,
+      guest_base_url: baseUrl,
+      events: (c.s && c.s.scope === 'upload') ? db.events.map(e => ({ id: e.id, name: e.name, status: e.status, date: e.date })) : db.events.map(e => evPub(e, baseUrl))
+    });
+  });
+}
+for (const p of ['/api/events', '/api/admin/events']) {
+  route('POST', p, { auth: 1, adminOnly: 1 }, async c => {
+    const b = await jbody(c.req, 2e4), name = clean(b.name, 80);
+    if (!name) throw new HE(400, 'name required');
+    const multi = !!b.multi;
+    const e = await mutateDb(() => {
+      const ev = {
+        id: 'e_' + rid(5),
+        name,
+        cat: clean(b.cat, 30) || 'Wedding',
+        date: clean(b.date, 20),
+        venue: clean(b.venue, 80),
+        multi,
+        fns: multi && Array.isArray(b.fns) ? b.fns.slice(0, 20).map(x => clean(x, 40)).filter(Boolean) : [],
+        status: 'Draft',
+        token: rid(12),
+        revoked: false,
+        created: now(),
+        guest: { name, date: clean(b.date, 20), downloadQuality: 'original', watermark: false, strictness: 'balanced', contact: { name: '', phone: '', whatsapp: '', email: '', instagram: '', website: '' } },
+        stats: { searches: 0, matches: 0, single: 0, zip: 0 },
+        feedback: []
+      };
+      db.events.unshift(ev);
+      return ev;
+    });
+    send(c.res, 201, { event: evPub(e, getBaseUrl(c.req)) });
+  });
+}
+for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
+  route('PATCH', p, { auth: 1, adminOnly: 1 }, async c => {
+    const b = await jbody(c.req, 2e4);
+    const e = await mutateDb(() => {
+      const ev = getEv(c.p.id);
+      if (!ev) throw new HE(404, 'no such event');
+      if (b.status !== undefined) {
+        if (!['Draft', 'Live', 'Paused', 'Ended'].includes(b.status)) throw new HE(400, 'bad status');
+        ev.status = b.status;
+      }
+      if (b.name !== undefined) ev.name = clean(b.name, 80) || ev.name;
+      return ev;
+    });
+    send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+  });
+}
+for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
+  route('DELETE', p, { auth: 1, adminOnly: 1 }, async c => {
+    await mutateDb(() => {
+      const e = getEv(c.p.id);
+      if (!e) throw new HE(404, 'no such event');
+      db.photos.filter(p => p.eid === e.id).forEach(p => rmFiles(p.id));
+      db.photos = db.photos.filter(p => p.eid !== e.id);
+      FACES = FACES.filter(f => f.eid !== e.id);
+      db.reports = db.reports.filter(r => r.eid !== e.id);
+      db.events = db.events.filter(x => x !== e);
+      reindex();
+    }, { saveFaces: true });
+    send(c.res, 200, { ok: true });
+  });
+}
+for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
+  route('POST', p, { auth: 1, adminOnly: 1 }, async c => {
+    const b = await jbody(c.req, 1e4);
+    const exclusive = b.exclusive !== false;
+    const e = await mutateDb(() => {
+      const evTarget = getEv(c.p.id);
+      if (!evTarget) throw new HE(404, 'no such event');
+      if (exclusive) {
+        for (const ev of db.events) {
+          if (ev.id !== evTarget.id && ev.status === 'Live') ev.status = 'Ended';
+        }
+      }
+      evTarget.status = 'Live';
+      evTarget.revoked = false;
+      return evTarget;
+    });
+    broadcastFlow({ type: 'go_live', eid: e.id, message: `🚀 Event "${e.name}" is now LIVE!` });
+    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req)) });
+  });
+}
+for (const p of ['/api/events/:id/end', '/api/admin/events/:id/end']) {
+  route('POST', p, { auth: 1, adminOnly: 1 }, async c => {
+    const e = await mutateDb(() => {
+      const ev = getEv(c.p.id);
+      if (!ev) throw new HE(404, 'no such event');
+      ev.status = 'Ended';
+      return ev;
+    });
+    broadcastFlow({ type: 'event_ended', eid: e.id, message: `Event "${e.name}" has ended.` });
+    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req)) });
+  });
+}
+for (const p of ['/api/events/:id/feedback', '/api/admin/events/:id/feedback']) {
+  route('GET', p, { auth: 1, adminOnly: 1 }, c => {
+    const e = getEv(c.p.id);
+    if (!e) throw new HE(404, 'no such event');
+    const items = (e.feedback || []).slice();
+    const count = items.length;
+    const avg = count ? +(items.reduce((s, x) => s + (x.rating || 0), 0) / count).toFixed(2) : null;
+    const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    items.forEach(x => {
+      const r = Math.max(1, Math.min(5, Math.floor(x.rating || 0)));
+      breakdown[r] = (breakdown[r] || 0) + 1;
+    });
+    send(c.res, 200, { eventName: e.name, count, average: avg, breakdown, items });
+  });
+}
+for (const p of ['/api/qr/permanent.svg', '/api/admin/qr/permanent.svg']) {
+  route('GET', p, { adminOnly: 1 }, c => {
+    const baseUrl = getBaseUrl(c.req);
+    const svg = makeQrSvg(`${baseUrl}/live`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
+    const buf = Buffer.from(svg, 'utf8');
+    const dl = c.q.get('download') === '1';
+    const hd = { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': buf.length, ...SEC };
+    if (dl) hd['Content-Disposition'] = 'attachment; filename="blueflame-permanent-banner-qr.svg"';
+    c.res.writeHead(200, hd);
+    c.res.end(buf);
+  });
+}
+for (const p of ['/api/events/:id/qr.svg', '/api/admin/events/:id/qr.svg']) {
+  route('GET', p, { adminOnly: 1 }, c => {
+    const e = getEv(c.p.id) || db.events.find(x => x.token === c.p.id);
+    if (!e) throw new HE(404, 'no such event');
+    const baseUrl = getBaseUrl(c.req);
+    const svg = makeQrSvg(`${baseUrl}/e/${e.token}`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
+    const buf = Buffer.from(svg, 'utf8');
+    const dl = c.q.get('download') === '1';
+    const hd = { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': buf.length, ...SEC };
+    const safeName = (e.name || 'event').replace(/[^\w\-]/g, '_');
+    if (dl) hd['Content-Disposition'] = `attachment; filename="${safeName}-event-qr.svg"`;
+    c.res.writeHead(200, hd);
+    c.res.end(buf);
+  });
+}
+route('POST', '/api/events/:id/revoke', { auth: 1, adminOnly: 1 }, async c => {
+  const e = await mutateDb(() => {
+    const ev = getEv(c.p.id);
+    if (!ev) throw new HE(404, 'no such event');
+    ev.revoked = true;
+    return ev;
+  });
+  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+});
+route('POST', '/api/events/:id/regen-token', { auth: 1, adminOnly: 1 }, async c => {
+  const e = await mutateDb(() => {
+    const ev = getEv(c.p.id);
+    if (!ev) throw new HE(404, 'no such event');
+    ev.token = rid(12);
+    ev.revoked = false;
+    return ev;
+  });
+  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+});
+route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 2e4), ev = b.event || {}, ct = b.contact || {};
+  const e = await mutateDb(() => {
+    const target = getEv(c.p.id);
+    if (!target) throw new HE(404, 'no such event');
+    const g = target.guest;
+    if (ev.name !== undefined) g.name = clean(ev.name, 80);
+    if (ev.date !== undefined) g.date = clean(ev.date, 30);
+    if (['original', 'compressed'].includes(ev.downloadQuality)) g.downloadQuality = ev.downloadQuality;
+    if (['strict', 'balanced', 'lenient'].includes(ev.strictness)) g.strictness = ev.strictness;
+    if (ev.watermark !== undefined) g.watermark = !!ev.watermark;
+    for (const k of ['name', 'phone', 'whatsapp', 'email', 'instagram', 'website']) if (ct[k] !== undefined) g.contact[k] = clean(ct[k], 120);
+    return target;
+  });
+  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+});
+
+/* photos (admin). Original bytes + client-made thumb/web copies + face codes */
+route('GET', '/api/events/:id/photos', { auth: 1, adminOnly: 1 }, c => {
+  if (!getEv(c.p.id)) throw new HE(404, 'no such event');
+  send(c.res, 200, { photos: db.photos.filter(p => p.eid === c.p.id).map(pp) });
+});
+route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, async c => {
+  const e = getEv(c.p.id);
+  if (!e) throw new HE(404, 'no such event');
+  const b = await jbody(c.req, 1e4);
+  const hash = clean(b.hash, 128);
+  const size = Number(b.size) || 0;
+  const mime = String(b.mime || '');
+  if (size <= 0 || size > 25e6) throw new HE(413, 'file too large');
+  if (mime && !/^image\/(jpeg|png|webp)$/.test(mime)) throw new HE(415, 'JPEG, PNG or WebP only');
+  if (hash) {
+    const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
+    if (dup) return send(c.res, 409, { error: 'duplicate', id: dup.id });
+  }
+  if (!s3Store) return send(c.res, 200, { direct: false });
+  const photoId = 'p_' + rid(8);
+  const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
+  send(c.res, 200, { direct: true, photoId, uploadUrl });
+});
+route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 2e4);
+  const id = clean(b.photoId, 32);
+  const hash = clean(b.hash, 128);
+  const size = Number(b.size) || 0;
+  const mt = /^image\/(jpeg|png|webp)$/.test(String(b.mime || '')) ? b.mime : 'image/jpeg';
+  if (!/^p_[a-f0-9]{16}$/.test(id)) throw new HE(400, 'invalid photoId');
+  if (!hash || size <= 0 || size > 25e6) throw new HE(400, 'invalid metadata');
+  const out = await mutateDb(() => {
+    const e = getEv(c.p.id);
+    if (!e) throw new HE(404, 'no such event');
+    const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
+    if (dup) return { dup };
+    const p = { id, eid: e.id, name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), created: now() };
+    db.photos.push(p);
+    return { p, e };
+  });
+  if (out.dup) return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
+  broadcastFlow({ type: 'uploaded', eid: out.e.id, photo: out.p.name, size: out.p.size, message: `${out.p.name} received from camera` });
+  send(c.res, 201, { photo: pp(out.p) });
+});
+route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => {
+  const e = getEv(c.p.id);
+  if (!e) throw new HE(404, 'no such event');
+  const buf = await body(c.req, 25e6), mt = mimeOf(buf);
+  if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
+  const hash = crypto.createHash('sha256').update(buf).digest('hex');
+  const existingDup = db.photos.find(p => p.eid === e.id && p.hash === hash);
+  if (existingDup) return send(c.res, 409, { error: 'duplicate', id: existingDup.id });
+  let nm = 'photo';
+  try { nm = decodeURIComponent(c.req.headers['x-filename'] || 'photo'); } catch (er) { /* keep default */ }
+  const id = 'p_' + rid(8);
+  if (s3Store) await s3Store.put(id, buf);
+  if (!IS_VERCEL || !s3Store) await fs.promises.writeFile(path.join(PH, id), buf);
+  const out = await mutateDb(() => {
+    const evNow = getEv(c.p.id);
+    if (!evNow) throw new HE(404, 'no such event');
+    const dup = db.photos.find(p => p.eid === evNow.id && p.hash === hash);
+    if (dup) return { dup };
+    const p = { id, eid: evNow.id, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), created: now() };
+    db.photos.push(p);
+    return { p, e: evNow };
+  });
+  if (out.dup) {
+    rmFiles(id);
+    return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
+  }
+  broadcastFlow({ type: 'uploaded', eid: out.e.id, photo: out.p.name, size: buf.length, message: `${out.p.name} received from camera` });
+  send(c.res, 201, { photo: pp(out.p) });
+});
+route('GET', '/api/events/:id/pending', { auth: 1, adminOnly: 1 }, c => {
+  if (!getEv(c.p.id)) throw new HE(404, 'no such event');
+  send(c.res, 200, { photos: db.photos.filter(p => p.eid === c.p.id && (p.faces === null || !p.t || !p.w)).slice(0, 40).map(p => ({ id: p.id, f: p.faces === null, t: !p.t, w: !p.w })) });
+});
+route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { tokens: (db.tokens || []).map(t => ({ id: t.id, label: t.label, created: t.created, used: t.used || 0 })) }));
+route('POST', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 1e3), tok = 'vlu_' + rid(20);
+  const t = await mutateDb(() => {
+    db.tokens = db.tokens || [];
+    if (db.tokens.length >= 20) throw new HE(400, 'too many tokens');
+    const rec = { id: 't_' + rid(4), label: clean(b.label, 40) || 'Camera laptop', h: sha(tok), created: now(), used: 0 };
+    db.tokens.push(rec);
+    return rec;
+  });
+  send(c.res, 201, { token: tok, id: t.id });
+});
+route('DELETE', '/api/auth/tokens/:id', { auth: 1, adminOnly: 1 }, async c => {
+  await mutateDb(() => {
+    db.tokens = (db.tokens || []).filter(t => t.id !== c.p.id);
+  });
+  send(c.res, 200, { ok: true });
+});
+route('POST', '/api/events/:id/has', { auth: 'u', adminOnly: 1 }, async c => {
+  if (!getEv(c.p.id)) throw new HE(404, 'no such event');
+  const b = await jbody(c.req, 2e5), have = new Set(db.photos.filter(p => p.eid === c.p.id).map(p => p.hash));
+  send(c.res, 200, { have: (Array.isArray(b.hashes) ? b.hashes : []).filter(h => have.has(h)) });
+});
+for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, async c => {
+  const p0 = getPh(c.p.pid);
+  if (!p0) throw new HE(404, 'no such photo');
+  const buf = await body(c.req, k === 'thumb' ? 1e6 : 8e6);
+  if (mimeOf(buf) !== 'image/jpeg') throw new HE(415, 'JPEG only');
+  const suf = (k === 'thumb' ? '.t' : '.w');
+  if (s3Store) await s3Store.put(p0.id + suf, buf);
+  if (!IS_VERCEL || !s3Store) await fs.promises.writeFile(path.join(PH, p0.id + suf), buf);
+  await mutateDb(() => {
+    const p = getPh(c.p.pid);
+    if (!p) throw new HE(404, 'no such photo');
+    p[k === 'thumb' ? 't' : 'w'] = true;
+  });
+  send(c.res, 200, { ok: true });
+});
+route('POST', '/api/photos/:pid/faces', { auth: 1, adminOnly: 1 }, async c => {
+  const p0 = getPh(c.p.pid);
+  if (!p0) throw new HE(404, 'no such photo');
+  const b = await jbody(c.req, 3e6), arr = Array.isArray(b.faces) ? b.faces.slice(0, 60) : [], out = [];
+  for (const f of arr) {
+    if (!f || !Array.isArray(f.d) || f.d.length !== 128 || !f.d.every(Number.isFinite)) throw new HE(400, 'bad face code');
+    out.push({ pid: p0.id, eid: p0.eid, d: Float32Array.from(f.d) });
+  }
+  const p = await mutateDb(() => {
+    const target = getPh(c.p.pid);
+    if (!target) throw new HE(404, 'no such photo');
+    FACES = FACES.filter(f => f.pid !== target.id).concat(out);
+    target.faces = out.length;
+    touch(target.eid);
+    reindex();
+    return target;
+  }, { saveFaces: true });
+  broadcastFlow({ type: 'indexed', eid: p.eid, photo: p.name, faces: out.length, message: `${out.length} face${out.length === 1 ? '' : 's'} indexed in ${p.name}` });
+  send(c.res, 200, { faces: out.length });
+});
+route('PATCH', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 1e4);
+  const p = await mutateDb(() => {
+    const target = getPh(c.p.pid);
+    if (!target) throw new HE(404, 'no such photo');
+    if (b.priv !== undefined) { target.priv = !!b.priv; touch(target.eid); }
+    return target;
+  });
+  send(c.res, 200, { photo: pp(p) });
+});
+route('DELETE', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
+  await mutateDb(() => {
+    const p = getPh(c.p.pid);
+    if (!p) throw new HE(404, 'no such photo');
+    rmFiles(p.id);
+    touch(p.eid);
+    db.photos = db.photos.filter(x => x !== p);
+    FACES = FACES.filter(f => f.pid !== p.id);
+    reindex();
+  }, { saveFaces: true });
+  send(c.res, 200, { ok: true });
+});
+
+async function servePhoto(c, p, k, name, dl, quality) {
+  if (!p) throw new HE(404, 'no such photo');
+  let f = p.id, mt = p.mime;
+  if (k === 'thumb' && p.t) { f += '.t'; mt = 'image/jpeg'; }
+  else if ((k === 'web' || (k === 'file' && quality === 'compressed')) && p.w) { f += '.w'; mt = 'image/jpeg'; }
+  const fp = path.join(PH, f);
+  const safeDisp = dl ? `attachment; filename="${String(name || p.name).replace(/[^\w.\- ]/g, '_')}"` : undefined;
+  const h = { 'Content-Type': mt, 'Cache-Control': 'private, max-age=300', ...SEC };
+  if (safeDisp) h['Content-Disposition'] = safeDisp;
+  if (fs.existsSync(fp)) {
+    h['Content-Length'] = fs.statSync(fp).size;
+    c.res.writeHead(200, h);
+    fs.createReadStream(fp).pipe(c.res);
+    return;
+  }
+  if (s3Store) {
+    if (IS_VERCEL && (k === 'file' || dl)) {
+      const url = s3Store.presignGet(f, { expires: 300, disposition: safeDisp, contentType: mt });
+      c.res.writeHead(302, { Location: url, 'Cache-Control': 'no-store', ...SEC });
+      c.res.end();
+      return;
+    }
+    try {
+      const obj = await s3Store.open(f);
+      if (obj && obj.stream) {
+        if (obj.size) h['Content-Length'] = obj.size;
+        c.res.writeHead(200, h);
+        obj.stream.pipe(c.res);
+        return;
+      }
+    } catch (err) {}
+  }
+  throw new HE(404, 'file missing');
+}
+for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, c => servePhoto(c, getPh(c.p.pid), k));
+
+/* stats, moderation, settings */
+route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, c => {
+  const dl = { single: 0, zip: 0 }; let searches = 0, matches = 0;
+  for (const e of db.events) { dl.single += e.stats.single; dl.zip += e.stats.zip; searches += e.stats.searches; matches += e.stats.matches; }
+  send(c.res, 200, {
+    events: db.events.length,
+    live: db.events.filter(e => e.status === 'Live' && !e.revoked).length,
+    photos: db.photos.length,
+    faces: FACES.length,
+    indexed: db.photos.filter(p => p.faces !== null).length,
+    bytes: db.photos.reduce((a, p) => a + p.size, 0),
+    dl, searches, matches,
+    reportsOpen: db.reports.filter(r => r.status === 'Open').length,
+    recent: db.photos.slice(-6).reverse().map(p => p.id),
+    perEvent: db.events.map(e => ({ id: e.id, name: e.name, status: e.status, photos: db.photos.filter(p => p.eid === e.id).length, ...e.stats }))
+  });
+});
+route('GET', '/api/reports', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { reports: db.reports.slice().reverse().map(r => ({ ...r, event: (getEv(r.eid) || {}).name || '' })) }));
+route('POST', '/api/reports/:id/resolve', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 1e4);
+  if (!['block', 'reject'].includes(b.action)) throw new HE(400, 'bad action');
+  const r = await mutateDb(() => {
+    const rep = db.reports.find(x => x.id === c.p.id);
+    if (!rep) throw new HE(404, 'no such report');
+    rep.status = b.action === 'block' ? 'Blocked' : 'Rejected';
+    rep.at = now();
+    if (b.action === 'block') {
+      const p = getPh(rep.pid);
+      if (p) { p.blocked = true; touch(p.eid); }
+    }
+    return rep;
+  });
+  send(c.res, 200, { report: r });
+});
+const SKEYS = ['base', 'name', 'orig', 'ref', 'zip', 'warn'];
+route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: db.settings }));
+route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 1e4);
+  await mutateDb(() => {
+    for (const k of SKEYS) if (b[k] !== undefined) db.settings[k] = k === 'warn' ? !!b[k] : clean(b[k], 200);
+  });
+  send(c.res, 200, { settings: db.settings });
+});
+
+/* ---------- live workflow event stream ---------- */
+const FLOW_CLIENTS = new Set();
+function broadcastFlow(evt) {
+  const payload = `data: ${JSON.stringify(evt)}\n\n`;
+  for (const cl of FLOW_CLIENTS) {
+    if (!cl.eid || cl.eid === 'all' || cl.eid === evt.eid) {
+      try { cl.res.write(payload); } catch (_) { FLOW_CLIENTS.delete(cl); }
+    }
+  }
+}
+
+route('GET', '/api/events/:id/stream', { adminOnly: 1 }, c => {
+  const e = getEv(c.p.id) || (db.events.length ? db.events[0] : null);
+  c.res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+    ...SEC
+  });
+  const eventPhotos = e ? db.photos.filter(p => p.eid === e.id) : db.photos;
+  const indexedPhotos = eventPhotos.filter(p => p.faces !== null);
+  const totalFaces = FACES.filter(f => !e || f.eid === e.id).length;
+  const initMsg = {
+    type: 'init',
+    eid: e ? e.id : null,
+    stats: {
+      cam: eventPhotos.length,
+      upl: eventPhotos.length,
+      cld: eventPhotos.length,
+      ai: indexedPhotos.length,
+      faces: totalFaces,
+      qr: e ? (e.stats.searches || 0) : 0,
+      mat: e ? (e.stats.matches || 0) : 0,
+      dl: e ? ((e.stats.single || 0) + (e.stats.zip || 0)) : 0
+    }
+  };
+  c.res.write(`data: ${JSON.stringify(initMsg)}\n\n`);
+  if (IS_VERCEL) { c.res.end(); return; }
+  const client = { res: c.res, eid: c.p.id };
+  FLOW_CLIENTS.add(client);
+  c.req.on('close', () => FLOW_CLIENTS.delete(client));
+});
+
+route('POST', '/api/events/:id/flow-ping', { adminOnly: 1 }, c => {
+  const e = getEv(c.p.id) || (db.events.length ? db.events[0] : null);
+  const eid = e ? e.id : 'demo';
+  const num = Math.floor(100 + Math.random() * 900);
+  const name = `LIVE_${num}.jpg`;
+  broadcastFlow({ type: 'uploaded', eid, photo: name, message: `[LIVE TEST] ${name} received from camera` });
+  if (!IS_VERCEL) {
+    setTimeout(() => {
+      const fCount = 1 + Math.floor(Math.random() * 3);
+      broadcastFlow({ type: 'indexed', eid, photo: name, faces: fCount, message: `[LIVE TEST] ${fCount} face${fCount > 1 ? 's' : ''} detected in ${name}` });
+    }, 1200);
+  }
+  send(c.res, 200, { ok: true, name });
+});
+
+/* ---------- camera connect wizard API ---------- */
+const CONNECT_CLIENTS = new Map();
+const genPairCode = () => {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b = crypto.randomBytes(6);
+  let s = '';
+  for (let i = 0; i < 6; i++) s += A[b[i] % A.length];
+  return 'BF-' + s.slice(0, 3) + '-' + s.slice(3);
+};
+function pruneConnectSessions() {
+  const cutoff = now() - 7200e3;
+  for (const [k, v] of Object.entries(db.connectSessions || {})) {
+    if (!v || v.created < cutoff) delete db.connectSessions[k];
+  }
+}
+route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 1e4);
+  const id = 'cs_' + rid(6);
+  const host = (c.req.headers.host || 'send.vowlens.local').split(':')[0];
+  const sess = await mutateDb(() => {
+    pruneConnectSessions();
+    const s = {
+      id,
+      pairCode: genPairCode(),
+      address: host,
+      name: 'blueflame',
+      folder: 'event-photos',
+      brand: clean(b.brand, 32),
+      model: clean(b.model, 40),
+      method: clean(b.method, 32),
+      state: 'waiting',
+      photoUrl: null,
+      created: now()
+    };
+    db.connectSessions[id] = s;
+    return s;
+  });
+  send(c.res, 201, sess);
+});
+route('GET', '/api/connect/sessions/:id', { auth: 1, adminOnly: 1 }, c => {
+  const s = db.connectSessions && db.connectSessions[c.p.id];
+  if (!s) throw new HE(404, 'no such session');
+  send(c.res, 200, { id: s.id, state: s.state, photoUrl: s.photoUrl });
+});
+route('GET', '/api/connect/sessions/:id/stream', { auth: 1, adminOnly: 1 }, c => {
+  const s = db.connectSessions && db.connectSessions[c.p.id];
+  if (!s) throw new HE(404, 'no such session');
+  c.res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    'Connection': 'keep-alive',
+    'X-Accel-Buffering': 'no',
+    ...SEC
+  });
+  c.res.write(`data: ${JSON.stringify({ state: s.state, photoUrl: s.photoUrl })}\n\n`);
+  if (IS_VERCEL) { c.res.end(); return; }
+  if (!CONNECT_CLIENTS.has(s.id)) CONNECT_CLIENTS.set(s.id, new Set());
+  CONNECT_CLIENTS.get(s.id).add(c.res);
+  c.req.on('close', () => { const set = CONNECT_CLIENTS.get(s.id); if (set) set.delete(c.res); });
+});
+function pushConnectClients(sid, payloadObj) {
+  const set = CONNECT_CLIENTS.get(sid);
+  if (!set) return;
+  const payload = JSON.stringify(payloadObj);
+  for (const cl of set) {
+    try { cl.write(`data: ${payload}\n\n`); } catch (_) { set.delete(cl); }
+  }
+}
+route('POST', '/api/connect/sessions/:id/simulate', { auth: 1, adminOnly: 1 }, async c => {
+  const s = await mutateDb(() => {
+    const sess = db.connectSessions && db.connectSessions[c.p.id];
+    if (!sess) throw new HE(404, 'no such session');
+    const recent = db.photos.slice().reverse().find(p => p.t);
+    sess.state = 'photo_received';
+    sess.photoUrl = recent ? `/api/photos/${recent.id}/thumb` : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="%232b274c"/><text x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" fill="%23b6abf5" font-family="sans-serif" font-size="20">Test Photo Received %E2%9C%93</text></svg>';
+    return sess;
+  });
+  pushConnectClients(s.id, { state: s.state, photoUrl: s.photoUrl });
+  send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl });
+});
+route('POST', '/api/connect/sessions/:id/photo', { adminOnly: 1 }, async c => {
+  if (!db.connectSessions || !db.connectSessions[c.p.id]) throw new HE(404, 'no such session');
+  const buf = await body(c.req, 25e6);
+  const mt = mimeOf(buf);
+  if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
+  const fname = 'test_' + c.p.id + '.jpg';
+  if (s3Store) await s3Store.put(fname, buf);
+  if (!IS_VERCEL || !s3Store) await fs.promises.writeFile(path.join(PH, fname), buf);
+  const s = await mutateDb(() => {
+    const sess = db.connectSessions && db.connectSessions[c.p.id];
+    if (!sess) throw new HE(404, 'no such session');
+    sess.state = 'photo_received';
+    sess.photoUrl = `/api/connect/sessions/${sess.id}/photo`;
+    return sess;
+  });
+  pushConnectClients(s.id, { state: s.state, photoUrl: s.photoUrl });
+  send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl });
+});
+route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async c => {
+  const fname = 'test_' + c.p.id + '.jpg';
+  const fp = path.join(PH, fname);
+  if (fs.existsSync(fp)) {
+    c.res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache', ...SEC });
+    fs.createReadStream(fp).pipe(c.res);
+    return;
+  }
+  if (s3Store) {
+    const obj = await s3Store.open(fname).catch(() => null);
+    if (obj && obj.stream) {
+      c.res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache', ...SEC });
+      obj.stream.pipe(c.res);
+      return;
+    }
+  }
+  throw new HE(404, 'photo not found');
+});
+
+/* ---------- public guest API ---------- */
+const live = e => e && e.status === 'Live' && !e.revoked;
+function guestEv(c) {
+  const e = db.events.find(x => x.token === c.p.t && !x.revoked);
+  if (!e) throw new HE(404, 'this link is not valid');
+  if (!live(e)) throw new HE(410, 'this event is not live');
+  return e;
+}
+route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
+  const e = guestEv(c);
+  send(c.res, 200, { name: e.guest.name || e.name, date: e.guest.date, contact: e.guest.contact, watermark: e.guest.watermark });
+});
+route('GET', '/api/e/:t/rev', { guestOnly: 1 }, c => {
+  const e = guestEv(c);
+  if (!rl('v:' + ip(c.req), 6000, 60e3)) throw new HE(429, 'slow down');
+  send(c.res, 200, { rev: e.rev || 0 });
+});
+route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
+  const e0 = guestEv(c);
+  if (!rl('m:' + ip(c.req) + e0.id, 3000, 600e3) || !rl('mg:' + ip(c.req), 400, 60e3)) throw new HE(429, 'please wait a little before trying again');
+  const b = await jbody(c.req, 5e4), d = b.d;
+  if (!Array.isArray(d) || d.length !== 128 || !d.every(Number.isFinite)) throw new HE(400, 'bad face code');
+  const TH = ({ strict: .48, balanced: .55, lenient: .62 })[e0.guest.strictness] || .55, T2 = TH * TH;
+  const ok = new Map(db.photos.filter(p => p.eid === e0.id && !p.priv && !p.blocked).map(p => [p.id, p])), best = new Map();
+  for (const f of FI.get(e0.id) || []) {
+    if (!ok.has(f.pid)) continue;
+    let s = 0; const fd = f.d;
+    for (let i = 0; i < 128; i++) { const x = fd[i] - d[i]; s += x * x; if (s > T2) break; }
+    if (s <= T2 && (!best.has(f.pid) || s < best.get(f.pid))) best.set(f.pid, s);
+  }
+  const ids = [...best.entries()].sort((a, b2) => a[1] - b2[1]).slice(0, 300).map(x => x[0]);
+  const e = await mutateDb(() => {
+    const target = guestEv(c);
+    target.stats.searches++;
+    if (ids.length) target.stats.matches++;
+    return target;
+  });
+  broadcastFlow({ type: 'scan', eid: e.id, guest: ip(c.req), message: 'Guest scanned QR and searched face' });
+  if (ids.length) broadcastFlow({ type: 'matched', eid: e.id, count: ids.length, message: `${ids.length} photo${ids.length === 1 ? '' : 's'} matched for guest` });
+  if (!ids.length) return send(c.res, 200, { photos: [], rev: e.rev || 0 });
+  const k = rid(16), exp = now() + 8 * 3600e3;
+  TK.set(k, { t: e.token, ids: new Set(ids), exp });
+  if (kvStore) await kvStore.set('tk_' + k, Buffer.from(JSON.stringify({ t: e.token, ids, exp }), 'utf8'));
+  send(c.res, 200, {
+    k,
+    rev: e.rev || 0,
+    photos: ids.map(id => ({ id, name: ok.get(id).name, thumb: `/api/e/${e.token}/p/${id}?k=${k}&s=t`, view: `/api/e/${e.token}/p/${id}?k=${k}&s=w`, full: `/api/e/${e.token}/p/${id}?k=${k}&s=f` }))
+  });
+});
+
+async function checkTicket(e, k, id) {
+  const key = String(k || '');
+  if (!key) throw new HE(403, 'your session expired. Please scan again');
+  let t = TK.get(key);
+  if (!t && kvStore) {
+    const raw = await kvStore.get('tk_' + key);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw.toString('utf8'));
+        t = { t: parsed.t, ids: new Set(parsed.ids || []), exp: parsed.exp };
+        TK.set(key, t);
+      } catch (err) { t = null; }
+    }
+  }
+  if (!t || t.t !== e.token || t.exp < now() || (id && !t.ids.has(id))) {
+    throw new HE(403, 'your session expired. Please scan again');
+  }
+  return t;
+}
+
+route('GET', '/api/e/:t/p/:pid', { guestOnly: 1 }, async c => {
+  const e = guestEv(c);
+  await checkTicket(e, c.q.get('k'), c.p.pid);
+  const p = getPh(c.p.pid);
+  if (!p || p.eid !== e.id || p.priv || p.blocked) throw new HE(404, 'photo not available');
+  const sz = c.q.get('s'), full = sz === 'f', dl = full && c.q.get('dl') === '1';
+  if (dl) {
+    await mutateDb(() => {
+      const target = guestEv(c);
+      target.stats.single++;
+    });
+    broadcastFlow({ type: 'downloaded', eid: e.id, kind: 'single', photo: p.name, message: `Guest downloaded ${p.name}` });
+  }
+  await servePhoto(c, p, full ? 'file' : sz === 'w' ? 'web' : 'thumb', 'BlueFlame_' + p.name, dl, e.guest.downloadQuality);
+});
+
+route('POST', '/api/e/:t/report', { guestOnly: 1 }, async c => {
+  const e0 = guestEv(c);
+  if (!rl('r:' + ip(c.req), 120, 3600e3)) throw new HE(429, 'too many reports');
+  const b = await jbody(c.req, 1e4);
+  await checkTicket(e0, b.k, b.id);
+  await mutateDb(() => {
+    const e = guestEv(c);
+    const p = getPh(b.id);
+    if (!p || p.eid !== e.id) throw new HE(404, 'no such photo');
+    if (!db.reports.some(r => r.pid === p.id && r.status === 'Open' && r.type === b.type)) {
+      db.reports.push({ id: 'r_' + rid(5), eid: e.id, pid: p.id, type: b.type === 'remove' ? 'Remove my photo' : "This isn't me", status: 'Open', created: now() });
+    }
+  });
+  send(c.res, 200, { ok: true });
+});
+
+route('POST', '/api/e/:t/zip', { guestOnly: 1 }, async c => {
+  const e0 = guestEv(c);
+  const b = await jbody(c.req, 2e4);
+  await checkTicket(e0, b.k);
+  const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))].slice(0, 150) : [];
+  const files = [];
+  for (const id of ids) {
+    await checkTicket(e0, b.k, id);
+    const p = getPh(id);
+    if (!p || p.eid !== e0.id || p.priv || p.blocked) continue;
+    const useW = e0.guest.downloadQuality === 'compressed' && p.w;
+    const keyName = p.id + (useW ? '.w' : '');
+    files.push({ name: String(files.length + 1).padStart(3, '0') + '_' + p.name.replace(/[^\w.\- ]/g, '_'), path: path.join(PH, keyName), s3Key: keyName });
+  }
+  if (!files.length) throw new HE(400, 'no photos selected');
+  await mutateDb(() => {
+    const e = guestEv(c);
+    e.stats.zip++;
+  });
+  broadcastFlow({ type: 'downloaded', eid: e0.id, kind: 'zip', count: files.length, message: `Guest downloaded ZIP (${files.length} photos)` });
+  await zipTo(c.res, files);
+});
+
+/* Guest feedback submission */
+route('POST', '/api/e/:t/feedback', { guestOnly: 1 }, async c => {
+  const e0 = db.events.find(x => x.token === c.p.t && !x.revoked);
+  if (!e0) throw new HE(404, 'event not found');
+  if (e0.status === 'Draft') throw new HE(404, 'event is not published');
+  if (!rl('fb:' + ip(c.req) + e0.id, 20, 300e3)) throw new HE(429, 'slow down');
+  const b = await jbody(c.req, 2e4);
+  const rating = parseInt(b.rating, 10);
+  if (!rating || rating < 1 || rating > 5) throw new HE(400, 'rating must be between 1 and 5');
+  const comment = clean(b.comment, 400);
+  const tags = Array.isArray(b.tags) ? b.tags.slice(0, 10).map(t => clean(t, 40)).filter(Boolean) : [];
+  const item = { id: 'fb_' + rid(5), rating, comment, tags, created: now() };
+  await mutateDb(() => {
+    const e = db.events.find(x => x.token === c.p.t && !x.revoked);
+    if (!e) throw new HE(404, 'event not found');
+    e.feedback = e.feedback || [];
+    e.feedback.unshift(item);
+  });
+  broadcastFlow({ type: 'feedback', eid: e0.id, rating, comment, message: `⭐ New guest review: ${rating}★${comment ? ' - "' + comment + '"' : ''}` });
+  send(c.res, 201, { ok: true, feedback: item });
+});
+
+/* active live events list (public) */
+route('GET', '/api/events/active', { guestOnly: 1 }, c => {
+  const active = db.events.filter(e => e.status === 'Live' && !e.revoked);
+  send(c.res, 200, {
+    events: active.map(e => ({
+      token: e.token,
+      name: e.guest.name || e.name,
+      date: e.guest.date || e.date,
+      photos: db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked).length
+    }))
+  });
+});
+
+/* ---------- album photo proofing & selection ---------- */
+route('GET', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, c => {
+  const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+  const pf = getProofing(e);
+  const evPhotos = db.photos.filter(p => p.eid === e.id && !p.blocked);
+  send(c.res, 200, { proofing: pf, totalPhotos: evPhotos.length, selectedCount: (pf.selectedIds || []).length });
+});
+
+route('PUT', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 2e4);
+  const pf = await mutateDb(() => {
+    const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+    const target = getProofing(e);
+    if (b.enabled !== undefined) target.enabled = !!b.enabled;
+    if (b.pin !== undefined) target.pin = clean(b.pin, 10);
+    if (b.targetCount !== undefined) {
+      const tc = parseInt(b.targetCount, 10);
+      if (!isNaN(tc) && tc > 0) target.targetCount = tc;
+    }
+    if (b.allowExtras !== undefined) target.allowExtras = !!b.allowExtras;
+    if (b.clientName !== undefined) target.clientName = clean(b.clientName, 80);
+    if (b.clientPhone !== undefined) target.clientPhone = clean(b.clientPhone, 40);
+    if (b.status !== undefined && ['active', 'submitted', 'approved'].includes(b.status)) target.status = b.status;
+    if (b.resetToken) target.token = 'pf_' + rid(10);
+    return target;
+  });
+  send(c.res, 200, { ok: true, proofing: pf });
+});
+
+route('POST', '/api/events/:id/proofing/reset', { auth: 1, adminOnly: 1 }, async c => {
+  const b = await jbody(c.req, 1e4);
+  const { e, pf } = await mutateDb(() => {
+    const ev = getEv(c.p.id); if (!ev) throw new HE(404, 'no such event');
+    const target = getProofing(ev);
+    if (b.clearSelection) { target.selectedIds = []; target.photoNotes = {}; }
+    target.status = 'active';
+    target.submittedAt = null;
+    return { e: ev, pf: target };
+  });
+  broadcastFlow({ type: 'selection_updated', eid: e.id, count: (pf.selectedIds || []).length, message: `Album proofing reopened for ${pf.clientName}` });
+  send(c.res, 200, { ok: true, proofing: pf });
+});
+
+route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => {
+  const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+  const pf = getProofing(e);
+  const selSet = new Set(pf.selectedIds || []);
+  const selPhotos = db.photos.filter(p => p.eid === e.id && selSet.has(p.id));
+  const lrNames = selPhotos.map(p => p.name.replace(/\.[^/.]+$/, ''));
+  const csvRows = ['Index,Photo Name,Photo ID,Note'];
+  selPhotos.forEach((p, idx) => {
+    const note = (pf.photoNotes && pf.photoNotes[p.id]) || '';
+    csvRows.push(`${idx + 1},"${p.name.replace(/"/g, '""')}","${p.id}","${note.replace(/"/g, '""')}"`);
+  });
+  send(c.res, 200, {
+    eventName: e.name,
+    clientName: pf.clientName,
+    submittedAt: pf.submittedAt,
+    targetCount: pf.targetCount,
+    selectedCount: selPhotos.length,
+    clientNotes: pf.clientNotes || '',
+    lightroomQuery: lrNames.join(', '),
+    filenames: selPhotos.map(p => p.name),
+    csv: csvRows.join('\n'),
+    photos: selPhotos.map(p => ({ id: p.id, name: p.name, note: (pf.photoNotes && pf.photoNotes[p.id]) || '' }))
+  });
+});
+
+route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c => {
+  const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+  const pf = getProofing(e);
+  const selSet = new Set(pf.selectedIds || []);
+  const selPhotos = db.photos.filter(p => p.eid === e.id && selSet.has(p.id));
+  if (!selPhotos.length) throw new HE(400, 'no photos selected in proofing');
+  const quality = c.q.get('quality') || 'original';
+  const files = [];
+  for (let i = 0; i < selPhotos.length; i++) {
+    const p = selPhotos[i];
+    const useW = (quality === 'compressed' || (!fs.existsSync(path.join(PH, p.id)) && !s3Store)) && p.w;
+    const keyName = p.id + (useW ? '.w' : '');
+    const filePath = path.join(PH, keyName);
+    if (fs.existsSync(filePath) || s3Store) {
+      const safeName = `${String(i + 1).padStart(3, '0')}_${p.name.replace(/[^\w.\- ]/g, '_')}`;
+      files.push({ name: safeName, path: filePath, s3Key: keyName });
+    }
+  }
+  if (!files.length) throw new HE(404, 'selected photo files missing on disk');
+  const zipName = `${(e.name || 'Event').replace(/[^\w\-]/g, '_')}_Album_Selection.zip`;
+  await zipTo(c.res, files, zipName);
+});
+
+/* client public proofing endpoints */
+route('GET', '/api/proof/:token', { guestOnly: 1 }, c => {
+  const e = getEvByProofToken(c.p.token);
+  if (!e || e.revoked) throw new HE(404, 'proofing gallery not found');
+  const pf = getProofing(e);
+  if (!pf.enabled) throw new HE(403, 'proofing gallery is currently disabled');
+  if (pf.pin) {
+    const pin = c.q.get('pin');
+    if (!pin || pin !== pf.pin) {
+      return send(c.res, 200, { pinRequired: true, eventName: e.guest ? (e.guest.name || e.name) : e.name, clientName: pf.clientName });
+    }
+  }
+  const evPhotos = db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked);
+  send(c.res, 200, {
+    ok: true,
+    pinRequired: false,
+    event: { id: e.id, name: e.guest ? (e.guest.name || e.name) : e.name, date: e.guest ? (e.guest.date || e.date) : e.date, venue: e.venue || '', fns: e.fns || [], contact: (e.guest && e.guest.contact) || {} },
+    proofing: { token: pf.token, clientName: pf.clientName, targetCount: pf.targetCount || 100, allowExtras: pf.allowExtras !== false, status: pf.status || 'active', submittedAt: pf.submittedAt, clientNotes: pf.clientNotes || '', selectedIds: pf.selectedIds || [], photoNotes: pf.photoNotes || {} },
+    photos: evPhotos.map(p => ({ id: p.id, name: p.name, fn: p.fn || '', created: p.created, thumb: `/api/proof/${pf.token}/p/${p.id}?s=t${pf.pin ? '&pin=' + encodeURIComponent(pf.pin) : ''}`, view: `/api/proof/${pf.token}/p/${p.id}?s=w${pf.pin ? '&pin=' + encodeURIComponent(pf.pin) : ''}` }))
+  });
+});
+
+route('GET', '/api/proof/:token/p/:pid', { guestOnly: 1 }, async c => {
+  const e = getEvByProofToken(c.p.token);
+  if (!e || e.revoked) throw new HE(404, 'not found');
+  const pf = getProofing(e);
+  if (!pf.enabled) throw new HE(403, 'gallery disabled');
+  if (pf.pin && c.q.get('pin') !== pf.pin) throw new HE(403, 'PIN required');
+  const p = getPh(c.p.pid);
+  if (!p || p.eid !== e.id || p.priv || p.blocked) throw new HE(404, 'photo not found');
+  const sz = c.q.get('s');
+  await servePhoto(c, p, sz === 'w' ? 'web' : 'thumb', 'Proof_' + p.name, false);
+});
+
+route('POST', '/api/proof/:token/select', { guestOnly: 1 }, async c => {
+  const b = await jbody(c.req, 2e5);
+  const { e, pf } = await mutateDb(() => {
+    const ev = getEvByProofToken(c.p.token);
+    if (!ev || ev.revoked) throw new HE(404, 'gallery not found');
+    const target = getProofing(ev);
+    if (!target.enabled) throw new HE(403, 'gallery disabled');
+    if (target.status === 'submitted') throw new HE(400, 'selection already submitted');
+    if (target.pin && c.q.get('pin') !== target.pin) throw new HE(403, 'PIN required');
+    if (Array.isArray(b.selectedIds)) {
+      const validIds = new Set(db.photos.filter(p => p.eid === ev.id).map(p => p.id));
+      target.selectedIds = b.selectedIds.filter(id => validIds.has(id));
+    }
+    if (b.photoNotes && typeof b.photoNotes === 'object') {
+      target.photoNotes = {};
+      for (const [k, v] of Object.entries(b.photoNotes)) {
+        if (typeof v === 'string' && v.trim()) target.photoNotes[k] = clean(v, 200);
+      }
+    }
+    return { e: ev, pf: target };
+  });
+  broadcastFlow({ type: 'selection_updated', eid: e.id, count: pf.selectedIds.length, message: `${pf.clientName || 'Client'} updated photo selection (${pf.selectedIds.length} selected)` });
+  send(c.res, 200, { ok: true, count: pf.selectedIds.length });
+});
+
+route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
+  const b = await jbody(c.req, 2e5);
+  const { e, pf } = await mutateDb(() => {
+    const ev = getEvByProofToken(c.p.token);
+    if (!ev || ev.revoked) throw new HE(404, 'gallery not found');
+    const target = getProofing(ev);
+    if (!target.enabled) throw new HE(403, 'gallery disabled');
+    if (target.pin && c.q.get('pin') !== target.pin) throw new HE(403, 'PIN required');
+    if (Array.isArray(b.selectedIds)) {
+      const validIds = new Set(db.photos.filter(p => p.eid === ev.id).map(p => p.id));
+      target.selectedIds = b.selectedIds.filter(id => validIds.has(id));
+    }
+    if (b.photoNotes && typeof b.photoNotes === 'object') {
+      target.photoNotes = {};
+      for (const [k, v] of Object.entries(b.photoNotes)) {
+        if (typeof v === 'string' && v.trim()) target.photoNotes[k] = clean(v, 200);
+      }
+    }
+    if (b.clientNotes !== undefined) target.clientNotes = clean(b.clientNotes, 1000);
+    target.status = 'submitted';
+    target.submittedAt = now();
+    return { e: ev, pf: target };
+  });
+  broadcastFlow({ type: 'album_submitted', eid: e.id, count: pf.selectedIds.length, client: pf.clientName, message: `🎉 ${pf.clientName || 'Client'} submitted ${pf.selectedIds.length} photos for Album!` });
+  send(c.res, 200, { ok: true, status: 'submitted', count: pf.selectedIds.length });
+});
+
+/* streaming ZIP (reads from local disk or S3/R2 stream) */
+const CT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
+  const streams = [];
+  for (const f of files) {
+    if (fs.existsSync(f.path)) {
+      streams.push({ name: f.name, open: () => fs.createReadStream(f.path) });
+    } else if (s3Store && f.s3Key) {
+      const obj = await s3Store.open(f.s3Key);
+      if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream });
+    }
+  }
+  if (!streams.length) throw new HE(404, 'photo files missing');
+  res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${zipName}"`, 'Cache-Control': 'no-store', ...SEC });
+  const cd = []; let off = 0;
+  const W = b => { off += b.length; return new Promise(r => (res.write(b) ? r() : res.once('drain', r))); };
+  const u16 = v => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; }, u32 = v => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
+  for (const f of streams) {
+    const nm = Buffer.from(f.name, 'utf8'), lo = off;
+    await W(Buffer.concat([u32(0x04034b50), u16(20), u16(0x0808), u16(0), u16(0), u16(0x21), u32(0), u32(0), u32(0), u16(nm.length), u16(0), nm]));
+    let crc = 0xFFFFFFFF, size = 0;
+    const s = f.open();
+    for await (const ch of s) {
+      for (let i = 0; i < ch.length; i++) crc = CT[(crc ^ ch[i]) & 255] ^ (crc >>> 8);
+      size += ch.length;
+      await W(ch);
+    }
+    crc = (~crc) >>> 0;
+    await W(Buffer.concat([u32(0x08074b50), u32(crc), u32(size), u32(size)]));
+    cd.push({ nm, crc, size, lo });
+  }
+  const cs = off;
+  for (const e of cd) await W(Buffer.concat([u32(0x02014b50), u16(20), u16(20), u16(0x0808), u16(0), u16(0), u16(0x21), u32(e.crc), u32(e.size), u32(e.size), u16(e.nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(e.lo), e.nm]));
+  await W(Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(cd.length), u16(cd.length), u32(off - cs), u32(cs), u16(0)]));
+  res.end();
+}
+
+/* ---------- static files (public/) ---------- */
+const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream' };
+const s3Csp = s3Store && s3Store.endpointOrigin ? ' ' + s3Store.endpointOrigin : '';
+const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://picsum.photos https://*.picsum.photos https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com${s3Csp}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const SC = new Map();
+
+function resolveStaticFile(pn) {
+  const adminHtml = fs.existsSync(path.join(PUB, 'blueflame-admin.html')) ? 'blueflame-admin.html' : 'vowlens-admin.html';
+  const guestHtml = fs.existsSync(path.join(PUB, 'vowlens.html')) ? 'vowlens.html' : 'blueflame.html';
+  if (pn === '/') {
+    if (APP_MODE === 'guest' || (APP_MODE === 'both' && ROOT_IS_GUEST)) return guestHtml;
+    return adminHtml;
+  }
+  if (pn === '/admin' || pn === '/blueflame-admin' || pn === '/blueflame-admin.html' || pn === '/vowlens-admin' || pn === '/vowlens-admin.html') {
+    if (APP_MODE === 'guest') return null;
+    return adminHtml;
+  }
+  if (pn === '/live' || pn === '/guest' || pn === '/blueflame' || pn === '/vowlens' || /^\/e\/[\w-]+\/?$/.test(pn)) {
+    if (APP_MODE === 'admin') return null;
+    return guestHtml;
+  }
+  if (pn === '/proof' || pn === '/select' || /^\/(proof|select)\/[\w-]+\/?$/.test(pn)) {
+    if (APP_MODE === 'admin') return null;
+    return 'proof.html';
+  }
+  return pn.slice(1);
+}
+
+function serveStatic(req, res, pn) {
+  let f = resolveStaticFile(pn);
+  if (!f) { res.writeHead(404, SEC); return res.end('Not found'); }
+  try { f = decodeURIComponent(f); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
+  const fp = path.join(PUB, path.normalize(f)); let st;
+  try { st = fs.statSync(fp); } catch (e) { st = null; }
+  if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) { res.writeHead(404, SEC); return res.end('Not found'); }
+  const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
+  const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
+  if (ext === '.html') h['Content-Security-Policy'] = CSP;
+  const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}"`; h.ETag = etag;
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
+  if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); return fs.createReadStream(fp).pipe(res); }
+  let c = SC.get(fp); if (!c || c.etag !== etag) { const raw = fs.readFileSync(fp); c = { etag, raw, gz: null, br: null }; SC.set(fp, c); }
+  const ae = String(req.headers['accept-encoding'] || ''); let bodyBuf = c.raw; h.Vary = 'Accept-Encoding';
+  if (/\bbr\b/.test(ae)) { c.br = c.br || zlib.brotliCompressSync(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
+  else if (/\bgzip\b/.test(ae)) { c.gz = c.gz || zlib.gzipSync(c.raw, { level: 8 }); bodyBuf = c.gz; h['Content-Encoding'] = 'gzip'; }
+  h['Content-Length'] = bodyBuf.length; res.writeHead(200, h); res.end(bodyBuf);
+}
+
+async function handle(req, res) {
+  const u = new URL(req.url, 'http://x'), pn = u.pathname;
+  if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
+  try {
+    await syncFromKv(false);
+  } catch (err) {
+    return send(res, 503, { error: 'database unavailable' });
+  }
+  for (const r of R) {
+    if (r.m !== req.method) continue;
+    const m = r.re.exec(pn);
+    if (!m) continue;
+    if (APP_MODE === 'guest' && r.o.adminOnly) return send(res, 404, { error: 'not found' });
+    if (APP_MODE === 'admin' && r.o.guestOnly) return send(res, 404, { error: 'not found' });
+    let s = adminOf(req);
+    if (!s && r.o.auth === 'u') s = bearerOf(req);
+    if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
+    const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback'));
+    if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
+    try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s }); }
+    catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message }); console.error(e); return send(res, 500, { error: 'server error' }); }
+  }
+  send(res, 404, { error: 'not found' });
+}
+
+let server = null;
+if (require.main === module && !IS_VERCEL) {
+  server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { res.destroy(); } catch (er) { /* closed */ } }); });
+  server.listen(PORT, HOST, () => console.log(`BlueFlame running:  http://localhost:${PORT}   (admin: /admin, guest: /live)`));
+}
+
+module.exports = server || handle;
+module.exports.handle = handle;
+module.exports.signTok = signTok;
+module.exports.verifyTok = verifyTok;

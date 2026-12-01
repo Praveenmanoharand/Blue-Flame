@@ -1,0 +1,23 @@
+{
+  "name": "vowlens",
+  "version": "1.0.0",
+  "description": "Private event photo delivery with in-browser face matching",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/api.test.js && node test/watch.test.js && node test/storage.test.js && node test/vercel.test.js",
+    "test:watch": "node test/watch.test.js",
+    "test:storage": "node test/storage.test.js",
+    "test:vercel": "node test/vercel.test.js",
+    "watch": "node watch-folder.js",
+    "assets": "node scripts/get-assets.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "pg": "^8.13.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#11100e">
+<title>Album Photo Selection | VowLens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
+<style>
+:root{
+  --ink:#f1efea;--ink2:#a8a49b;--tint:rgba(255,255,255,.07);--tx:#fff;
+  --ac:#8a7be6;--ac-hover:#9d90ec;--gold:#f59e0b;--gold-glow:rgba(245,158,11,.3);
+  --green:#10b981;--bg:#0e0d0c;--card:rgba(255,255,255,.05);--border:rgba(255,255,255,.1);
+  --sp:cubic-bezier(.34,1.56,.64,1);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,"SF Pro Display",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+
+/* Ambient liquid glow orbs */
+.orb{position:fixed;border-radius:50%;filter:blur(80px);opacity:.35;z-index:0;pointer-events:none;animation:fl 16s ease-in-out infinite alternate}
+.o1{width:420px;height:420px;left:-140px;top:-60px;background:#6366f1}
+.o2{width:380px;height:380px;right:-120px;top:28%;background:#d97706;animation-delay:-6s}
+.o3{width:360px;height:360px;left:10%;bottom:-100px;background:#8b5cf6;animation-delay:-10s}
+@keyframes fl{to{transform:translate(35px,-40px) scale(1.12)}}
+
+/* Glass container styling */
+.glass{
+  position:relative;background:rgba(22,20,18,.75);backdrop-filter:blur(16px) saturate(180%);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);border:1px solid var(--border);border-radius:20px;
+}
+.glass-panel{
+  background:rgba(255,255,255,.04);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,.09);
+}
+
+/* Header & Navigation */
+header{
+  position:sticky;top:0;z-index:50;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;
+  background:rgba(14,13,12,.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid rgba(255,255,255,.08);
+}
+.header-wrap{max-width:1200px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+.logo-icon{width:36px;height:36px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#d97706);display:grid;place-items:center;font-size:18px;font-weight:800;color:#fff}
+.event-info{min-width:0}
+.event-name{font-family:Outfit,sans-serif;font-weight:700;font-size:17px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.event-meta{font-size:12px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+
+/* Progress badge */
+.quota-pill{
+  display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);
+  font-size:13px;font-weight:700;white-space:nowrap;transition:all .3s ease;
+}
+.quota-pill.ready{background:rgba(16,185,129,.15);border-color:rgba(16,185,129,.35);color:#34d399}
+.quota-pill.over{background:rgba(245,158,11,.15);border-color:rgba(245,158,11,.35);color:#fbbf24}
+.quota-pill .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+
+/* Main Container */
+main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-index:10}
+
+/* Welcome Hero */
+.hero{padding:20px;margin-bottom:18px;border-radius:24px}
+.hero h1{margin:0 0 6px;font-family:Outfit,sans-serif;font-size:clamp(22px,4vw,32px);font-weight:800;letter-spacing:-.02em}
+.hero p{margin:0 0 16px;color:var(--ink2);font-size:14px;line-height:1.5}
+.progress-bar-bg{height:8px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:8px}
+.progress-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#6366f1,#f59e0b);width:0%;transition:width .4s var(--sp)}
+.hero-footer{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--ink2)}
+
+/* Filter Tabs */
+.tabs-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;margin-bottom:12px;scrollbar-width:none}
+.tabs-scroll::-webkit-scrollbar{display:none}
+.tab-btn{
+  flex:none;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);
+  color:var(--ink2);padding:8px 16px;border-radius:999px;font-size:13px;font-weight:600;
+  cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:6px;
+}
+.tab-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+.tab-btn.active{background:#fff;color:#0e0d0c;border-color:#fff;font-weight:700}
+.tab-btn .badge{font-size:11px;padding:2px 7px;border-radius:99px;background:rgba(0,0,0,.15)}
+.tab-btn.active .badge{background:rgba(0,0,0,.12);color:#000}
+.tab-btn.fav-tab.active{background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-color:#f59e0b}
+.tab-btn.fav-tab.active .badge{background:rgba(255,255,255,.25);color:#fff}
+
+/* Photo Grid */
+.grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:12px;
+}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,1fr);gap:16px}}
+@media(min-width:1024px){.grid{grid-template-columns:repeat(4,1fr);gap:18px}}
+
+/* Photo Card */
+.photo-card{
+  position:relative;aspect-ratio:1;border-radius:18px;overflow:hidden;background:#181615;
+  border:2px solid transparent;cursor:pointer;transition:transform .3s var(--sp),border-color .2s;
+  user-select:none;
+}
+.photo-card:active{transform:scale(.97)}
+.photo-card.selected{border-color:var(--gold);box-shadow:0 0 20px var(--gold-glow)}
+.photo-img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s ease}
+.photo-card:hover .photo-img{transform:scale(1.04)}
+
+/* Heart button & Select badge */
+.select-btn{
+  position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;
+  background:rgba(0,0,0,.5);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);
+  color:#fff;display:grid;place-items:center;cursor:pointer;transition:all .25s var(--sp);z-index:2;
+}
+.select-btn:active{transform:scale(.85)}
+.photo-card.selected .select-btn{
+  background:#f59e0b;color:#fff;border-color:#f59e0b;transform:scale(1.05);
+  box-shadow:0 4px 12px rgba(245,158,11,.4);
+}
+.select-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2}
+.photo-card.selected .select-btn svg{fill:currentColor}
+
+/* Order badge */
+.order-badge{
+  position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:999px;
+  background:rgba(0,0,0,.65);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.15);
+  font-size:11px;font-weight:700;color:#fff;display:none;z-index:2;
+}
+.photo-card.selected .order-badge{display:block;background:var(--gold);color:#000;border-color:var(--gold)}
+
+/* Note indicator tag */
+.note-tag{
+  position:absolute;bottom:8px;left:8px;max-width:calc(100% - 16px);
+  padding:3px 8px;border-radius:8px;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);
+  font-size:11px;color:#fcd34d;display:flex;align-items:center;gap:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:2;
+}
+.note-tag svg{width:12px;height:12px;flex:none}
+
+/* Floating bottom bar */
+.bottom-bar{
+  position:fixed;bottom:0;left:0;right:0;z-index:40;
+  padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);
+  background:rgba(14,13,12,.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-top:1px solid rgba(255,255,255,.1);
+}
+.bottom-wrap{max-width:600px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.bottom-stats{line-height:1.2}
+.bottom-count{font-weight:800;font-size:16px;color:#fff}
+.bottom-hint{font-size:12px;color:var(--ink2)}
+.btn-submit{
+  background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:0;
+  padding:12px 22px;border-radius:999px;font-weight:700;font-size:14px;
+  cursor:pointer;transition:transform .2s var(--sp),box-shadow .2s;
+  display:inline-flex;align-items:center;gap:8px;box-shadow:0 8px 24px rgba(99,102,241,.35);
+}
+.btn-submit:active{transform:scale(.96)}
+.btn-submit.ready{
+  background:linear-gradient(135deg,#f59e0b,#d97706);box-shadow:0 8px 24px rgba(245,158,11,.4);
+}
+
+/* Modals */
+.modal-overlay{
+  position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);backdrop-filter:blur(10px);
+  display:grid;place-items:center;padding:16px;opacity:0;visibility:hidden;transition:all .3s;
+}
+.modal-overlay.open{opacity:1;visibility:visible}
+.modal-card{
+  width:100%;max-width:540px;background:#181615;border:1px solid rgba(255,255,255,.12);
+  border-radius:24px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.7);
+  transform:scale(.95);transition:transform .3s var(--sp);max-height:90vh;overflow-y:auto;
+}
+.modal-overlay.open .modal-card{transform:scale(1)}
+.modal-title{margin:0 0 8px;font-family:Outfit,sans-serif;font-size:22px;font-weight:700}
+.modal-subtitle{margin:0 0 18px;font-size:14px;color:var(--ink2);line-height:1.5}
+.form-group{margin-bottom:16px}
+.form-label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--ink)}
+.form-input,.form-textarea{
+  width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);
+  border-radius:12px;padding:12px 14px;color:#fff;font-family:inherit;font-size:14px;
+  outline:none;transition:border-color .2s;
+}
+.form-input:focus,.form-textarea:focus{border-color:var(--ac)}
+.form-textarea{min-height:90px;resize:vertical}
+.modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+.btn-secondary{
+  background:rgba(255,255,255,.08);color:#fff;border:0;padding:10px 18px;
+  border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;
+}
+.btn-primary{
+  background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border:0;padding:10px 22px;
+  border-radius:999px;font-weight:700;font-size:14px;cursor:pointer;box-shadow:0 6px 20px rgba(245,158,11,.3);
+}
+
+/* Lightbox Modal */
+.lightbox-overlay{
+  position:fixed;inset:0;z-index:90;background:#000;display:flex;flex-direction:column;
+  opacity:0;visibility:hidden;transition:all .3s ease;
+}
+.lightbox-overlay.open{opacity:1;visibility:visible}
+.lightbox-header{
+  padding:calc(env(safe-area-inset-top,0px) + 12px) 16px 12px;display:flex;align-items:center;
+  justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,.8),transparent);z-index:2;
+}
+.lightbox-counter{font-weight:600;font-size:14px;color:#fff}
+.lightbox-close{
+  width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.15);border:0;
+  color:#fff;display:grid;place-items:center;cursor:pointer;font-size:20px;
+}
+.lightbox-body{flex:1;position:relative;display:grid;place-items:center;overflow:hidden;touch-action:pinch-zoom}
+.lightbox-img{max-width:100%;max-height:100%;object-fit:contain;user-select:none}
+.lightbox-nav{
+  position:absolute;top:50%;transform:translateY(-50%);width:48px;height:48px;border-radius:50%;
+  background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.2);color:#fff;
+  display:grid;place-items:center;cursor:pointer;z-index:3;
+}
+.lightbox-prev{left:16px}
+.lightbox-next{right:16px}
+.lightbox-footer{
+  padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 14px);
+  background:linear-gradient(0deg,rgba(0,0,0,.9) 60%,transparent);z-index:2;
+  display:flex;flex-direction:column;gap:10px;max-width:600px;margin:0 auto;width:100%;
+}
+.lightbox-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.btn-lightbox-select{
+  flex:1;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.2);
+  color:#fff;padding:12px;border-radius:999px;font-weight:700;font-size:14px;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+}
+.btn-lightbox-select.active{background:#f59e0b;border-color:#f59e0b;color:#fff}
+.lightbox-note-row{display:flex;gap:8px}
+.lightbox-note-input{
+  flex:1;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
+  border-radius:999px;padding:8px 16px;color:#fff;font-size:13px;outline:none;
+}
+.lightbox-note-btn{
+  background:rgba(255,255,255,.2);border:0;color:#fff;padding:8px 16px;
+  border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;
+}
+
+/* Submitted Banner */
+.submitted-banner{
+  background:linear-gradient(135deg,rgba(16,185,129,.2),rgba(5,150,105,.15));
+  border:1px solid rgba(16,185,129,.4);border-radius:18px;padding:16px 20px;
+  margin-bottom:18px;display:flex;align-items:center;gap:14px;
+}
+.submitted-banner svg{width:28px;height:28px;color:#34d399;flex:none}
+.submitted-title{font-weight:700;font-size:15px;color:#fff;margin-bottom:2px}
+.submitted-desc{font-size:13px;color:#a7f3d0;line-height:1.4}
+
+/* PIN Screen */
+.pin-wrap{
+  min-height:80vh;display:grid;place-items:center;padding:20px;
+}
+.pin-card{
+  width:100%;max-width:380px;text-align:center;padding:32px 24px;border-radius:28px;
+}
+.pin-icon{
+  width:60px;height:60px;border-radius:50%;background:rgba(245,158,11,.15);
+  color:#f59e0b;display:grid;place-items:center;margin:0 auto 16px;font-size:28px;
+}
+.pin-input{
+  width:100%;text-align:center;font-size:28px;letter-spacing:8px;font-weight:700;
+  padding:12px;border-radius:16px;background:rgba(255,255,255,.06);
+  border:2px solid rgba(255,255,255,.15);color:#fff;outline:none;margin-bottom:16px;
+}
+.pin-input:focus{border-color:var(--gold)}
+
+/* Toast feedback */
+.toast{
+  position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:rgba(20,20,20,.95);border:1px solid rgba(255,255,255,.15);
+  color:#fff;padding:8px 18px;border-radius:999px;font-size:13px;font-weight:600;
+  z-index:120;opacity:0;pointer-events:none;transition:all .25s ease;box-shadow:0 10px 30px rgba(0,0,0,.6);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* Loading spinner */
+.spinner{
+  width:36px;height:36px;border:3px solid rgba(255,255,255,.2);
+  border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="orb o1"></div>
+<div class="orb o2"></div>
+<div class="orb o3"></div>
+
+<header>
+  <div class="header-wrap">
+    <a href="#" class="brand">
+      <div class="logo-icon">✦</div>
+      <div class="event-info">
+        <div class="event-name" id="headEventName">VowLens Album Selection</div>
+        <div class="event-meta">
+          <span id="headClientName">Client Proofing</span>
+          <span>•</span>
+          <span id="headSaveStatus" style="color:#10b981">✓ Saved</span>
+        </div>
+      </div>
+    </a>
+    <div class="quota-pill" id="headQuotaPill">
+      <div class="dot"></div>
+      <span id="headQuotaText">0 / 100 Selected</span>
+    </div>
+  </div>
+</header>
+
+<main id="mainContainer">
+  <div class="spinner" id="loadingSpinner"></div>
+
+  <!-- PIN Screen (hidden by default) -->
+  <div class="pin-wrap" id="pinScreen" style="display:none">
+    <div class="glass pin-card">
+      <div class="pin-icon">🔒</div>
+      <h2 style="margin:0 0 8px;font-family:Outfit,sans-serif">Private Album Proofing</h2>
+      <p style="color:var(--ink2);font-size:14px;margin:0 0 24px">This album selection gallery is protected. Please enter the PIN provided by your photographer.</p>
+      <input type="password" id="pinField" class="pin-input" placeholder="••••" maxlength="8" autofocus>
+      <button class="btn-primary" id="pinSubmitBtn" style="width:100%;padding:14px">Unlock Album</button>
+      <div id="pinError" style="color:#f87171;font-size:13px;margin-top:12px;display:none">Incorrect PIN. Please try again.</div>
+    </div>
+  </div>
+
+  <!-- Gallery Content -->
+  <div id="galleryContent" style="display:none">
+    
+    <!-- Submitted Notice Banner -->
+    <div class="submitted-banner" id="submittedBanner" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+      <div>
+        <div class="submitted-title">Album Selection Submitted! 🎉</div>
+        <div class="submitted-desc" id="submittedDesc">You have submitted your chosen photos for album printing. Your photographer has received your selection.</div>
+      </div>
+    </div>
+
+    <!-- Hero Card -->
+    <div class="glass hero">
+      <h1 id="heroTitle">Select Photos for Your Wedding Album</h1>
+      <p id="heroDesc">Tap the heart on any photo to choose it for printing. You can click any photo to inspect it full-screen and add specific designer notes.</p>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progressBar"></div>
+      </div>
+      <div class="hero-footer">
+        <span id="progressText">0 of 100 photos selected</span>
+        <span id="progressTargetStatus">100 remaining</span>
+      </div>
+    </div>
+
+    <!-- Category Tabs -->
+    <div class="tabs-scroll" id="categoryTabs">
+      <button class="tab-btn active" data-tab="all">All Photos <span class="badge" id="tabCountAll">0</span></button>
+      <button class="tab-btn fav-tab" data-tab="selected">⭐ Selected Only <span class="badge" id="tabCountSelected">0</span></button>
+      <!-- Multi-event function tabs dynamically injected here -->
+    </div>
+
+    <!-- Photos Grid -->
+    <div class="grid" id="photoGrid"></div>
+
+    <div id="emptyGridNotice" style="text-align:center;padding:48px 16px;color:var(--ink2);display:none">
+      <div style="font-size:36px;margin-bottom:12px">🖼️</div>
+      <div style="font-weight:600;font-size:16px;color:#fff;margin-bottom:4px">No photos found</div>
+      <div style="font-size:13px">You haven't selected any photos yet, or this category is empty.</div>
+    </div>
+  </div>
+</main>
+
+<!-- Bottom Sticky Bar -->
+<div class="bottom-bar" id="bottomBar" style="display:none">
+  <div class="bottom-wrap">
+    <div class="bottom-stats">
+      <div class="bottom-count" id="bottomCountText">0 / 100 Selected</div>
+      <div class="bottom-hint" id="bottomHintText">Select photos for your album</div>
+    </div>
+    <button class="btn-submit" id="bottomSubmitBtn">
+      <span>Review & Submit</span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"></polyline></svg>
+    </button>
+  </div>
+</div>
+
+<!-- Review & Submit Modal -->
+<div class="modal-overlay" id="submitModal">
+  <div class="modal-card">
+    <h2 class="modal-title">Review & Submit Album Selection</h2>
+    <p class="modal-subtitle">Ready to send your chosen photos to your photographer for album layout and printing?</p>
+    
+    <div class="glass-panel" style="border-radius:16px;padding:16px;margin-bottom:18px;display:flex;justify-content:space-around;text-align:center">
+      <div>
+        <div style="font-size:11px;color:var(--ink2);text-transform:uppercase;font-weight:700">Selected</div>
+        <div style="font-size:24px;font-weight:800;color:var(--gold)" id="modalSelectedCount">0</div>
+      </div>
+      <div style="border-left:1px solid rgba(255,255,255,.1)"></div>
+      <div>
+        <div style="font-size:11px;color:var(--ink2);text-transform:uppercase;font-weight:700">Album Target</div>
+        <div style="font-size:24px;font-weight:800;color:#fff" id="modalTargetCount">100</div>
+      </div>
+      <div style="border-left:1px solid rgba(255,255,255,.1)"></div>
+      <div>
+        <div style="font-size:11px;color:var(--ink2);text-transform:uppercase;font-weight:700">Status</div>
+        <div style="font-size:15px;font-weight:700;color:#34d399;margin-top:5px" id="modalStatusText">Ready</div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Special Instructions for Album Designer (Optional)</label>
+      <textarea id="clientNotesInput" class="form-textarea" placeholder="e.g., Please make the couple portraits full-page spreads. Place family group photos on pages 6-10. Highlight black & white edits..."></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" id="cancelSubmitBtn">Back to Selection</button>
+      <button class="btn-primary" id="confirmSubmitBtn">Submit to Photographer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox Modal -->
+<div class="lightbox-overlay" id="lightboxModal">
+  <div class="lightbox-header">
+    <div class="lightbox-counter" id="lightboxIndex">1 / 100</div>
+    <button class="lightbox-close" id="lightboxCloseBtn">✕</button>
+  </div>
+  <div class="lightbox-body" id="lightboxBody">
+    <button class="lightbox-nav lightbox-prev" id="lightboxPrevBtn">‹</button>
+    <img src="" alt="" class="lightbox-img" id="lightboxImg">
+    <button class="lightbox-nav lightbox-next" id="lightboxNextBtn">›</button>
+  </div>
+  <div class="lightbox-footer">
+    <div class="lightbox-actions">
+      <button class="btn-lightbox-select" id="lightboxSelectBtn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+        <span id="lightboxSelectLabel">Add to Album</span>
+      </button>
+    </div>
+    <div class="lightbox-note-row">
+      <input type="text" id="lightboxNoteInput" class="lightbox-note-input" placeholder="Add note for designer (e.g. Cover photo, 2-page spread)...">
+      <button class="lightbox-note-btn" id="lightboxNoteSaveBtn">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast">Saved</div>
+
+<script>
+(() => {
+  // Extract token from pathname /proof/:token or query string ?token=...
+  const pathParts = window.location.pathname.split('/').filter(Boolean);
+  let token = new URLSearchParams(window.location.search).get('token') || '';
+  if (!token && (pathParts[0] === 'proof' || pathParts[0] === 'select') && pathParts[1]) {
+    token = pathParts[1];
+  }
+  let pin = new URLSearchParams(window.location.search).get('pin') || '';
+
+  // State
+  let galleryData = null;
+  let photos = [];
+  let selectedIds = new Set();
+  let photoNotes = {};
+  let currentTab = 'all';
+  let activeLightboxIndex = 0;
+  let saveTimer = null;
+  let isSaving = false;
+
+  const el = id => document.getElementById(id);
+
+  function showToast(msg) {
+    const t = el('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // Fetch gallery data
+  async function loadGallery() {
+    if (!token) {
+      el('loadingSpinner').style.display = 'none';
+      alert('Proofing token is missing. Please check your link.');
+      return;
+    }
+
+    try {
+      el('loadingSpinner').style.display = 'block';
+      let url = `/api/proof/${encodeURIComponent(token)}`;
+      if (pin) url += `?pin=${encodeURIComponent(pin)}`;
+
+      const res = await fetch(url, {
+        headers: { 'X-Requested-With': 'vowlens' }
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        el('loadingSpinner').style.display = 'none';
+        alert(data.error || 'Failed to load gallery');
+        return;
+      }
+
+      if (data.pinRequired) {
+        el('loadingSpinner').style.display = 'none';
+        el('pinScreen').style.display = 'grid';
+        return;
+      }
+
+      el('pinScreen').style.display = 'none';
+      el('loadingSpinner').style.display = 'none';
+      el('galleryContent').style.display = 'block';
+      el('bottomBar').style.display = 'block';
+
+      galleryData = data;
+      photos = data.photos || [];
+      selectedIds = new Set(data.proofing.selectedIds || []);
+      photoNotes = data.proofing.photoNotes || {};
+
+      renderHeader();
+      renderTabs();
+      renderGrid();
+      updateProgress();
+
+      if (data.proofing.status === 'submitted') {
+        el('submittedBanner').style.display = 'flex';
+        el('bottomSubmitBtn').innerHTML = '<span>Submitted ✓</span>';
+        el('bottomSubmitBtn').style.opacity = '0.7';
+        el('bottomSubmitBtn').disabled = true;
+      }
+    } catch (err) {
+      el('loadingSpinner').style.display = 'none';
+      console.error(err);
+      alert('Connection error loading album selection gallery.');
+    }
+  }
+
+  function renderHeader() {
+    const ev = galleryData.event || {};
+    const pf = galleryData.proofing || {};
+
+    el('headEventName').textContent = ev.name || 'Album Selection';
+    el('headClientName').textContent = pf.clientName ? `For ${pf.clientName}` : (ev.date || 'Album Proofing');
+    el('heroTitle').textContent = `Select Photos for ${pf.clientName ? pf.clientName + "'s" : 'Your'} Album`;
+    
+    if (pf.clientNotes) {
+      el('clientNotesInput').value = pf.clientNotes;
+    }
+  }
+
+  function renderTabs() {
+    const tabsContainer = el('categoryTabs');
+    const existingFns = (galleryData.event && galleryData.event.fns) || [];
+
+    // Keep the first 2 default tabs
+    let html = `
+      <button class="tab-btn ${currentTab === 'all' ? 'active' : ''}" data-tab="all">All Photos <span class="badge" id="tabCountAll">${photos.length}</span></button>
+      <button class="tab-btn fav-tab ${currentTab === 'selected' ? 'active' : ''}" data-tab="selected">⭐ Selected Only <span class="badge" id="tabCountSelected">${selectedIds.size}</span></button>
+    `;
+
+    existingFns.forEach(fn => {
+      const fnPhotos = photos.filter(p => p.fn === fn);
+      html += `<button class="tab-btn ${currentTab === fn ? 'active' : ''}" data-tab="${fn}">${fn} <span class="badge">${fnPhotos.length}</span></button>`;
+    });
+
+    tabsContainer.innerHTML = html;
+
+    tabsContainer.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        tabsContainer.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTab = btn.getAttribute('data-tab');
+        renderGrid();
+      };
+    });
+  }
+
+  function getVisiblePhotos() {
+    if (currentTab === 'all') return photos;
+    if (currentTab === 'selected') return photos.filter(p => selectedIds.has(p.id));
+    return photos.filter(p => p.fn === currentTab);
+  }
+
+  function renderGrid() {
+    const grid = el('photoGrid');
+    const visible = getVisiblePhotos();
+
+    if (!visible.length) {
+      grid.innerHTML = '';
+      el('emptyGridNotice').style.display = 'block';
+      return;
+    }
+    el('emptyGridNotice').style.display = 'none';
+
+    // Map order for selected photos
+    const orderMap = new Map();
+    let selIdx = 1;
+    for (const p of photos) {
+      if (selectedIds.has(p.id)) {
+        orderMap.set(p.id, selIdx++);
+      }
+    }
+
+    grid.innerHTML = visible.map((p, idx) => {
+      const isSel = selectedIds.has(p.id);
+      const order = orderMap.get(p.id) || '';
+      const note = photoNotes[p.id] || '';
+
+      return `
+        <div class="photo-card ${isSel ? 'selected' : ''}" data-id="${p.id}" data-idx="${idx}">
+          <img src="${p.thumb}" alt="${p.name}" class="photo-img" loading="lazy">
+          <div class="order-badge">#${order}</div>
+          <button class="select-btn" title="Toggle selection" data-action="toggle">
+            <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+          </button>
+          ${note ? `<div class="note-tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>${note}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+
+    // Attach click events
+    grid.querySelectorAll('.photo-card').forEach(card => {
+      const pid = card.getAttribute('data-id');
+      const idx = parseInt(card.getAttribute('data-idx'), 10);
+
+      card.onclick = e => {
+        if (e.target.closest('[data-action="toggle"]')) {
+          e.stopPropagation();
+          toggleSelect(pid);
+        } else {
+          openLightbox(idx);
+        }
+      };
+    });
+  }
+
+  function toggleSelect(pid) {
+    if (galleryData.proofing.status === 'submitted') {
+      showToast('Selection already submitted');
+      return;
+    }
+
+    if (selectedIds.has(pid)) {
+      selectedIds.delete(pid);
+      if (navigator.vibrate) navigator.vibrate(30);
+    } else {
+      const target = galleryData.proofing.targetCount || 100;
+      if (!galleryData.proofing.allowExtras && selectedIds.size >= target) {
+        showToast(`Target limit reached (${target} photos)`);
+        return;
+      }
+      selectedIds.add(pid);
+      if (navigator.vibrate) navigator.vibrate([40, 30, 40]);
+    }
+
+    updateProgress();
+    renderGrid();
+    triggerAutoSave();
+  }
+
+  function updateProgress() {
+    const selCount = selectedIds.size;
+    const target = (galleryData && galleryData.proofing && galleryData.proofing.targetCount) || 100;
+    const pct = Math.min(100, Math.round((selCount / target) * 100));
+
+    // Progress bar
+    el('progressBar').style.width = `${pct}%`;
+    el('progressText').textContent = `${selCount} of ${target} photos selected`;
+
+    const remaining = target - selCount;
+    if (remaining > 0) {
+      el('progressTargetStatus').textContent = `${remaining} more to reach target`;
+      el('headQuotaPill').className = 'quota-pill';
+      el('bottomSubmitBtn').className = 'btn-submit';
+    } else if (remaining === 0) {
+      el('progressTargetStatus').textContent = `Target reached! (Exactly ${target} photos)`;
+      el('headQuotaPill').className = 'quota-pill ready';
+      el('bottomSubmitBtn').className = 'btn-submit ready';
+    } else {
+      el('progressTargetStatus').textContent = `+${Math.abs(remaining)} extra photos selected`;
+      el('headQuotaPill').className = 'quota-pill over';
+      el('bottomSubmitBtn').className = 'btn-submit ready';
+    }
+
+    el('headQuotaText').textContent = `${selCount} / ${target} Selected`;
+    el('bottomCountText').textContent = `${selCount} / ${target} Selected`;
+    el('tabCountSelected').textContent = selCount;
+
+    if (selCount === 0) {
+      el('bottomHintText').textContent = 'Tap heart to choose photos';
+    } else if (remaining === 0) {
+      el('bottomHintText').textContent = 'Perfect! Target reached';
+    } else if (remaining > 0) {
+      el('bottomHintText').textContent = `${remaining} more needed for album`;
+    } else {
+      el('bottomHintText').textContent = `${Math.abs(remaining)} extra photos chosen`;
+    }
+  }
+
+  function triggerAutoSave() {
+    el('headSaveStatus').textContent = 'Saving...';
+    el('headSaveStatus').style.color = '#f59e0b';
+
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try {
+        let url = `/api/proof/${encodeURIComponent(token)}/select`;
+        if (pin) url += `?pin=${encodeURIComponent(pin)}`;
+
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Requested-With': 'vowlens'
+          },
+          body: JSON.stringify({
+            selectedIds: Array.from(selectedIds),
+            photoNotes
+          })
+        });
+
+        if (res.ok) {
+          el('headSaveStatus').textContent = '✓ Saved';
+          el('headSaveStatus').style.color = '#10b981';
+        } else {
+          el('headSaveStatus').textContent = '⚠️ Save failed';
+          el('headSaveStatus').style.color = '#f87171';
+        }
+      } catch (e) {
+        el('headSaveStatus').textContent = '⚠️ Offline';
+        el('headSaveStatus').style.color = '#f87171';
+      }
+    }, 700);
+  }
+
+  // Lightbox Logic
+  function openLightbox(idx) {
+    const visible = getVisiblePhotos();
+    if (!visible[idx]) return;
+    activeLightboxIndex = idx;
+    updateLightboxUI();
+    el('lightboxModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox() {
+    el('lightboxModal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function updateLightboxUI() {
+    const visible = getVisiblePhotos();
+    const p = visible[activeLightboxIndex];
+    if (!p) return;
+
+    el('lightboxIndex').textContent = `${activeLightboxIndex + 1} / ${visible.length}`;
+    el('lightboxImg').src = p.view;
+
+    const isSel = selectedIds.has(p.id);
+    const selBtn = el('lightboxSelectBtn');
+    if (isSel) {
+      selBtn.classList.add('active');
+      el('lightboxSelectLabel').textContent = '✓ Selected for Album';
+    } else {
+      selBtn.classList.remove('active');
+      el('lightboxSelectLabel').textContent = '+ Add to Album';
+    }
+
+    el('lightboxNoteInput').value = photoNotes[p.id] || '';
+  }
+
+  el('lightboxCloseBtn').onclick = closeLightbox;
+  el('lightboxPrevBtn').onclick = () => {
+    const visible = getVisiblePhotos();
+    activeLightboxIndex = (activeLightboxIndex - 1 + visible.length) % visible.length;
+    updateLightboxUI();
+  };
+  el('lightboxNextBtn').onclick = () => {
+    const visible = getVisiblePhotos();
+    activeLightboxIndex = (activeLightboxIndex + 1) % visible.length;
+    updateLightboxUI();
+  };
+
+  el('lightboxSelectBtn').onclick = () => {
+    const visible = getVisiblePhotos();
+    const p = visible[activeLightboxIndex];
+    if (p) {
+      toggleSelect(p.id);
+      updateLightboxUI();
+    }
+  };
+
+  el('lightboxNoteSaveBtn').onclick = () => {
+    const visible = getVisiblePhotos();
+    const p = visible[activeLightboxIndex];
+    if (p) {
+      const note = el('lightboxNoteInput').value.trim();
+      if (note) {
+        photoNotes[p.id] = note;
+      } else {
+        delete photoNotes[p.id];
+      }
+      showToast('Note saved');
+      renderGrid();
+      triggerAutoSave();
+    }
+  };
+
+  // Keyboard navigation for Lightbox
+  window.addEventListener('keydown', e => {
+    if (!el('lightboxModal').classList.contains('open')) return;
+    if (e.key === 'ArrowLeft') el('lightboxPrevBtn').click();
+    if (e.key === 'ArrowRight') el('lightboxNextBtn').click();
+    if (e.key === 'Escape') closeLightbox();
+  });
+
+  // Review & Submit Modal
+  el('bottomSubmitBtn').onclick = () => {
+    const target = galleryData.proofing.targetCount || 100;
+    el('modalSelectedCount').textContent = selectedIds.size;
+    el('modalTargetCount').textContent = target;
+
+    const rem = target - selectedIds.size;
+    if (rem === 0) {
+      el('modalStatusText').textContent = 'Exact match ✓';
+      el('modalStatusText').style.color = '#34d399';
+    } else if (rem > 0) {
+      el('modalStatusText').textContent = `${rem} short`;
+      el('modalStatusText').style.color = '#f59e0b';
+    } else {
+      el('modalStatusText').textContent = `+${Math.abs(rem)} extra`;
+      el('modalStatusText').style.color = '#38bdf8';
+    }
+
+    el('submitModal').classList.add('open');
+  };
+
+  el('cancelSubmitBtn').onclick = () => el('submitModal').classList.remove('open');
+
+  el('confirmSubmitBtn').onclick = async () => {
+    if (selectedIds.size === 0) {
+      alert('Please select at least one photo for your album before submitting.');
+      return;
+    }
+
+    const btn = el('confirmSubmitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting...';
+
+    try {
+      let url = `/api/proof/${encodeURIComponent(token)}/submit`;
+      if (pin) url += `?pin=${encodeURIComponent(pin)}`;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'vowlens'
+        },
+        body: JSON.stringify({
+          selectedIds: Array.from(selectedIds),
+          photoNotes,
+          clientNotes: el('clientNotesInput').value.trim()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to submit album selection');
+        btn.disabled = false;
+        btn.textContent = 'Submit to Photographer';
+        return;
+      }
+
+      el('submitModal').classList.remove('open');
+      galleryData.proofing.status = 'submitted';
+      el('submittedBanner').style.display = 'flex';
+      el('bottomSubmitBtn').innerHTML = '<span>Submitted ✓</span>';
+      el('bottomSubmitBtn').style.opacity = '0.7';
+      el('bottomSubmitBtn').disabled = true;
+
+      showToast('🎉 Album selection submitted successfully!');
+    } catch (e) {
+      alert('Connection error submitting selection. Please check internet connection.');
+      btn.disabled = false;
+      btn.textContent = 'Submit to Photographer';
+    }
+  };
+
+  // PIN Unlock
+  el('pinSubmitBtn').onclick = () => {
+    const val = el('pinField').value.trim();
+    if (!val) return;
+    pin = val;
+    loadGallery();
+  };
+  el('pinField').addEventListener('keypress', e => {
+    if (e.key === 'Enter') el('pinSubmitBtn').click();
+  });
+
+  // Init
+  loadGallery();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+'use strict';
+/* PostgreSQL key-value persistence (needs: npm install pg). Stores the app state and face codes in one small table,
+   so Postgres gives you durability, backups and managed hosting, with advisory locking for serverless concurrency. */
+module.exports.open = async url => {
+  let pg; try { pg = require('pg'); } catch (e) { throw new Error('DATABASE_URL is set but the "pg" package is missing. Run: npm install pg'); }
+  const useSsl = process.env.PGSSL === '1' || /sslmode=require/i.test(url) || (process.env.VERCEL && !/localhost|127\.0\.0\.1/.test(url));
+  const pool = new pg.Pool({ connectionString: url, max: 4, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
+  try {
+    await pool.query('create table if not exists vl_kv (k text primary key, v bytea not null, updated timestamptz default now())');
+  } catch (err) {
+    await pool.end().catch(() => {});
+    if (!err.message && Array.isArray(err.errors) && err.errors.length) {
+      err.message = err.errors.map(e => e.message).filter(Boolean).join('; ');
+    }
+    throw err;
+  }
+  return {
+    kind: 'postgres',
+    async get(k) { const r = await pool.query('select v from vl_kv where k=$1', [k]); return r.rows[0] ? r.rows[0].v : null; },
+    async getMeta(keys) {
+      const r = await pool.query('select k, (extract(epoch from updated) * 1000)::bigint as ts from vl_kv where k = any($1)', [keys]);
+      const out = {};
+      for (const row of r.rows) out[row.k] = Number(row.ts) || 0;
+      return out;
+    },
+    async getWithTs(k) {
+      const r = await pool.query('select v, (extract(epoch from updated) * 1000)::bigint as ts from vl_kv where k=$1', [k]);
+      return r.rows[0] ? { v: r.rows[0].v, ts: Number(r.rows[0].ts) || 0 } : null;
+    },
+    async set(k, buf) {
+      const r = await pool.query('insert into vl_kv (k, v, updated) values ($1, $2, now()) on conflict (k) do update set v = excluded.v, updated = now() returning (extract(epoch from updated) * 1000)::bigint as ts', [k, buf]);
+      return r.rows[0] ? Number(r.rows[0].ts) || Date.now() : Date.now();
+    },
+    async del(k) { await pool.query('delete from vl_kv where k=$1', [k]); },
+    async withLock(fn, lockId = 42819) {
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        await client.query('select pg_advisory_xact_lock($1)', [lockId]);
+        const res = await fn(client);
+        await client.query('commit');
+        return res;
+      } catch (e) {
+        await client.query('rollback').catch(() => {});
+        throw e;
+      } finally {
+        client.release();
+      }
+    },
+    async close() { await pool.end(); },
+  };
+};
