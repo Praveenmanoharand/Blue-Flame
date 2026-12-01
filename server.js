@@ -1588,19 +1588,20 @@ const SC = new Map();
 function resolveStaticFile(pn) {
   const adminHtml = 'blueflame-admin.html';
   const guestHtml = 'vowlens.html';
-  if (pn === '/') {
+  const p = pn.length > 1 ? pn.replace(/\/+$/, '') : pn;
+  if (p === '/') {
     if (APP_MODE === 'guest' || (APP_MODE === 'both' && ROOT_IS_GUEST)) return guestHtml;
     return adminHtml;
   }
-  if (pn === '/admin' || pn === '/blueflame-admin' || pn === '/blueflame-admin.html' || pn === '/vowlens-admin' || pn === '/vowlens-admin.html') {
+  if (p === '/admin' || p === '/blueflame-admin' || p === '/blueflame-admin.html' || p === '/vowlens-admin' || p === '/vowlens-admin.html') {
     if (APP_MODE === 'guest') return null;
     return adminHtml;
   }
-  if (pn === '/live' || pn === '/guest' || pn === '/blueflame' || pn === '/vowlens' || /^\/e\/[\w-]+\/?$/.test(pn)) {
+  if (p === '/live' || p === '/guest' || p === '/blueflame' || p === '/vowlens' || /^\/e\/[\w-]+$/.test(p)) {
     if (APP_MODE === 'admin') return null;
     return guestHtml;
   }
-  if (pn === '/proof' || pn === '/select' || /^\/(proof|select)\/[\w-]+\/?$/.test(pn)) {
+  if (p === '/proof' || p === '/select' || /^\/(proof|select)\/[\w-]+$/.test(p)) {
     if (APP_MODE === 'admin') return null;
     return 'proof.html';
   }

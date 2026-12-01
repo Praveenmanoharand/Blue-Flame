@@ -4,9 +4,14 @@ const { handle } = require('../server');
 module.exports = async (req, res) => {
   try {
     const u = new URL(req.url || '/', 'http://x');
-    const p = u.searchParams.get('__p');
-    if (p) {
+    let p = u.searchParams.get('__p');
+    if (p !== null) {
       u.searchParams.delete('__p');
+    } else if (/^\/api\/index(?:\.js)?$/.test(u.pathname)) {
+      const orig = req.headers['x-vercel-original-url'] || req.headers['x-invoke-path'] || '';
+      if (orig && !/^\/api\/index(?:\.js)?$/.test(orig)) p = orig;
+    }
+    if (p) {
       const qs = u.searchParams.toString();
       req.url = (p.startsWith('/') ? p : '/' + p) + (qs ? '?' + qs : '');
     }
