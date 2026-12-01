@@ -1652,7 +1652,7 @@ async function handle(req, res) {
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
     catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message }); console.error(e); return send(res, 500, { error: 'server error' }); }
   }
-  send(res, 404, { error: 'not found' });
+  send(res, 404, IS_VERCEL ? { error: 'not found', path: pn, rawUrl: req._rawUrl || req.url } : { error: 'not found' });
 }
 
 let server = null;

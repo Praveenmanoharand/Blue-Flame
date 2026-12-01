@@ -3,6 +3,7 @@ const { handle } = require('../server');
 
 module.exports = async (req, res) => {
   try {
+    req._rawUrl = req.url;
     const u = new URL(req.url || '/', 'http://x');
     let p = u.searchParams.get('__p');
     if (p !== null) {
