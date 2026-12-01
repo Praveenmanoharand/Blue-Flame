@@ -462,10 +462,25 @@ async function liveDl(ids){if(ids.length===1){const p=photos[ids[0]],r=await fet
  const r=await fetch("/api/e/"+TOKEN+"/zip",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({k:TICKET,ids:ids.map(i=>photos[i].id)})});if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}throw new Error(T("err2"))}save(await r.blob(),"BlueFlame_photos.zip")}
 const esc = s => String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function bootLive(){
-  if(location.protocol==="file:") return;
+  const forceDemo = new URLSearchParams(location.search).get("demo") === "1";
+  if(location.protocol==="file:" || forceDemo) return;
   try{
     const hz = await gapi("GET","/api/health").catch(()=>null);
-    if(!hz) return;
+    if(!hz || hz.dbOk===false){
+      document.body.classList.add("live");
+      $("ev").textContent = "BlueFlame";
+      $("dt").textContent = L==="ta" ? "சேவை கிடைக்கவில்லை" : "Service unavailable";
+      $("closed").hidden = false;
+      const cl = $("closed").querySelector("p");
+      if(cl) cl.textContent = (hz && hz.dbError)
+        ? (L==="ta" ? "தரவுத்தள இணைப்பில் சிக்கல் உள்ளது. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்." : "Database connection issue (" + hz.dbError + "). Please check DATABASE_URL on the server.")
+        : (L==="ta" ? "சர்வர் இணைப்பு கிடைக்கவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்." : "Unable to reach the BlueFlame server right now. Please try again shortly.");
+      $("selfie").disabled = true;
+      $("ok").disabled = true;
+      $("gal").disabled = true;
+      $("gal").style.opacity = .5;
+      return;
+    }
     HEALTH = hz;
     document.body.classList.add("live");
 

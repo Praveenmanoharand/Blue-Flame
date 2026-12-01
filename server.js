@@ -537,6 +537,9 @@ route('GET', '/api/health', {}, c => send(c.res, 200, {
   models: has('models/face_recognition_model-weights_manifest.json'),
   qr: has('vendor/qrcode.min.js'),
   pg: !!kvStore || !!process.env.DATABASE_URL,
+  pgConnected: !!kvStore,
+  dbOk: !c.kvErr,
+  dbError: c.kvErr ? (c.kvErr.message || 'database unavailable') : null,
   s3: !!s3Store
 }));
 
@@ -1627,10 +1630,12 @@ function serveStatic(req, res, pn) {
 async function handle(req, res) {
   const u = new URL(req.url, 'http://x'), pn = u.pathname;
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
+  let kvErr = null;
   try {
     await syncFromKv(false);
   } catch (err) {
-    return send(res, 503, { error: 'database unavailable' });
+    kvErr = err;
+    if (pn !== '/api/health') return send(res, 503, { error: 'database unavailable' });
   }
   for (const r of R) {
     if (r.m !== req.method) continue;
@@ -1643,7 +1648,7 @@ async function handle(req, res) {
     if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
     const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback'));
     if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
-    try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s }); }
+    try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
     catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message }); console.error(e); return send(res, 500, { error: 'server error' }); }
   }
   send(res, 404, { error: 'not found' });

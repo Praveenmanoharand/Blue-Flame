@@ -1827,8 +1827,9 @@ function bLoadSet(){bTokens();const s=SET;$("s_det").value=ST.get("vl_det",608);
 async function bSaveSet(){ST.set("vl_det",+$("s_det").value);const s={base:$("s_base").value.trim(),warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){toast(er.message)}}
 async function bPass(){try{await api("POST","/api/auth/password",{old:$("p_o").value,new:$("p_n").value});$("p_o").value=$("p_n").value="";toast("Password updated")}catch(er){toast(er.message)}}
 async function boot(){
- if(location.protocol!=="file:"){try{HEALTH=await api("GET","/api/health");BACK=true;if(HEALTH.guestBaseUrl)GUEST_ORIGIN=HEALTH.guestBaseUrl}catch(e){}}const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
- if(BACK){document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":"Data saved on your server";$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;$("hdtag").textContent="Connected";
+ const forceDemo=new URLSearchParams(location.search).get("demo")==="1";let healthErr="";
+ if(location.protocol!=="file:"&&!forceDemo){try{HEALTH=await api("GET","/api/health");if(HEALTH&&HEALTH.dbOk===false){healthErr=HEALTH.dbError||"Database unavailable"}else{BACK=true;if(HEALTH.guestBaseUrl)GUEST_ORIGIN=HEALTH.guestBaseUrl}}catch(e){healthErr=e.message||"Could not reach /api/health"}}const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
+ if(BACK){document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":(HEALTH.pg?"Data saved in PostgreSQL":"Data saved on your server");$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;$("hdtag").textContent="Connected";
   $("v_mod").querySelector("p").textContent='Reports from guests ("This isn\'t me", "Remove my photo").';
   document.querySelector("#up small").textContent="Photos upload to your server. Faces are found inside your browser, and your camera originals are never touched.";
   const gn=document.querySelector("#v_guest > p:last-of-type");if(gn)gn.textContent="Saved per event in your database and served live to guests on /live and /e/<token>.";
@@ -1839,6 +1840,7 @@ async function boot(){
   Object.assign(INFO.upl,{tag:"Working here",c:"ok",st:"Use watch-folder.js or manual upload on the Photos page.",note:"Your camera originals are never deleted."});
   Object.assign(INFO.dl,{tag:"Working here",c:"ok",st:"Guests preview and download their matched photos.",note:"Guests open /live or /e/<token> for live matching and downloads."});
   try{const me=await api("GET","/api/auth/me");if(me.email){authed=true;await afterLogin()}}catch(e){}}
+ else if(healthErr){$("hdtag").textContent="DB Error";$("sbt").textContent="Database unavailable";$("sbs").textContent=healthErr;$("l_demo").hidden=true;$("l_hint").textContent="Backend error: "+healthErr+" — Check DATABASE_URL / server logs.";$("l_m").textContent="Database unavailable: "+healthErr;}
  route()}
 boot();
 const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("vis");io.unobserve(x.target)}}),{threshold:.12});
