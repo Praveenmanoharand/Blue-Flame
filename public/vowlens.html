@@ -83,14 +83,6 @@ body.dl .ctc{display:block}
 /* camera */
 #s_cam{z-index:30;background:#000;overflow:hidden;--tx:#fff;--tint:rgba(255,255,255,.16);color:#fff}
 #vid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#s_cam{--ow:min(74vw,300px,39vh);--oh:calc(var(--ow)*4/3)}
-@supports (height:1dvh){#s_cam{--ow:min(74vw,300px,39dvh)}}
-.oval{position:absolute;left:50%;top:46%;width:var(--ow);aspect-ratio:3/4;transform:translate(-50%,-50%);border-radius:50%;border:3px solid rgba(255,255,255,.95);box-shadow:0 0 22px rgba(255,255,255,.35),0 0 0 100vmax rgba(0,0,0,.62),inset 0 0 22px rgba(255,255,255,.12);pointer-events:none;transition:border-color .25s,box-shadow .25s;animation:ovp 2.2s ease-in-out infinite}
-@keyframes ovp{50%{border-color:rgba(255,255,255,.5)}}
-.oval.ok{animation:none;border-color:#7ee2a8;box-shadow:0 0 28px rgba(126,226,168,.6),0 0 0 100vmax rgba(0,0,0,.62),inset 0 0 22px rgba(126,226,168,.16)}
-.cblur{display:none}
-@supports ((-webkit-mask-image:radial-gradient(#000,#000)) or (mask-image:radial-gradient(#000,#000))){.cblur{display:block;position:absolute;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);-webkit-mask-image:radial-gradient(ellipse calc(var(--ow)/2) calc(var(--oh)/2) at 50% 46%,transparent 99%,#000 103%);mask-image:radial-gradient(ellipse calc(var(--ow)/2) calc(var(--oh)/2) at 50% 46%,transparent 99%,#000 103%)}}
-#s_cam .hint{top:max(calc(env(safe-area-inset-top,0px) + 14px),calc(46% - var(--oh)/2 - 64px))}
 .hint{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 18px);transform:translateX(-50%);max-width:calc(100% - 32px);padding:12px 20px;font-weight:600;font-size:14px;text-align:center}
 .cc{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 26px);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px}
 .cc .gb{flex:1;max-width:120px;color:#fff}
@@ -105,12 +97,9 @@ body.dl .ctc{display:block}
 .sbox{position:relative;width:min(64vw,250px);aspect-ratio:3/4}
 .sin{position:absolute;inset:7px;border-radius:50%;overflow:hidden;background:rgba(0,0,0,.15);box-shadow:0 18px 50px rgba(50,40,120,.35)}
 .sin img{width:100%;height:100%;object-fit:cover;display:block;transform:scale(1.14);filter:url(#lqs) saturate(.95) brightness(.95)}
-.lens{position:absolute;left:-4%;right:-4%;top:0;height:32%;border-radius:50%/100%;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04) 45%,rgba(255,255,255,.22));-webkit-backdrop-filter:blur(5px) saturate(190%) brightness(1.12);backdrop-filter:blur(5px) saturate(190%) brightness(1.12);box-shadow:inset 0 2px 2px rgba(255,255,255,.8),inset 0 -2px 3px rgba(255,255,255,.35),0 8px 22px rgba(60,50,150,.28);animation:lens 2.6s cubic-bezier(.45,0,.25,1) infinite alternate}
-@supports (backdrop-filter:url(#x)){.lens{backdrop-filter:blur(3px) saturate(190%) brightness(1.12) url(#lgr)}}
-@keyframes lens{from{transform:translateY(-8%)}to{transform:translateY(205%)}}
 .rip{position:absolute;inset:7px;border-radius:50%;border:1.5px solid rgba(228,223,255,.85);box-shadow:0 0 16px rgba(169,157,242,.5),inset 0 0 16px rgba(255,255,255,.22);opacity:0;pointer-events:none;animation:rp 2.7s ease-out infinite;animation-delay:var(--d,0s)}
 @keyframes rp{0%{transform:scale(1);opacity:0}15%{opacity:.75}100%{transform:scale(1.2);opacity:0}}
-@media(prefers-reduced-motion:reduce){.lens,.rip{animation:none}.rip{display:none}.sin img{filter:blur(3px)!important}}
+@media(prefers-reduced-motion:reduce){.rip{animation:none}.rip{display:none}.sin img{filter:blur(3px)!important}}
 .frame,.mesh{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .frame ellipse{fill:none;stroke-width:1.1}
 .trk{stroke:rgba(125,110,224,.35)}
@@ -287,8 +276,6 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 <!-- CAMERA -->
 <section class="scr" id="s_cam">
   <video id="vid" playsinline muted></video>
-  <div class="cblur"></div>
-  <div class="oval" id="oval"></div>
   <div class="lg pill hint" id="hint"></div>
   <div class="lg soft deny" id="deny" hidden><h3 data-i="dt1"></h3><p data-i="dt2"></p><button class="gb pr" id="dg" data-i="gal2"></button></div>
   <div class="cc"><button class="gb" id="cb" data-i="back"></button><button class="shut" id="shut" aria-label="Capture"><i></i></button><span style="flex:1;max-width:120px"></span></div>
@@ -296,10 +283,9 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 
 <!-- SCAN -->
 <section class="scr" id="s_scan"><div class="cen">
-  <div class="sbox"><div class="sin"><img id="sImg" alt=""><div class="lens"></div></div>
+  <div class="sbox"><div class="sin"><img id="sImg" alt=""></div>
     <i class="rip"></i><i class="rip" style="--d:.9s"></i><i class="rip" style="--d:1.8s"></i>
-    <svg class="frame" viewBox="0 0 100 133" aria-hidden="true"><ellipse class="trk" cx="50" cy="66.5" rx="49" ry="65.5"/><ellipse class="arc" cx="50" cy="66.5" rx="49" ry="65.5" pathLength="100"/></svg>
-    <svg class="mesh" id="mesh" viewBox="0 0 100 133" aria-hidden="true"></svg></div>
+    <svg class="frame" viewBox="0 0 100 133" aria-hidden="true"><ellipse class="trk" cx="50" cy="66.5" rx="49" ry="65.5"/><ellipse class="arc" cx="50" cy="66.5" rx="49" ry="65.5" pathLength="100"/></svg></div>
   <ol class="lg soft sl" id="sl" aria-live="polite"><li><span class="d"></span><span data-i="sc1"></span></li><li><span class="d"></span><span data-i="sc2"></span></li><li><span class="d"></span><span data-i="sc3"></span></li></ol>
 </div></section>
 
@@ -393,30 +379,17 @@ function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",se
 
 /* ============ camera ============ */
 function stopCam(){clearInterval(hT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("vid").srcObject=null}
-Object.assign(I.en,{hb:"Move back a little",hok:"Perfect, hold still"});
-Object.assign(I.ta,{hb:"சற்று பின்னால் செல்லுங்கள்",hok:"சரியாக உள்ளது, அசையாமல் இருங்கள்"});
+Object.assign(I.en,{h0:"Face the camera in good light"});
+Object.assign(I.ta,{h0:"நல்ல வெளிச்சத்தில் கேமராவை நேராகப் பாருங்கள்"});
 function updHint(k){$("hint").textContent=T(k||"h0")}
-let fitBusy=false;
-/* live check: is the face inside the oval? (only when face model is loaded) */
-async function fitCheck(){const v=$("vid");if(fitBusy||!v.videoWidth||!window.faceapi||!faceapi.nets.tinyFaceDetector.isLoaded)return null;fitBusy=true;
- try{const r=await faceapi.detectSingleFace(v,new faceapi.TinyFaceDetectorOptions({inputSize:160,scoreThreshold:.45}));if(!r)return"none";
-  const b=r.box,R=v.getBoundingClientRect(),O=$("oval").getBoundingClientRect(),s=Math.max(R.width/v.videoWidth,R.height/v.videoHeight),
-   u=(R.width-v.videoWidth*s)/2+(b.x+b.width/2)*s,fx=R.left+R.width-u,fy=R.top+(R.height-v.videoHeight*s)/2+(b.y+b.height/2)*s,
-   dx=(fx-(O.left+O.width/2))/(O.width/2),dy=(fy-(O.top+O.height/2))/(O.height/2),q=b.height*s/O.height;
-  if(dx*dx+dy*dy>.5)return"off";if(q<.34)return"small";if(q>.8)return"big";return"ok"}
- catch(e){return null}finally{fitBusy=false}}
 async function openCam(){go("cam");$("deny").hidden=true;$("hint").hidden=false;
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false});const v=$("vid");v.srcObject=stream;await v.play();updHint("h0");$("oval").classList.remove("ok");const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
-  hT=setInterval(async()=>{if(!stream)return;x.drawImage(v,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;const o=$("oval");
-   if(s/576<55){o.classList.remove("ok");updHint("hd");return}
-   const f=await fitCheck();if(!stream)return;o.classList.toggle("ok",f==="ok");updHint(f==="ok"?"hok":f==="small"?"h1b":f==="big"?"hb":"h0")},600)} // DEMO checks: brightness only
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false});const v=$("vid");v.srcObject=stream;await v.play();updHint("h0");const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
+  hT=setInterval(()=>{if(!stream)return;x.drawImage(v,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let t=0;for(let i=0;i<d.length;i+=4)t+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;updHint(t/576<55?"hd":"h0")},1000)} // DEMO checks: brightness only
  catch(e){$("deny").hidden=false;$("hint").hidden=true}}
 function capture(){const v=$("vid");if(!v.videoWidth)return;const k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);const x=c.getContext("2d");x.translate(c.width,0);x.scale(-1,1);x.drawImage(v,0,0,c.width,c.height);scan(c)}
 
 /* ============ scan (DEMO: no real AI) ============ */
-function mesh(){const P=[[50,26],[30,38],[70,38],[34,52],[66,52],[50,68],[40,90],[60,90],[50,96],[22,66],[78,66],[28,92],[72,92],[40,112],[60,112],[50,118]],Ls=[[9,11,13,15,14,12,10],[3,4],[1,0,2],[1,3,5,4,2],[6,8,7],[5,8]];let h="";
- Ls.forEach((l,k)=>h+=`<polyline pathLength="1" style="--d:${(k*.2).toFixed(2)}s" points="${l.map(i=>P[i].join(",")).join(" ")}"/>`);
- P.forEach((p,i)=>h+=`<circle cx="${p[0]}" cy="${p[1]}" r="1.1" style="--d:${(.3+i*.1).toFixed(2)}s"/>`);$("mesh").innerHTML=h}
+function mesh(){}
 function scan(src){let cv=null;if(src&&src.tagName==="CANVAS"){cv=src;src=cv.toDataURL("image/jpeg",.7)}if(LIVE)return scanLive(src,cv);selfie=src;$("sImg").src=src;const l=[...$("sl").children];l.forEach(x=>x.className="");l[0].className="on";mesh();go("scan");
  setTimeout(()=>{l[0].className="ok";l[1].className="on"},1200);
  setTimeout(()=>{l[1].className="ok";l[2].className="on"},2500);
