@@ -101,6 +101,14 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     assert.ok(!adminRes.body.toString('utf8').includes('demo-preview-only') || !adminRes.body.toString('utf8').includes('Login: '), 'No hardcoded real credentials leaked in HTML');
     console.log('  ok  Vercel mode serves clean Admin page at /admin without hardcoded password');
 
+    const rewrittenHealth = await callHandler(handler, { url: '/api/index.js?__p=/api/health' });
+    assert.equal(rewrittenHealth.status, 200);
+    assert.equal(JSON.parse(rewrittenHealth.body.toString('utf8')).ok, true);
+    const rewrittenAdmin = await callHandler(handler, { url: '/api/index.js?__p=/admin' });
+    assert.equal(rewrittenAdmin.status, 200);
+    assert.match(rewrittenAdmin.body.toString('utf8'), /Admin sign in/);
+    console.log('  ok  Vercel __p rewrite restores /api/health and /admin paths');
+
     const loginRes = await callHandler(handler, {
       method: 'POST',
       url: '/api/auth/login',
