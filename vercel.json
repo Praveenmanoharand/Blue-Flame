@@ -6,13 +6,24 @@
       "maxDuration": 30
     }
   },
-  "routes": [
+  "headers": [
     {
-      "src": "/(models|vendor)/(.*)",
-      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
-      "continue": true
+      "source": "/(models|vendor)/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "missing": [{ "type": "query", "key": "__p" }],
+      "destination": "/api/index.js?__p=/api/:path*"
     },
-    { "handle": "filesystem" },
-    { "src": "/(.*)", "dest": "/api/index.js?__p=/$1" }
+    {
+      "source": "/:path*",
+      "missing": [{ "type": "query", "key": "__p" }],
+      "destination": "/api/index.js?__p=/:path*"
+    }
   ]
 }
