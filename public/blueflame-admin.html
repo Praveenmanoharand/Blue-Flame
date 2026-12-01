@@ -335,6 +335,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 /* ===== workflow v3: dark node-editor (matches reference image) ===== */
 .nw-root{margin-top:56px;border-radius:22px;overflow:hidden;text-align:left;background:#1b1e27;color:#c8cbdb;font-family:"Exo 2",Outfit,Inter,system-ui,sans-serif;box-shadow:0 30px 80px rgba(8,8,28,.45),inset 0 0 0 1px rgba(255,255,255,.05)}
 #appFlow .nw-root{margin-top:0}
+#appFlow .nw-wire,#appFlow .nw-glow,#appFlow .nw-port,#appFlow .nw-node{animation:none!important}
 .nw-root *{box-sizing:border-box}
 .nw-sc{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#3b3f55 transparent}
 .nw-sh{position:relative}
@@ -797,17 +798,15 @@ function createFlow(root,o){const id=++FID,app=!!o.app,RING=113.1;
   return `<div class="nw-h"><b>${n.t}</b></div><div class="nw-l">${n.l}</div><div class="nw-f">${esc(v)}</div>${v2?`<div class="nw-f">${esc(v2)}</div>`:""}${n.plus?`<span class="nw-pl" data-plus="${esc(n.plus)}">+</span>`:""}${n.tg?`<div class="nw-t"><span>${n.tg[0]}</span><i class="nw-tg${n.tg[1]?"":" off"}"></i></div>`:""}<div class="nw-s"><i></i><span>${n.s}</span><em class="nw-c"></em></div>`};
  const gg=(k,c,lab)=>`<div class="nw-gg" data-g="${k}" style="--c:${c};left:${k==="u"?22:k==="i"?105:188}px"><svg viewBox="0 0 44 44"><circle class="t" cx="22" cy="22" r="18"/><circle class="v" cx="22" cy="22" r="18"/></svg><b>0</b><small>${lab}</small></div>`;
  const panel=`<div class="nw-panel"><span class="nw-pt">Live event</span><svg class="nw-bl" viewBox="0 0 270 150" aria-hidden="true"><g class="sp"><circle cx="138" cy="76" r="26"/><circle cx="138" cy="76" r="52"/><path d="M138 20V132M90 48L186 104M90 104L186 48"/></g><g class="nw-blobs"><path d="M92 56C96 26 140 24 160 38C182 46 188 76 176 94C170 116 135 126 112 114C86 104 84 78 92 56Z" stroke="#ff4fd8" fill="rgba(255,79,216,.16)"/><path d="M128 34C150 16 196 26 204 56C214 82 198 110 170 118C146 124 122 106 120 84C118 62 114 46 128 34Z" stroke="#8a5bff" fill="rgba(138,91,255,.2)"/><path d="M118 52C132 40 164 44 170 66C176 86 162 108 140 108C118 110 104 90 108 72C110 64 112 58 118 52Z" stroke="#35d6ff" fill="rgba(53,214,255,.14)"/><path d="M128 64C140 56 158 62 160 78C162 94 146 102 134 98C120 94 116 76 128 64Z" stroke="#ffb066" fill="rgba(255,176,102,.28)"/></g></svg>${gg("u","#3ee6b0","Uploaded")}${gg("i","#b05cff","Indexed")}${gg("m","#ff9f4a","Matched")}<div class="nw-bars"><span><i data-b="d"></i></span><span><i data-b="x"></i></span></div></div>`;
- const tagHtml=app?`<span class="nw-tag" style="background:rgba(46,213,115,.16);color:#2ed573;border:1px solid rgba(46,213,115,.35);font-weight:700"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#2ed573;margin-right:6px;box-shadow:0 0 8px #2ed573"></i>LIVE PIPELINE</span>`:`<span class="nw-tag">Simulated preview</span>`;
- const ctlHtml=`<div class="nw-ctl"><button data-c="p">Pause</button><button data-c="s">1×</button><button data-c="b">${app?"⚡ Send test ping":"Send 5 photos"}</button></div>`;
- root.innerHTML=`<div class="nw-root"><div class="nw-sc"><div class="nw-sh"><div class="nw-st"><div class="nw-top"><span class="nw-dot"></span><b>Photo delivery workflow</b>${tagHtml}${ctlHtml}</div><div class="nw-user"><i>V</i><span>USER</span><b>BLUEFLAME STUDIO</b></div>${panel}<svg class="nw-wr" viewBox="0 0 1200 600" aria-hidden="true">${WIRES.map(w=>`<path class="nw-glow" pathLength="1" d="${w.d}"/>`).join("")}${WIRES.map(w=>`<path class="nw-wire" pathLength="1" d="${w.d}"/>`).join("")}<g class="nw-ports"></g></svg>${NODES.map((n,i)=>`<div class="nw-node" role="button" tabindex="0" data-node="${n.id}" aria-label="${n.t}: show details" style="left:${n.x}px;top:${n.y}px;height:${n.h}px;--i:${i}">${body(n)}</div>`).join("")}<div class="nw-crumb">BLUEFLAME <u>&gt;</u> EVENTS <u>&gt;</u> <em>PHOTO DELIVERY</em></div><div class="nw-hint">Click any step to see what happens inside</div></div></div></div><div class="nw-con"><div class="nw-conh"><span><i class="nw-dot"></i>Live console</span><button data-c="c">Clear</button></div><ul class="nw-log"></ul></div></div>`;
+ const tagHtml=app?`<span class="nw-tag" style="background:rgba(46,213,115,.16);color:#2ed573;border:1px solid rgba(46,213,115,.35);font-weight:700"><i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#2ed573;margin-right:6px;box-shadow:0 0 8px #2ed573"></i>LIVE PIPELINE</span>`:`<span class="nw-tag">Live architecture</span>`;
+ root.innerHTML=`<div class="nw-root"><div class="nw-sc"><div class="nw-sh"><div class="nw-st"><div class="nw-top"><span class="nw-dot"></span><b>Photo delivery workflow</b>${tagHtml}</div><div class="nw-user"><i>V</i><span>USER</span><b>BLUEFLAME STUDIO</b></div>${panel}<svg class="nw-wr" viewBox="0 0 1200 600" aria-hidden="true">${WIRES.map(w=>`<path class="nw-glow" pathLength="1" d="${w.d}"/>`).join("")}${WIRES.map(w=>`<path class="nw-wire" pathLength="1" d="${w.d}"/>`).join("")}<g class="nw-ports"></g></svg>${NODES.map((n,i)=>`<div class="nw-node" role="button" tabindex="0" data-node="${n.id}" aria-label="${n.t}: show details" style="left:${n.x}px;top:${n.y}px;height:${n.h}px;--i:${i}">${body(n)}</div>`).join("")}<div class="nw-crumb">BLUEFLAME <u>&gt;</u> EVENTS <u>&gt;</u> <em>PHOTO DELIVERY</em></div><div class="nw-hint">Click any step to see what happens inside</div></div></div></div><div class="nw-con"><div class="nw-conh"><span><i class="nw-dot"></i>Live console</span><button data-c="c" type="button">Clear</button></div><ul class="nw-log"></ul></div></div>`;
  const sc=root.querySelector(".nw-sc"),sh=root.querySelector(".nw-sh"),st=root.querySelector(".nw-st"),blobs=root.querySelector(".nw-blobs");
  const fit=()=>{const w=sc.clientWidth||1200,s=Math.max(.62,Math.min(1.15,w/1200));sh.style.width=1200*s+"px";sh.style.height=600*s+"px";st.style.transform=`scale(${s})`};
  fit();if(window.ResizeObserver)new ResizeObserver(fit).observe(sc);
  const P=[...root.querySelectorAll("path.nw-wire")],nd={},base={},cnts={};let L=null,pks=[],paused=matchMedia("(prefers-reduced-motion:reduce)").matches,spd=1,a1=1.6,a2=3,last=performance.now();
  NODES.forEach(n=>{nd[n.id]=root.querySelector(`[data-node="${n.id}"]`);base[n.id]=n.s;cnts[n.id]=0});
- const pb=root.querySelector('[data-c="p"]');pb.textContent=paused?"Play":"Pause";
  function tick(m,t){const u=root.querySelector(".nw-log"),li=document.createElement("li");const bTxt=t==="you"?"YOU":t==="live"?"LIVE":"SIM";li.innerHTML=`<time>${new Date().toLocaleTimeString([], {hour12:false})}</time><b class="${t}">${bTxt}</b><span>${esc(m)}</span>`;const near=u.scrollHeight-u.scrollTop-u.clientHeight<60;u.appendChild(li);while(u.children.length>80)u.firstChild.remove();if(near)u.scrollTop=u.scrollHeight}
- tick(app?"Live event stream connected. Real camera captures, AI indexing and guest downloads appear here in real-time.":"Simulated preview. No real photos are processed here.",app?"live":"sim");
+ tick(app?"Live event pipeline ready. Real uploads, AI face indexing and guest downloads appear here in real-time.":"Live workflow preview.",app?"live":"sim");
  function gauges(){[["u",cnts.upl,cnts.cam],["i",cnts.ai,cnts.upl],["m",cnts.mat,cnts.qr]].forEach(([k,n,d])=>{const e=root.querySelector(`[data-g="${k}"]`),p=d?Math.min(n/d,1):0;e.querySelector("b").textContent=n;e.querySelector(".v").style.strokeDasharray=(p*RING).toFixed(1)+" "+RING});
   root.querySelector('[data-b="d"]').style.width=(cnts.qr?Math.min(cnts.dl/cnts.qr,1)*100:0)+"%";root.querySelector('[data-b="x"]').style.width=(cnts.cam?Math.min(cnts.ai/cnts.cam,1)*100:0)+"%"}
  function setRealStats(st){
@@ -827,7 +826,8 @@ function createFlow(root,o){const id=++FID,app=!!o.app,RING=113.1;
  function add(type,you,live){const el=document.createElement("div");el.className="nw-pk "+type;el.style.opacity=0;st.appendChild(el);const p={el,type,route:ROUTES[type],step:0,t:0,wait:0,you,live:!!live,name:"IMG_"+String(++IMGN).padStart(4,"0")};
   if(type==="photo"){p.wait=.25;pulse()}else if(type==="selfie"){hit("qr",p);p.wait=.5}pks.push(p)}
  function spawn(type,n=1,you,live){for(let i=0;i<n;i++)setTimeout(()=>add(type,you,live),i*300/spd)}
- function init(){L=P.map(x=>x.getTotalLength());const g=root.querySelector(".nw-ports"),NS="http://www.w3.org/2000/svg";P.forEach((x,i)=>[0,L[i]].forEach(d=>{const q=x.getPointAtLength(d),c=document.createElementNS(NS,"circle");c.setAttribute("class","nw-port");c.setAttribute("cx",q.x);c.setAttribute("cy",q.y);c.setAttribute("r",5);g.appendChild(c)}))}
+ function init(){if(L)return;L=P.map(x=>x.getTotalLength());const g=root.querySelector(".nw-ports"),NS="http://www.w3.org/2000/svg";P.forEach((x,i)=>[0,L[i]].forEach(d=>{const q=x.getPointAtLength(d),c=document.createElementNS(NS,"circle");c.setAttribute("class","nw-port");c.setAttribute("cx",q.x);c.setAttribute("cy",q.y);c.setAttribute("r",5);g.appendChild(c)}))}
+ init();
  function arrive(p){const w=WIRES[p.route[p.step]],n=w.b;hit(n,p);p.el.style.opacity=0;p.wait=.6;p.step++;if(n==="ai")p.el.className="nw-pk vec";
   if(p.step>=p.route.length){p.done=true;if(n==="mat"&&p.type==="selfie")setTimeout(()=>add("match",p.you,p.live),700/spd)}}
  function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000,.05);last=t;if(paused||!root.offsetParent||document.hidden)return;if(!L)init();
@@ -836,16 +836,13 @@ function createFlow(root,o){const id=++FID,app=!!o.app,RING=113.1;
    const w=p.route[p.step];if(w===undefined)continue;p.t+=dt*spd*140/L[w];if(p.t>=1)p.t=1;const q=P[w].getPointAtLength(p.t*L[w]);p.el.style.transform=`translate(${q.x}px,${q.y}px) translate(-50%,-50%)`;if(p.el.style.opacity==="0"&&p.wait<=0&&p.t>0)p.el.style.opacity=1;if(p.t>=1)arrive(p)}
   pks=pks.filter(p=>!p.dead)}
  requestAnimationFrame(frame);
- root.addEventListener("click",e=>{const pl=e.target.closest(".nw-pl");if(pl){toast(pl.dataset.plus);return}const n=e.target.closest(".nw-node");if(n){openNode(n.dataset.node);return}const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c;
-  if(c==="p"){paused=!paused;b.textContent=paused?"Play":"Pause"}else if(c==="s"){spd=spd%3+1;b.textContent=spd+"×"}else if(c==="c"){root.querySelector(".nw-log").innerHTML=""}
-  else if(c==="b"){
-    if(app&&BACK&&events.length){
-      const curEv=events.find(e=>e.status==="Live")||events[0];
-      api("POST","/api/events/"+curEv.id+"/flow-ping").catch(()=>{spawn("photo",1,true,true)});
-    } else {
-      spawn("photo",app?1:5,true,app);
-    }
-  }});
+ root.addEventListener("click",e=>{
+  const pl=e.target.closest(".nw-pl");
+  if(pl){const ndEl=pl.closest(".nw-node"),nid=ndEl&&ndEl.dataset.node;if(authed&&nid==="cam"){nav("/app/connect");return}if(authed&&nid==="upl"){nav("/app/photos");return}toast(pl.dataset.plus);return}
+  const n=e.target.closest(".nw-node");if(n){openNode(n.dataset.node);return}
+  const b=e.target.closest('[data-c="c"]');
+  if(b){root.querySelector(".nw-log").innerHTML="";if(app)tick("Console cleared. Waiting for live activity…","live")}
+ });
  root.addEventListener("keydown",e=>{const n=e.target;if((e.key==="Enter"||e.key===" ")&&n.classList&&n.classList.contains("nw-node")){e.preventDefault();openNode(n.dataset.node)}});
  const apiFlow={
   act(m){if(!app)return;tick(m,"you");const q=/^Added (\d+)/.exec(m);spawn("photo",q?Math.min(+q[1],6):1,true,true)},
@@ -1429,25 +1426,69 @@ async function openFeedbackModal(ev) {
 }
 
 /* ===== overview ===== */
+let lastOvSt=ST.get("vl_stats_cache",null),ovPollT=null,ovPollBusy=false,statsPrefetchP=null;
+function paintOverview(st,animateNums){
+ const live=events.filter(e=>e.status==="Live").length;
+ const K=st?[["Total events",st.events,""],["Live events",st.live,""],["Photos uploaded",st.photos,fmtB(st.bytes)],["Faces indexed",st.faces,st.indexed+" of "+st.photos+" photos"],["Guest downloads",st.dl.single+st.dl.zip,st.dl.single+" single · "+st.dl.zip+" ZIP"],["Open reports",st.reportsOpen,""]]:(BACK?[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","…","Loading…"],["Faces indexed","…","Loading…"],["Guest downloads","…","Loading…"],["Open reports","…",""]]:[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","—","Needs backend"],["AI indexing","—","Needs backend"],["Guest downloads","—","Needs backend"],["Revenue","Coming Later",""]]);
+ const prevVals=[...$("kpis").querySelectorAll(".kp b")].map(b=>b.textContent);
+ $("kpis").innerHTML=K.map((k,i)=>`<div class="lg soft kp hov"><small>${k[0]}</small><b${typeof k[1]==="number"?` data-n="${k[1]}"`:""}>${k[1]}</b><i>${k[2]||"&nbsp;"}</i></div>`).join("");
+ if(animateNums&&!prevVals.length)document.querySelectorAll("#kpis .kp b[data-n]").forEach(cnt);
+ if(st)FL.forEach(f=>{if(f.setStats)f.setStats(st)});
+ const phHtml=st?(st.recent.map(id=>`<img alt="" loading="lazy" data-go="photos" style="cursor:pointer" src="/api/photos/${id}/thumb">`).join("")||'<p style="grid-column:1/-1;color:var(--ink2);margin:0">No photos uploaded yet.</p>'):(BACK?'<p style="grid-column:1/-1;color:var(--ink2);margin:0">Loading recent photos…</p>':lib.slice(0,6).map(p=>`<img alt="" src="${p.src}">`).join(""));
+ $("ovx").innerHTML=`<div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent photos ${BACK||st?"":'<span class="tag">DEMO</span>'}</h3><div class="thr">${phHtml}</div></div><div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent activity</h3><ul class="lgl">${ST.get("vl_log",[]).slice(0,6).map(x=>`<li><b>${esc(x.m)}</b><span>${esc(x.t)}</span></li>`).join("")||"<li>No activity yet. Create an event to get started.</li>"}</ul></div>`;
+}
+function diffOverviewEvents(prev,next){
+ if(!prev||!next)return;
+ const dPh=(next.photos||0)-(prev.photos||0),dIx=(next.indexed||0)-(prev.indexed||0),dSr=(next.searches||0)-(prev.searches||0),dMt=(next.matches||0)-(prev.matches||0);
+ const dDl=((next.dl&&next.dl.single||0)+(next.dl&&next.dl.zip||0))-((prev.dl&&prev.dl.single||0)+(prev.dl&&prev.dl.zip||0));
+ FL.forEach(f=>{
+  if(!f.event)return;
+  if(dPh>0)f.event({type:"uploaded",photo:`${dPh} photo${dPh>1?"s":""}`,message:`${dPh} new photo${dPh>1?"s":""} uploaded`});
+  if(dIx>0)f.event({type:"indexed",photo:"Index",faces:Math.max(0,(next.faces||0)-(prev.faces||0)),message:`${dIx} photo${dIx>1?"s":""} indexed`});
+  if(dSr>0)f.event({type:"scan",message:"Guest scanned QR and searched face"});
+  if(dMt>0)f.event({type:"matched",count:dMt,message:"Guest photos matched"});
+  if(dDl>0)f.event({type:"downloaded",kind:"single",message:"Guest downloaded matched photos"});
+ });
+}
+function startOverviewPoll(){
+ if(ovPollT)return;
+ ovPollT=setInterval(async()=>{
+  if(!BACK||!authed||ovPollBusy||document.hidden||document.body.dataset.r!=="app"||!$("v_overview").classList.contains("on"))return;
+  ovPollBusy=true;
+  try{
+   const st=await api("GET","/api/stats");
+   const prev=lastOvSt;lastOvSt=st;ST.set("vl_stats_cache",st);
+   paintOverview(st,false);
+   diffOverviewEvents(prev,st);
+  }catch(e){}finally{ovPollBusy=false}
+ },5000);
+}
 async function overview(){
- let st=null;if(BACK){try{st=await api("GET","/api/stats")}catch(e){}}const live=events.filter(e=>e.status==="Live").length,K=st?[["Total events",st.events,""],["Live events",st.live,""],["Photos uploaded",st.photos,fmtB(st.bytes)],["Faces indexed",st.faces,st.indexed+" of "+st.photos+" photos"],["Guest downloads",st.dl.single+st.dl.zip,st.dl.single+" single · "+st.dl.zip+" ZIP"],["Open reports",st.reportsOpen,""]]:[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","—","Needs backend"],["AI indexing","—","Needs backend"],["Guest downloads","—","Needs backend"],["Revenue","Coming Later",""]];
- $("kpis").innerHTML=K.map(k=>`<div class="lg soft kp hov"><small>${k[0]}</small><b${typeof k[1]==="number"?` data-n="${k[1]}"`:""}>${k[1]}</b><i>${k[2]||"&nbsp;"}</i></div>`).join("");document.querySelectorAll(".kp b[data-n]").forEach(cnt);
  if(!$("appFlow").dataset.on){$("appFlow").dataset.on=1;FL.push(createFlow($("appFlow"),{app:1}))}
- if(st){FL.forEach(f=>{if(f.setStats)f.setStats(st)})}
- if(BACK&&window.EventSource&&!HEALTH.vercel){
+ paintOverview(lastOvSt,!lastOvSt);
+ if(BACK){
+  if(window.EventSource&&!HEALTH.vercel){
    const curEv=events.find(e=>e.status==="Live")||events[0];
    const streamId=curEv?curEv.id:"all";
    if(!window._flowSSE||window._flowSSE_eid!==streamId){
-     if(window._flowSSE)try{window._flowSSE.close()}catch(e){}
-     window._flowSSE_eid=streamId;
-     try{
-       const es=new EventSource("/api/events/"+streamId+"/stream");
-       window._flowSSE=es;
-       es.onmessage=msg=>{try{const d=JSON.parse(msg.data);FL.forEach(f=>{if(f.event)f.event(d)})}catch(err){}};
-     }catch(e){}
+    if(window._flowSSE)try{window._flowSSE.close()}catch(e){}
+    window._flowSSE_eid=streamId;
+    try{
+     const es=new EventSource("/api/events/"+streamId+"/stream");
+     window._flowSSE=es;
+     es.onmessage=msg=>{try{const d=JSON.parse(msg.data);FL.forEach(f=>{if(f.event)f.event(d)})}catch(err){}};
+    }catch(e){}
    }
+  }else{
+   startOverviewPoll();
+  }
+  try{
+   const p=statsPrefetchP||api("GET","/api/stats");statsPrefetchP=null;
+   const st=await p;
+   if(st){lastOvSt=st;ST.set("vl_stats_cache",st);paintOverview(st,false)}
+  }catch(e){}
  }
- $("ovx").innerHTML=`<div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent photos ${st?"":'<span class="tag">DEMO</span>'}</h3><div class="thr">${(st?st.recent.map(id=>({src:"/api/photos/"+id+"/thumb"})):lib.slice(0,6)).map(p=>`<img alt="" src="${p.src}">`).join("")||'<p style="grid-column:1/-1;color:var(--ink2);margin:0">No photos uploaded yet.</p>'}</div></div><div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent activity</h3><ul class="lgl">${ST.get("vl_log",[]).slice(0,6).map(x=>`<li><b>${esc(x.m)}</b><span>${esc(x.t)}</span></li>`).join("")||"<li>No activity yet. Create an event to get started.</li>"}</ul></div>`}
+}
 
 /* ===== events ===== */
 const saveEv=()=>{if(!BACK)ST.set("vl_events",events)};
@@ -1575,12 +1616,12 @@ const fmtB=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e
 async function api(m,p,b,raw){const o={method:m,credentials:"same-origin",headers:{...XH}};if(raw){o.body=raw.body;Object.assign(o.headers,raw.headers)}else if(b!==undefined){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(b)}
  const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;throw er}return j}
-async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;events=r.events}
-async function afterLogin(){startIngest();await Promise.all([loadEvents(),api("GET","/api/settings").then(r=>{SET=r.settings||{}}).catch(()=>{})])}
+async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;events=r.events;ST.set("vl_events_cache",events)}
+async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats").catch(()=>null);await Promise.all([loadEvents(),api("GET","/api/settings").then(r=>{SET=r.settings||{}}).catch(()=>{})])}
 async function bLogin(){const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
- try{await api("POST","/api/auth/login",{email:em,password:pw});authed=true;$("l_p").value="";await afterLogin();nav("/app/overview")}
+ try{await api("POST","/api/auth/login",{email:em,password:pw});authed=true;ST.set("vl_authed",true);$("l_p").value="";const p=afterLogin();nav("/app/overview");await p;if(document.body.dataset.r==="app")route()}
  catch(er){m.textContent=er.status===429?"Too many attempts. Try again in a few minutes.":er.status===403?"Access denied: Invalid admin email.":er.status===401?"Email or password is incorrect.":"Could not reach the server."}}
-async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){}authed=false;events=[];toast("Signed out");nav("/")}
+async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){}authed=false;events=[];lastOvSt=null;ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
 /* events + QR */
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="pf"){pfEvSel=i;nav("/app/proofing");return}
@@ -1910,21 +1951,51 @@ async function bDl(){let s;try{s=await api("GET","/api/stats")}catch(er){toast(e
 function bLoadSet(){bTokens();const s=SET;$("s_det").value=ST.get("vl_det",608);SF.forEach(k=>{if(s[k])$(k).value=s[k]});$("s_base").value=s.base||"";$("s_warn").checked=s.warn!==false}
 async function bSaveSet(){ST.set("vl_det",+$("s_det").value);const s={base:$("s_base").value.trim(),warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){toast(er.message)}}
 async function bPass(){try{await api("POST","/api/auth/password",{old:$("p_o").value,new:$("p_n").value});$("p_o").value=$("p_n").value="";toast("Password updated")}catch(er){toast(er.message)}}
+function applyBackUI(){
+ document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":(HEALTH.pg?"Data saved in PostgreSQL":"Data saved on your server");$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;
+ $("v_mod").querySelector("p").textContent='Reports from guests ("This isn\'t me", "Remove my photo").';
+ document.querySelector("#up small").textContent="Photos upload to your server. Faces are found inside your browser, and your camera originals are never touched.";
+ const gn=document.querySelector("#v_guest > p:last-of-type");if(gn)gn.textContent="Saved per event in your database and served live to guests on /live and /e/<token>.";
+ const u3=document.querySelector("#v_photos .cd ol li:nth-child(3)");if(u3)u3.textContent="Run watch-folder.js or use Camera Connect to point to that folder.";
+ Object.assign(INFO.cld,{tag:"Working here",c:"ok",st:"Photos are stored on your server, private and per event.",note:"Files live in PostgreSQL / S3 or the data/photos folder next to server.js."});
+ Object.assign(INFO.ai,{tag:"Working here",c:"ok",st:"Faces are found in your browser while you upload. The server keeps only numeric face codes.",note:"Matching is probabilistic and never 100% accurate."});
+ Object.assign(INFO.mat,{tag:"Working here",c:"ok",st:"The server compares the guest's face code with the event index.",note:"Strictness is set per event on the Guest page screen."});
+ Object.assign(INFO.upl,{tag:"Working here",c:"ok",st:"Use watch-folder.js or manual upload on the Photos page.",note:"Your camera originals are never deleted."});
+ Object.assign(INFO.dl,{tag:"Working here",c:"ok",st:"Guests preview and download their matched photos.",note:"Guests open /live or /e/<token> for live matching and downloads."});
+}
 async function boot(){
  const forceDemo=new URLSearchParams(location.search).get("demo")==="1";let healthErr="";
- if(location.protocol!=="file:"&&!forceDemo){try{HEALTH=await api("GET","/api/health");if(HEALTH&&HEALTH.dbOk===false){healthErr=HEALTH.dbError||"Database unavailable"}else{BACK=true;if(HEALTH.guestBaseUrl)GUEST_ORIGIN=HEALTH.guestBaseUrl}}catch(e){healthErr=e.message||"Could not reach /api/health"}}const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
- if(BACK){document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":(HEALTH.pg?"Data saved in PostgreSQL":"Data saved on your server");$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;$("hdtag").textContent="Connected";
-  $("v_mod").querySelector("p").textContent='Reports from guests ("This isn\'t me", "Remove my photo").';
-  document.querySelector("#up small").textContent="Photos upload to your server. Faces are found inside your browser, and your camera originals are never touched.";
-  const gn=document.querySelector("#v_guest > p:last-of-type");if(gn)gn.textContent="Saved per event in your database and served live to guests on /live and /e/<token>.";
-  const u3=document.querySelector("#v_photos .cd ol li:nth-child(3)");if(u3)u3.textContent="Run watch-folder.js or use Camera Connect to point to that folder.";
-  Object.assign(INFO.cld,{tag:"Working here",c:"ok",st:"Photos are stored on your server, private and per event.",note:"Files live in PostgreSQL / S3 or the data/photos folder next to server.js."});
-  Object.assign(INFO.ai,{tag:"Working here",c:"ok",st:"Faces are found in your browser while you upload. The server keeps only numeric face codes.",note:"Matching is probabilistic and never 100% accurate."});
-  Object.assign(INFO.mat,{tag:"Working here",c:"ok",st:"The server compares the guest's face code with the event index.",note:"Strictness is set per event on the Guest page screen."});
-  Object.assign(INFO.upl,{tag:"Working here",c:"ok",st:"Use watch-folder.js or manual upload on the Photos page.",note:"Your camera originals are never deleted."});
-  Object.assign(INFO.dl,{tag:"Working here",c:"ok",st:"Guests preview and download their matched photos.",note:"Guests open /live or /e/<token> for live matching and downloads."});
-  try{const me=await api("GET","/api/auth/me");if(me.email){authed=true;await afterLogin()}}catch(e){}}
- else if(healthErr){$("hdtag").textContent="DB Error";$("sbt").textContent="Database unavailable";$("sbs").textContent=healthErr;$("l_demo").hidden=true;$("l_hint").textContent="Backend error: "+healthErr+" — Check DATABASE_URL / server logs.";$("l_m").textContent="Database unavailable: "+healthErr;}
+ if(location.protocol!=="file:"&&!forceDemo){
+  if(cur.startsWith("/app")&&ST.get("vl_authed",false)){
+   BACK=true;authed=true;events=ST.get("vl_events_cache",[]);applyBackUI();route();
+  }
+  const [hRes,meRes]=await Promise.allSettled([api("GET","/api/health"),api("GET","/api/auth/me")]);
+  if(hRes.status==="fulfilled"){
+   HEALTH=hRes.value||{};
+   if(HEALTH.dbOk===false){healthErr=HEALTH.dbError||"Database unavailable";BACK=false}
+   else{BACK=true;if(HEALTH.guestBaseUrl)GUEST_ORIGIN=HEALTH.guestBaseUrl}
+  }else{healthErr=(hRes.reason&&hRes.reason.message)||"Could not reach /api/health";BACK=false}
+  const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
+  if(BACK){
+   applyBackUI();
+   const me=meRes.status==="fulfilled"?meRes.value:{};
+   if(me&&me.email){
+    authed=true;ST.set("vl_authed",true);
+    const p=afterLogin();
+    if(document.body.dataset.r!=="app")route();
+    await p;
+    if(document.body.dataset.r==="app")route();
+    return;
+   }else{
+    authed=false;events=[];ST.set("vl_authed",false);
+   }
+  }else if(healthErr){
+   authed=false;ST.set("vl_authed",false);
+   $("hdtag").textContent="DB Error";$("sbt").textContent="Database unavailable";$("sbs").textContent=healthErr;$("l_demo").hidden=true;$("l_hint").textContent="Backend error: "+healthErr+" — Check DATABASE_URL / server logs.";$("l_m").textContent="Database unavailable: "+healthErr;
+  }
+ }else{
+  const qs=document.createElement("script");qs.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
+ }
  route()}
 boot();
 const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("vis");io.unobserve(x.target)}}),{threshold:.12});
