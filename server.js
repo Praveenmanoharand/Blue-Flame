@@ -1575,7 +1575,7 @@ route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
   send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt() });
 });
 
-route('POST', '/api/billing/webhook', {}, async c => {
+route('POST', '/api/billing/webhook/?', {}, async c => {
   const rawBuf = await body(c.req, 256e3);
   const sig = String(c.req.headers['x-razorpay-signature'] || '');
   const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || '';
