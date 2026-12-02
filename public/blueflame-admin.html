@@ -146,6 +146,7 @@ section.s{padding:60px 0}
 .up{display:flex;flex-direction:column;align-items:center;gap:8px;padding:34px 20px;text-align:center;cursor:pointer;margin-bottom:20px;outline:2px dashed rgba(91,77,208,.55);outline-offset:-6px}
 .up.dr{outline-color:var(--ac);outline-width:4px}.up small{color:var(--ink2);max-width:480px;line-height:1.5}
 .phg{columns:3 190px;column-gap:12px}
+.phg:has(>.empty){columns:1}.phg .empty{column-span:all;width:100%}.cd .empty h3{margin-top:0}
 .pi{position:relative;break-inside:avoid;margin:0 0 12px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#cfc8ee,#7d6ee0);box-shadow:0 6px 18px rgba(20,20,50,.14);min-height:120px}
 .pi img{display:block;width:100%;object-fit:cover}.pi.pvt img{filter:grayscale(1) blur(2px)}
 .pi .bd{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.85);color:#1f1e1a}
@@ -1715,7 +1716,7 @@ async function loadProofingData() {
     // Selected Grid
     const grid = $("pf_photo_grid");
     if (!expData.photos || !expData.photos.length) {
-      grid.innerHTML = '<div class="lg soft empty" style="grid-column:1/-1"><h3 class="pf">No photos selected yet</h3><p>Once client selects photos on their phone, they will appear here in real-time.</p></div>';
+      grid.innerHTML = '<div class="lg soft empty"><h3 class="pf">No photos selected yet</h3><p>Once client selects photos on their phone, they will appear here in real-time.</p></div>';
     } else {
       grid.innerHTML = expData.photos.map((p, idx) => `
         <figure class="pi">
