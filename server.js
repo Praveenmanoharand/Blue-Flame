@@ -1622,7 +1622,7 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
         cycle: pend.cycle,
         paymentId: pay && pay.id
       });
-      if (['subscription.halted', 'subscription.completed', 'subscription.expired'].includes(evt)) {
+      if (['subscription.halted', 'subscription.completed'].includes(evt)) {
         st.plan = 'free';
         st.cancelAtCycleEnd = false;
       }
