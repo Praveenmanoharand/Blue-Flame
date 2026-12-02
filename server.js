@@ -989,7 +989,7 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return send(c.res, 409, { error: 'duplicate', id: dup.id });
   }
-  if (!s3Store) return send(c.res, 200, { direct: false });
+  if (!s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2PlanRequired: true });
   const photoId = 'p_' + rid(8);
   const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
   send(c.res, 200, { direct: true, photoId, uploadUrl });
@@ -1008,7 +1008,8 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
     if (!e) throw new HE(404, 'no such event');
     if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const ent = getPlanEnt();
-    /* R2/S3 full-res storage available to all plans when s3Store is configured */
+    /* R2/S3 full-res storage is available only to Pro and Studio plans */
+    if (!ent.features.r2FullRes && s3Store) throw planErr('Cloudflare R2 / S3 full-res storage requires the Pro or Studio plan.', 'pro', ent.plan);
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return { dup };
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
@@ -1362,6 +1363,8 @@ route('POST', '/api/leads', {}, async c => {
 
 /* ---------- Razorpay Subscriptions & Entitlements ---------- */
 route('GET', '/api/billing/status', {}, c => {
+  /* Auto-expire check: downgrade to Free if subscription has lapsed */
+  billing.checkAndExpireSubscription(db);
   const ent = getPlanEnt();
   const rzp = rzpClient();
   const isAdmin = !!(c.s && c.s.scope === 'all');
@@ -1460,6 +1463,9 @@ route('POST', '/api/billing/verify', { auth: 1, adminOnly: 1 }, async c => {
     throw new HE(400, 'Invalid Razorpay signature. Payment verification failed.');
   }
 
+  /* Auto-expire check before processing renewal */
+  billing.checkAndExpireSubscription(db);
+
   const rzp = rzpClient();
   let remoteSub = null;
   if (rzp.configured) {
@@ -1512,6 +1518,7 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const immediate = !!b.immediate;
   const st0 = billing.ensureBillingState(db);
+  billing.checkAndExpireSubscription(st0);
   const subId = st0.subscriptionId;
   if (!subId) throw new HE(400, 'No active Razorpay subscription to cancel');
 
@@ -1561,6 +1568,7 @@ route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
   const remoteSub = await rzp.fetchSubscription(st0.subscriptionId);
   const summary = await mutateDb(() => {
     const st = billing.ensureBillingState(db);
+    billing.checkAndExpireSubscription(st);
     billing.applyRemoteSubscription(st, remoteSub, { tier: st.plan, cycle: st.cycle });
     return billing.publicBillingSummary(db);
   });
@@ -1583,6 +1591,32 @@ route('POST', '/api/billing/webhook', {}, async c => {
     await mutateDb(() => {
       const st = billing.ensureBillingState(db);
       const pend = st.pending[sub.id] || {};
+
+      /* --- Auto-pay renewal: subscription.charged extends the expiry --- */
+      if (evt === 'subscription.charged' && pay && pay.id) {
+        const cycle = (pend && pend.cycle) || st.cycle || 'monthly';
+        const extendMs = cycle === 'annual' ? 365 : 30;
+        const now = Date.now();
+        const baseEnd = st.currentEnd && st.currentEnd > now ? st.currentEnd : now;
+        st.currentEnd = baseEnd + extendMs * 86400e3;
+        st.status = 'active';
+        st.cancelAtCycleEnd = false;
+        st.updatedAt = now;
+        st.paymentId = pay.id;
+        billing.recordBillingHistory(st, {
+          event: 'subscription_renewed',
+          plan: st.plan,
+          cycle: cycle,
+          subscriptionId: sub.id,
+          paymentId: pay.id,
+          status: 'active'
+        });
+        delete st.pending[sub.id];
+        send(c.res, 200, { ok: true });
+        return;
+      }
+
+      /* --- Normal subscription update / activation --- */
       billing.applyRemoteSubscription(st, sub, {
         tier: pend.tier,
         cycle: pend.cycle,

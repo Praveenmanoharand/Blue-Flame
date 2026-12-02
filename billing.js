@@ -19,7 +19,7 @@ const PLANS = Object.freeze({
       lightroomExport: false,
       proofingPin: false,
       whiteLabel: false,
-      r2FullRes: true,
+      r2FullRes: false,
       priorityZip: false
     }
   },
@@ -98,9 +98,37 @@ function ensureBillingState(db) {
 function getEffectiveTier(db, nowMs = Date.now()) {
   const b = ensureBillingState(db);
   if (b.plan !== 'pro' && b.plan !== 'studio') return 'free';
+
+  /* If the subscription has expired, the effective tier is Free regardless of stored plan. */
+  if (b.currentEnd && b.currentEnd <= nowMs) return 'free';
+
   if (['active', 'authenticated', 'resumed'].includes(b.status)) return b.plan;
   if (b.status === 'cancelled' && b.currentEnd && b.currentEnd > nowMs) return b.plan;
   return 'free';
+}
+
+/**
+ * Check if a Pro/Studio subscription has expired and auto-downgrade to Free.
+ * Returns true if the billing state was changed (downgraded).
+ */
+function checkAndExpireSubscription(db, nowMs = Date.now()) {
+  const b = ensureBillingState(db);
+  if ((b.plan === 'pro' || b.plan === 'studio') && b.currentEnd && b.currentEnd <= nowMs) {
+    b.plan = 'free';
+    b.status = 'expired';
+    b.cancelAtCycleEnd = false;
+    b.updatedAt = nowMs;
+    recordBillingHistory(b, {
+      event: 'subscription_expired',
+      plan: 'free',
+      cycle: b.cycle,
+      subscriptionId: b.subscriptionId || '',
+      status: 'expired',
+      reason: 'subscription expired without renewal'
+    });
+    return true;
+  }
+  return false;
 }
 
 function publicBillingSummary(db, nowMs = Date.now()) {
@@ -257,6 +285,9 @@ function applyRemoteSubscription(b, sub, fallback = {}) {
   const notes = (sub && sub.notes) || {};
   const tier = ['pro', 'studio'].includes(notes.tier) ? notes.tier : (['pro', 'studio'].includes(fallback.tier) ? fallback.tier : b.plan);
   const cycle = notes.cycle === 'annual' || fallback.cycle === 'annual' ? 'annual' : 'monthly';
+
+  const now = Date.now();
+
   b.plan = ['pro', 'studio'].includes(tier) ? tier : 'free';
   b.cycle = cycle;
   b.status = (sub && sub.status) || fallback.status || b.status || 'active';
@@ -265,14 +296,29 @@ function applyRemoteSubscription(b, sub, fallback = {}) {
   if (fallback.paymentId) b.paymentId = fallback.paymentId;
   if (notes.email || fallback.email) b.customerEmail = notes.email || fallback.email;
   if (notes.studio || fallback.name) b.customerName = notes.studio || fallback.name;
+
+  /* --- Date validation: start / expiry / renewal --- */
   if (sub && sub.current_start) b.currentStart = Number(sub.current_start) * 1000;
+  else if (!b.currentStart) b.currentStart = now;
+
   if (sub && sub.current_end) b.currentEnd = Number(sub.current_end) * 1000;
   else if (!b.currentEnd && ['active', 'authenticated'].includes(b.status)) {
-    b.currentStart = Date.now();
-    b.currentEnd = Date.now() + (cycle === 'annual' ? 366 : 31) * 86400e3;
+    /* Calculate expiry from now: monthly = 30 days, yearly = 365 days */
+    b.currentStart = now;
+    b.currentEnd = now + (cycle === 'annual' ? 365 : 30) * 86400e3;
   }
-  b.cancelAtCycleEnd = b.status === 'cancelled' && b.currentEnd > Date.now();
-  b.updatedAt = Date.now();
+
+  /* Auto-pay renewal: if a payment was just confirmed, extend the expiry. */
+  if (fallback.paymentId && b.plan !== 'free') {
+    const extendMs = cycle === 'annual' ? 365 : 30;
+    const baseEnd = b.currentEnd && b.currentEnd > now ? b.currentEnd : now;
+    b.currentEnd = baseEnd + extendMs * 86400e3;
+    b.status = 'active';
+    b.cancelAtCycleEnd = false;
+  }
+
+  b.cancelAtCycleEnd = b.status === 'cancelled' && b.currentEnd > now;
+  b.updatedAt = now;
 }
 
 module.exports = {
@@ -280,6 +326,7 @@ module.exports = {
   PLAN_ORDER,
   ensureBillingState,
   getEffectiveTier,
+  checkAndExpireSubscription,
   publicBillingSummary,
   getEntitlements,
   verifyCheckoutSignature,
