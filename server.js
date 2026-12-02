@@ -663,10 +663,13 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
       if (!ev) throw new HE(404, 'no such event');
       if (b.status !== undefined) {
         if (!['Draft', 'Live', 'Paused', 'Ended'].includes(b.status)) throw new HE(400, 'bad status');
-        if (ev.status === 'Ended' && b.status !== 'Ended') {
+        /* Free plans may only hold one non-ended event. Enforce on every move back into an
+           active state, including Draft -> Live (which would otherwise bypass go-live). */
+        if (ev.status !== b.status && b.status !== 'Ended') {
           const ent = getPlanEnt();
-          if (ent.features.maxActiveEvents !== null && db.events.filter(x => x.status !== 'Ended').length >= ent.features.maxActiveEvents) {
-            throw planErr(`Free plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
+          const othersActive = db.events.filter(x => x.id !== ev.id && x.status !== 'Ended').length;
+          if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
+            throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
           }
         }
         ev.status = b.status;
@@ -699,11 +702,11 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
     const e = await mutateDb(() => {
       const evTarget = getEv(c.p.id);
       if (!evTarget) throw new HE(404, 'no such event');
-      if (evTarget.status === 'Ended') {
+      if (evTarget.status !== 'Live') {
         const ent = getPlanEnt();
         const othersActive = db.events.filter(x => x.id !== evTarget.id && x.status !== 'Ended' && !(exclusive && x.status === 'Live')).length;
         if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
-          throw planErr(`Free plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
+          throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
         }
       }
       if (exclusive) {

@@ -187,6 +187,8 @@ section.s{padding:60px 0}
 .up.dr{outline-color:var(--ac);outline-width:4px}.up small{color:var(--ink2);max-width:480px;line-height:1.5}
 .phg{columns:3 190px;column-gap:12px}
 .phg:has(>.empty){columns:1}.phg .empty{column-span:all;width:100%}.cd .empty h3{margin-top:0}
+/* A single loader/error box inside a multi-column grid gets split across columns; keep it whole. */
+.phg:has(>.bf-load-box){columns:1}
 .pi{position:relative;break-inside:avoid;margin:0 0 12px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#cfc8ee,#7d6ee0);box-shadow:0 6px 18px rgba(20,20,50,.14);min-height:120px}
 .pi img{display:block;width:100%;object-fit:cover}.pi.pvt img{filter:grayscale(1) blur(2px)}
 .pi .bd{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.85);color:#1f1e1a}
@@ -1327,6 +1329,9 @@ document.addEventListener("click",e=>{const s=e.target.closest("[data-s]");if(s)
 document.querySelectorAll(".sb").forEach(b=>b.onclick=()=>nav("/app/"+b.dataset.v));
 
 /* ===== loading helpers + consent + analytics ===== */
+/* bfTrack() can run during initial routing, so these must be declared before it. */
+let BACK=false;
+const XH={"X-Requested-With":"blueflame"};
 let netCnt=0,netTimer=null;
 function netStart(){netCnt++;if(netCnt===1&&!netTimer){netTimer=setTimeout(()=>{if(netCnt>0)$("bf_netbar").classList.add("on")},180)}}
 function netEnd(){netCnt=Math.max(0,netCnt-1);if(netCnt===0){clearTimeout(netTimer);netTimer=null;$("bf_netbar").classList.remove("on")}}
@@ -1376,6 +1381,27 @@ function applyPlanUI(){
     pill.title="Current plan: "+lbl+" — click to manage subscription";
   }
   const hasWL=!!planFeat("whiteLabel"),hasPin=!!planFeat("proofingPin"),hasWm=!!planFeat("watermark"),hasSoc=!!planFeat("socialContactCard"),hasLR=!!planFeat("lightroomExport");
+  const setLocked=(id,allowed,tip)=>{
+    const el=$(id);if(!el)return;
+    el.disabled=!allowed;
+    el.setAttribute("aria-disabled",allowed?"false":"true");
+    el.title=allowed?"":tip;
+    if(!allowed){
+      if(el.type==="checkbox")el.checked=false;
+      else if(el.tagName==="INPUT"||el.tagName==="TEXTAREA")el.value="";
+    }
+  };
+  setLocked("g_w",hasWm,"Requires the Pro or Studio plan");
+  setLocked("g_wl",hasWL,"Requires the Studio plan");
+  ["c_w","c_i","c_x"].forEach(id=>setLocked(id,hasSoc,"Requires the Pro or Studio plan"));
+  setLocked("pf_pin_input",hasPin,"Requires the Studio plan");
+  setLocked("pf_lr_query",hasLR,"Requires the Pro or Studio plan");
+  ["pf_copy_lr","pf_dl_csv","pf_dl_zip"].forEach(id=>{
+    const el=$(id);if(!el)return;
+    el.setAttribute("aria-disabled",hasLR?"false":"true");
+    el.title=hasLR?"":"Requires the Pro or Studio plan";
+    el.style.opacity=hasLR?"":"0.55";
+  });
   if($("g_w_tag"))$("g_w_tag").hidden=hasWm;
   if($("g_wl_tag"))$("g_wl_tag").hidden=hasWL;
   ["c_w_tag","c_i_tag","c_x_tag"].forEach(id=>{if($(id))$(id).hidden=hasSoc});
@@ -1871,7 +1897,7 @@ $("e_go").onclick=()=>{const v=validateEventForm();if(!v)return;if(BACK)return b
 /* ===== guest page settings + contact ===== */
 const GF={g_n:["event","name"],g_d:["event","date"],g_q:["event","downloadQuality"],g_s:["event","strictness"],c_n:["contact","name"],c_p:["contact","phone"],c_w:["contact","whatsapp"],c_m:["contact","email"],c_i:["contact","instagram"],c_x:["contact","website"]};
 function loadGuest(){if(BACK)return bLoadGuest();const c=cfg();for(const k in GF)$(k).value=c[GF[k][0]][GF[k][1]]||"";$("g_w").checked=!!c.event.watermark;if($("g_wl"))$("g_wl").checked=!!c.event.whiteLabel;pv()}
-function read(){const c={event:{},contact:{}};for(const k in GF)c[GF[k][0]][GF[k][1]]=$(k).value.trim();c.event.watermark=$("g_w").checked;if($("g_wl"))c.event.whiteLabel=$("g_wl").checked;return c}
+function read(){const c={event:{},contact:{}};for(const k in GF)c[GF[k][0]][GF[k][1]]=$(k).value.trim();c.event.watermark=!!($("g_w").checked&&planFeat("watermark"));if($("g_wl"))c.event.whiteLabel=!!($("g_wl").checked&&planFeat("whiteLabel"));if(!planFeat("socialContactCard")){c.contact.whatsapp="";c.contact.instagram="";c.contact.website=""}return c}
 function pv(){const c=read().contact,d=s=>s.replace(/\D/g,""),B=[];
  if(c.phone)B.push(`<a class="gb sm" href="tel:${d(c.phone)}">Call</a>`);if(c.whatsapp)B.push(`<a class="gb sm pr" href="https://wa.me/${d(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>`);if(c.email)B.push(`<a class="gb sm" href="mailto:${esc(c.email)}">Email</a>`);if(c.instagram)B.push(`<span class="gb sm">Instagram</span>`);if(c.website)B.push(`<span class="gb sm">Website</span>`);
  $("pvb").innerHTML=`<p style="color:var(--ink);font-weight:600;font-size:16px">Need anything else? Contact the event team.</p>${c.name?`<h3 class="pf" style="font-size:20px;margin-bottom:6px">${esc(c.name)}</h3>`:""}<p>Thank you for being part of ${esc($("g_n").value||"the event")}.</p><div class="row">${B.join("")||'<span style="color:var(--ink2);font-size:13px">Add contact details above. Empty fields are hidden.</span>'}</div>`}
@@ -1938,8 +1964,8 @@ const po=new IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle("p
 document.querySelectorAll("#p_home>section,#p_home>footer,#p_pricing section").forEach(e=>po.observe(e));
 
 /* ===== Backend mode: active when this page is served by server.js ===== */
-let BACK=false,GUEST_ORIGIN=location.origin,SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
-const XH={"X-Requested-With":"blueflame"},FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
+let GUEST_ORIGIN=location.origin,SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
+const FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 const fmtB=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e3?Math.round(n/1e3)+" KB":n+" B";
 async function api(m,p,b,raw,opts){
  opts=opts||{};const silent=!!opts.silent,ms=opts.timeout||20000;
@@ -2047,7 +2073,7 @@ async function loadProofingData() {
 
     const pf = pfData.proofing || {};
     $("pf_target_input").value = pf.targetCount || 100;
-    $("pf_pin_input").value = pf.pin || "";
+    $("pf_pin_input").value = planFeat("proofingPin") ? (pf.pin || "") : "";
     $("pf_client_name").value = pf.clientName || "";
     $("pf_client_phone").value = pf.clientPhone || "";
     $("pf_allow_extras").checked = pf.allowExtras !== false;
@@ -2114,7 +2140,7 @@ $("pf_save_settings").onclick = async () => {
   if (errEl) errEl.textContent = "";
 
   const targetCount = parseInt(tEl.value, 10);
-  const pin = pinEl.value.trim();
+  const pin = planFeat("proofingPin") ? pinEl.value.trim() : "";
   const clientName = $("pf_client_name").value.trim();
   const clientPhone = phEl.value.trim();
   const allowExtras = $("pf_allow_extras").checked;
@@ -2311,7 +2337,7 @@ const pool=async(arr,n,f)=>{const out=new Array(arr.length);let i=0;await Promis
 async function sha256(f){if(!(window.crypto&&crypto.subtle))return null;try{return[...new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
 async function bUpload(fs){if(!events.length){toast("Create an event first");return}const ev=events[pev],L=[...fs].filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=25e6);
  if(!L.length){toast("Choose JPEG, PNG or WebP images up to 25 MB");return}
- const ul=$("upq"),rows=L.map(f=>{const li=document.createElement("li");li.innerHTML=`<b>${esc(f.name)}</b><span>Waiting…</span>`;ul.prepend(li);return t=>{li.lastChild.textContent=t}});let n=0,dup=0,no=0;holdFlame(1);
+ const ul=$("upq"),rows=L.map(f=>{const li=document.createElement("li");li.innerHTML=`<b>${esc(f.name)}</b><span>Waiting…</span>`;ul.prepend(li);return t=>{li.lastChild.textContent=t}});let n=0,dup=0,no=0,planShown=false;holdFlame(1);
  try{const hs=await pool(L,3,sha256);let have=new Set();if(hs.every(Boolean)){try{have=new Set((await api("POST","/api/events/"+ev.id+"/has",{hashes:hs})).have)}catch(e){}}
   await pool(L.map((f,i)=>i),3,async i=>{const f=L[i],st=rows[i];if(have.has(hs[i])){dup++;st("Duplicate, skipped");return}
    try{st("Preparing…");const pr=await prepare(f);st("Uploading and indexing…");
@@ -2333,7 +2359,7 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
     if(!pid){dup++;st("Duplicate, skipped");return}
     await Promise.all([rawPost("/api/photos/"+pid+"/thumb",pr.thumb),rawPost("/api/photos/"+pid+"/web",pr.web)]);
     if(fc){await api("POST","/api/photos/"+pid+"/faces",{faces:fc});st("Done · "+fc.length+(fc.length===1?" face":" faces"))}else{no++;st("Uploaded, not indexed (face model unavailable)")}n++}
-   catch(er){st("Failed: "+er.message)}})}
+   catch(er){st("Failed: "+er.message);if(!planShown&&er&&er.code==="PLAN_UPGRADE_REQUIRED"){planShown=true;handlePlanErr(er,er.message)}}})}
  finally{holdFlame(-1)}
  toast(n+" uploaded"+(dup?", "+dup+" duplicate"+(dup>1?"s":"")+" skipped":"")+(no?". Not indexed: check your internet, then press Index.":""));if(n)logA("Added "+n+" photo(s) to "+ev.name);bPhotos()}
 async function bIndexAll(){return withBusy($("ph_ix"),"Indexing…",async()=>{holdFlame(1);try{await bIdx()}finally{holdFlame(-1)}})}
@@ -2390,7 +2416,7 @@ async function bSaveSet(){
  const baseVal=bEl.value.trim();
  if(baseVal&&!/^https?:\/\/\S+/i.test(baseVal)){bEl.setAttribute("aria-invalid","true");if(err)err.textContent="Guest page URL must start with http:// or https://";bEl.focus();return}
  ST.set("vl_det",+$("s_det").value);const s={base:baseVal,warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);
- return withBusy($("ss"),"Saving…",async()=>{try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
+ return withBusy($("ss"),"Saving…",async()=>{try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){if(err)err.textContent=er.message;handlePlanErr(er,er.message)}});
 }
 async function bPass(){
  const err=$("pw_err"),po=$("p_o"),pn=$("p_n");[po,pn].forEach(x=>x.removeAttribute("aria-invalid"));if(err)err.textContent="";
