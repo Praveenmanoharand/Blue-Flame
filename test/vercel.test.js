@@ -212,6 +212,21 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     const evList = JSON.parse((await callHandler(adminHandler, { url: '/api/events', headers: { cookie: sidCookie } })).body.toString('utf8'));
     assert.equal(evList.permanent_url, 'https://guest.blueflame.app/live');
     console.log('  ok  APP_MODE=admin isolates guest routes and uses PUBLIC_GUEST_URL');
+
+    // 5. Test env password change overrides old customPw hash when ADMIN_PASSWORD changes
+    process.env.APP_MODE = 'both';
+    process.env.ADMIN_PASSWORD = 'new-rotated-password-22';
+    delete require.cache[require.resolve('../server')];
+    delete require.cache[require.resolve('../api/index')];
+    const rotatedHandler = require('../api/index');
+    const rotatedLogin = await callHandler(rotatedHandler, {
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { 'content-type': 'application/json', 'x-requested-with': 'blueflame' },
+      body: JSON.stringify({ email: 'studio@blueflame.test', password: 'new-rotated-password-22' })
+    });
+    assert.equal(rotatedLogin.status, 200);
+    console.log('  ok  Updated ADMIN_PASSWORD env var syncs cleanly on cold start');
   } finally {
     process.env = prevEnv;
     fs.rmSync(dataDir, { recursive: true, force: true });

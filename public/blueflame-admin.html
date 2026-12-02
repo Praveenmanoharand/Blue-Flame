@@ -770,7 +770,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="vw" id="v_mod"><p style="color:var(--ink2);margin:0 0 18px;font-size:14px">Reports from guests ("This isn't me", "Remove my photo"). Sample reports below are DEMO.</p><div id="modl"></div><div class="lg soft cd" style="margin-top:8px"><h3 class="pf" style="margin:0 0 12px">Action log</h3><ul class="lgl" id="mlog"></ul></div></div>
 <div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com/e/"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% storage</label></div>
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Retention <span class="tag">UI only</span></h3><label class="f">Originals<select class="in" id="s_orig"><option>30 days after event</option><option>90 days after event</option><option>1 year after event</option><option>Until I delete</option></select></label><label class="f">Guest selfies<select class="in" id="s_ref"><option>Delete right after matching</option><option>1 hour</option><option>24 hours</option></select></label><label class="f">ZIP files<select class="in" id="s_zip"><option>24 hours</option><option>7 days</option></select></label></div></div>
-<div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password (min 6 chars)" autocomplete="new-password"><div class="err" id="pw_err" role="alert" aria-live="polite"></div><button type="button" class="gb" id="sp">Update password</button></div>
+<div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password (min 10 chars)" autocomplete="new-password"><div class="err" id="pw_err" role="alert" aria-live="polite"></div><button type="button" class="gb" id="sp">Update password</button></div>
 <div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
 <div class="err" id="s_err" role="alert" aria-live="polite" style="margin-top:14px"></div>
 <div class="row" style="margin-top:8px"><button type="button" class="gb pr" id="ss">Save settings</button><button type="button" class="gb dg" id="sr">Clear demo data</button></div></div>
@@ -1962,11 +1962,18 @@ async function bLogin(){
  return withBusy($("l_go"),"Signing in…",async()=>{
   try{
    await api("POST","/api/auth/login",{email:em,password:pw});
+  }catch(er){
+   m.textContent=er.status===429?"Too many attempts. Try again in a few minutes.":er.status===403?"Access denied: Email does not match configured ADMIN_EMAIL.":er.status===401?"Incorrect password for "+em+". Check ADMIN_PASSWORD in Vercel Env Vars or Settings.":(er.message||"Could not reach the server.");
+   return;
+  }
+  try{
    BACK=true;applyBackUI();authed=true;ST.set("vl_authed",true);$("l_p").value="";
    await afterLogin();
    nav("/app/overview");
+  }catch(er){
+   if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Signed in, but browser did not keep the session cookie (check cookie/privacy settings)."}
+   else nav("/app/overview");
   }
-  catch(er){m.textContent=er.status===429?"Too many attempts. Try again in a few minutes.":er.status===403?"Access denied: Invalid admin email.":er.status===401?"Email or password is incorrect.":(er.message||"Could not reach the server.")}
  });
 }
 async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){}authed=false;events=[];lastOvSt=null;ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
@@ -2384,8 +2391,8 @@ async function bSaveSet(){
 }
 async function bPass(){
  const err=$("pw_err"),po=$("p_o"),pn=$("p_n");[po,pn].forEach(x=>x.removeAttribute("aria-invalid"));if(err)err.textContent="";
- if(!po.value){po.setAttribute("aria-invalid","true");if(err)err.textContent="Enter your current password.";po.focus();return}
- if(pn.value.length<6){pn.setAttribute("aria-invalid","true");if(err)err.textContent="New password must be at least 6 characters.";pn.focus();return}
+  if(!po.value){po.setAttribute("aria-invalid","true");if(err)err.textContent="Enter your current password.";po.focus();return}
+ if(pn.value.length<10){pn.setAttribute("aria-invalid","true");if(err)err.textContent="New password must be at least 10 characters.";pn.focus();return}
  return withBusy($("sp"),"Updating…",async()=>{try{await api("POST","/api/auth/password",{old:po.value,new:pn.value});po.value=pn.value="";toast("Password updated")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
 }
 function applyBackUI(){
@@ -2415,6 +2422,11 @@ async function boot(){
   const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
   if(BACK){
    applyBackUI();
+   if(authed){
+    await afterLogin();
+    if(document.body.dataset.r!=="app")route();
+    return;
+   }
    const me=meRes.status==="fulfilled"?meRes.value:{};
    if(me&&me.email){
     authed=true;ST.set("vl_authed",true);
@@ -2434,7 +2446,7 @@ async function boot(){
   $("l_demo").hidden=false;$("l_hint").textContent="Sign in with the demo account (demo@blueflame.local / demo-preview-only) or click below.";
   const qs=document.createElement("script");qs.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
  }
- route()}
+ if(!(document.body.dataset.r==="login"&&!authed))route()}
 boot();
 function revealVisible(){
  document.querySelectorAll(".rv:not(.vis)").forEach(el=>{

@@ -178,15 +178,16 @@ function checkPw(pw, stored) {
 }
 
 const ENV_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
-const ENV_ADMIN_PW = process.env.ADMIN_PASSWORD || '';
+const ENV_ADMIN_PW = (process.env.ADMIN_PASSWORD || '').trim();
+const ENV_ADMIN_SIG = (ENV_ADMIN_EMAIL && ENV_ADMIN_PW) ? crypto.createHash('sha256').update(ENV_ADMIN_EMAIL + '\0' + ENV_ADMIN_PW).digest('hex') : '';
 
 function ensureAdminAndSecret() {
   let dirty = false;
   if (!db.secret) { db.secret = process.env.SESSION_SECRET || rid(32); dirty = true; }
   if (!db.connectSessions || typeof db.connectSessions !== 'object') { db.connectSessions = {}; dirty = true; }
   if (ENV_ADMIN_EMAIL && ENV_ADMIN_PW) {
-    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL || (!db.admin.customPw && !checkPw(ENV_ADMIN_PW, db.admin.pw))) {
-      db.admin = { email: ENV_ADMIN_EMAIL, pw: hashPw(ENV_ADMIN_PW), sv: (db.admin && db.admin.sv) || 1, customPw: false };
+    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL || (!db.admin.customPw && !checkPw(ENV_ADMIN_PW, db.admin.pw)) || db.admin.envSig !== ENV_ADMIN_SIG) {
+      db.admin = { email: ENV_ADMIN_EMAIL, pw: hashPw(ENV_ADMIN_PW), sv: (db.admin && db.admin.sv) || 1, customPw: false, envSig: ENV_ADMIN_SIG };
       dirty = true;
     }
   } else if (!db.admin) {
@@ -603,6 +604,7 @@ route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
   await mutateDb(() => {
     db.admin.pw = hashPw(b.new);
     db.admin.customPw = true;
+    if (ENV_ADMIN_SIG) db.admin.envSig = ENV_ADMIN_SIG;
   });
   send(c.res, 200, { ok: true });
 });
