@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/api.test.js && node test/watch.test.js && node test/storage.test.js && node test/vercel.test.js",
+    "test": "node test/api.test.js && node test/watch.test.js && node test/storage.test.js && node test/vercel.test.js && node test/billing.test.js",
+    "test:billing": "node test/billing.test.js",
     "test:watch": "node test/watch.test.js",
     "test:storage": "node test/storage.test.js",
     "test:vercel": "node test/vercel.test.js",

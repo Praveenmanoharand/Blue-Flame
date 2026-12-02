@@ -594,6 +594,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <button class="sb" data-v="downloads"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>Downloads</span></button>
 <button class="sb" data-v="mod"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span>Moderation</span></button>
 <button class="sb" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Settings</span></button>
+<button class="sb" data-v="billing"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span>Plan &amp; Billing</span></button>
 <button class="sb" data-v="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01"/></svg><span>Help</span></button>
 <div class="sbc"><span class="dot off" id="sbdot"></span><div><b id="sbt">Prototype build</b><small id="sbs">Backend not connected</small></div></div>
 </aside>
@@ -629,12 +630,12 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 </div>
 
 <!-- PRICING -->
-<div class="pg" id="p_pricing"><section class="w hero" style="padding-bottom:84px"><div class="chip">Pricing &amp; Plans</div><h1>Simple plans for<br><em>every studio</em></h1><p class="sub">All core studio features work out of the box today. Monthly &amp; annual SaaS billing tiers are open for early-access signup.</p>
+<div class="pg" id="p_pricing"><section class="w hero" style="padding-bottom:84px"><div class="chip">Razorpay Subscriptions · Instant Activation</div><h1>Simple plans for<br><em>every studio</em></h1><p class="sub">Start free with 1 active event, or subscribe with Razorpay to unlock Pro or Studio features instantly.</p>
 <div class="bill-tog" role="group" aria-label="Billing cycle"><button type="button" id="sp_bm" class="on" aria-pressed="true">Monthly</button><button type="button" id="sp_by" aria-pressed="false">Annual <span class="save-b">Save 20%</span></button></div>
 <div class="g g3" style="text-align:left;margin-top:34px">
-<div class="lg soft pl"><span class="tag">Available Now</span><h3 style="margin-top:12px">Free</h3><div class="pr1" data-m="₹0" data-y="₹0">₹0<small> / month</small></div><ul><li>Event QR &amp; Permanent Studio Banner QR</li><li>In-browser AI face matching (English &amp; Tamil)</li><li>Single photo &amp; ZIP downloads</li><li>Client Album Proofing &amp; Lightroom export</li><li>Includes "Powered by BlueFlame" footer</li></ul><a class="lg tinted pill gb" style="color:#fff" href="#/app/overview">Open Dashboard →</a></div>
-<div class="lg soft pl ft"><span class="tag">Early Access</span><h3 style="margin-top:12px">Pro</h3><div class="pr1" data-m="₹1,499" data-y="₹1,199">₹1,499<small> / month</small></div><ul><li>Unlimited events &amp; multi-function galleries</li><li>Live Sony &amp; Canon camera tether watcher</li><li>WhatsApp &amp; social contact card on guest page</li><li>Lightroom Classic filename filter &amp; CSV export</li><li>Custom studio watermark rendering (Planned)</li></ul><button type="button" class="gb pr" data-plan="Pro">Request Pro Access →</button></div>
-<div class="lg soft pl"><span class="tag">High Volume</span><h3 style="margin-top:12px">Studio</h3><div class="pr1" data-m="₹3,999" data-y="₹3,199">₹3,999<small> / month</small></div><ul><li>Cloudflare R2 / S3 storage (up to 25 MB originals)</li><li>Multi-photographer camera uploader tokens</li><li>PIN-protected client album proofing &amp; ZIP</li><li>Custom domain setup (via Vercel &amp; Guest URL)</li><li>White-label footer removal (Planned)</li></ul><button type="button" class="gb" data-plan="Studio">Request Studio Access →</button></div></div>
+<div class="lg soft pl"><span class="tag">Free Tier</span><h3 style="margin-top:12px">Free</h3><div class="pr1" data-m="₹0" data-y="₹0">₹0<small> / month</small></div><ul><li>1 active event · up to 250 photos/event</li><li>1 camera tether uploader token</li><li>AI selfie matching (English &amp; Tamil)</li><li>Basic Album Proofing (view selected grid)</li><li>Includes "Powered by BlueFlame" footer</li></ul><a class="lg tinted pill gb" style="color:#fff" href="#/app/overview">Open Dashboard →</a></div>
+<div class="lg soft pl ft"><span class="tag">Most Popular</span><h3 style="margin-top:12px">Pro</h3><div class="pr1" data-m="₹1,499" data-y="₹1,199">₹1,499<small> / month</small></div><ul><li>Unlimited active events · up to 5,000 photos/event</li><li>2 camera tether uploader tokens</li><li>Custom studio watermark on preview &amp; download</li><li>WhatsApp, Instagram &amp; Website contact card</li><li>Lightroom Classic filter, CSV &amp; Album ZIP export</li></ul><button type="button" class="gb pr" data-plan="pro">Subscribe to Pro →</button></div>
+<div class="lg soft pl"><span class="tag">High Volume</span><h3 style="margin-top:12px">Studio</h3><div class="pr1" data-m="₹3,999" data-y="₹3,199">₹3,999<small> / month</small></div><ul><li>Unlimited events &amp; unlimited photos</li><li>Cloudflare R2 / S3 full-res storage (up to 25 MB)</li><li>Up to 20 multi-photographer camera tokens</li><li>PIN-protected client album proofing &amp; ZIP</li><li>White-label portal (hide BlueFlame branding)</li></ul><button type="button" class="gb" data-plan="studio">Subscribe to Studio →</button></div></div>
 <p style="margin:28px 0 0;color:var(--ink2);font-size:14px">Want the full feature breakdown &amp; billing FAQ? <a href="/pricing" style="text-decoration:underline;font-weight:600">Open full Pricing page ↗</a></p></section></div>
 
 <!-- LOGIN -->
@@ -645,7 +646,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
-<div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
+<div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><button type="button" class="tag" id="plan_pill" data-go="billing" style="cursor:pointer;border:0">Free Plan</button><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
 <div class="vw" id="v_overview"><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
 <div class="vw" id="v_events"><div class="row r" style="margin-bottom:18px"><button class="gb pr" id="ne">+ New event</button></div><div id="evl"></div></div>
 <div class="vw" id="v_proofing">
@@ -678,7 +679,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
         <label class="f" style="flex:1">Target photo count
           <input class="in" type="number" id="pf_target_input" min="1" max="1000" value="100">
         </label>
-        <label class="f" style="flex:1">Gallery PIN (Optional)
+        <label class="f" style="flex:1">Gallery PIN <span class="tag" id="pf_pin_tag" style="font-size:10px;padding:2px 7px;margin-left:4px">Studio</span>
           <input class="in" type="text" id="pf_pin_input" placeholder="e.g. 1234" maxlength="10">
         </label>
       </div>
@@ -706,7 +707,11 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
     </div>
 
     <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px">
-      <h3 class="pf" style="margin:0">Production &amp; Lightroom Export</h3>
+      <h3 class="pf" style="margin:0">Production &amp; Lightroom Export <span class="tag" id="pf_lr_tag" style="font-size:10px;padding:2px 7px;margin-left:4px">Pro+</span></h3>
+      <div id="pf_lr_lock" hidden style="padding:10px 12px;border-radius:12px;background:rgba(91,77,208,.12);border:1px solid rgba(91,77,208,.28);font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span>Lightroom Classic filter, CSV &amp; Album ZIP require <b>Pro</b> or <b>Studio</b>.</span>
+        <button type="button" class="gb sm pr" data-go="billing">Upgrade Plan →</button>
+      </div>
       <p style="margin:0;font-size:13px;color:var(--ink2);line-height:1.5">
         Copy the Lightroom filter string below and paste into <b>Library &gt; Text Filter &gt; Filename &gt; Contains</b> to immediately isolate all selected photos in Adobe Lightroom Classic.
       </p>
@@ -742,9 +747,10 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <label class="f">Event name<input class="in" id="g_n"></label><label class="f">Date shown<input class="in" id="g_d"></label>
 <label class="f">Download quality<select class="in" id="g_q"><option value="original">Original</option><option value="compressed">Compressed</option></select></label>
 <label class="f">Face-match strictness<select class="in" id="g_s"><option value="strict">Strict</option><option value="balanced">Balanced</option><option value="lenient">Lenient</option></select></label>
-<label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="g_w" style="width:22px;height:22px;accent-color:var(--ac)"> Watermark downloads</label></div>
+<label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="g_w" style="width:22px;height:22px;accent-color:var(--ac)"> Watermark downloads &amp; previews <span class="tag" id="g_w_tag" style="font-size:10px;padding:2px 7px">Pro+</span></label>
+<label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="g_wl" style="width:22px;height:22px;accent-color:var(--ac)"> White-label portal (hide BlueFlame branding) <span class="tag" id="g_wl_tag" style="font-size:10px;padding:2px 7px">Studio</span></label></div>
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 style="margin:0">Event contact (shown after download)</h3>
-<label class="f">Name<input class="in" id="c_n"></label><label class="f">Phone<input class="in" id="c_p" inputmode="tel"></label><label class="f">WhatsApp number<input class="in" id="c_w" inputmode="tel"></label><label class="f">Email<input class="in" id="c_m" type="email"></label><label class="f">Instagram<input class="in" id="c_i"></label><label class="f">Website<input class="in" id="c_x"></label></div></div>
+<label class="f">Name<input class="in" id="c_n"></label><label class="f">Phone<input class="in" id="c_p" inputmode="tel"></label><label class="f">WhatsApp number <span class="tag" id="c_w_tag" style="font-size:10px;padding:2px 7px">Pro+</span><input class="in" id="c_w" inputmode="tel"></label><label class="f">Email<input class="in" id="c_m" type="email"></label><label class="f">Instagram <span class="tag" id="c_i_tag" style="font-size:10px;padding:2px 7px">Pro+</span><input class="in" id="c_i"></label><label class="f">Website <span class="tag" id="c_x_tag" style="font-size:10px;padding:2px 7px">Pro+</span><input class="in" id="c_x"></label></div></div>
 <div class="lg soft pv" style="margin-top:18px"><h3>Live preview: what guests see</h3><div id="pvb"></div></div>
 <div class="err" id="g_err" role="alert" aria-live="polite" style="margin-top:12px"></div>
 <div class="row" style="margin-top:10px"><button type="button" class="gb pr" id="gs">Save settings</button><button type="button" class="gb" id="ge">Export config (JSON)</button></div>
@@ -768,6 +774,15 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
 <div class="err" id="s_err" role="alert" aria-live="polite" style="margin-top:14px"></div>
 <div class="row" style="margin-top:8px"><button type="button" class="gb pr" id="ss">Save settings</button><button type="button" class="gb dg" id="sr">Clear demo data</button></div></div>
+<div class="vw" id="v_billing">
+  <div class="lg soft cd" id="bill_summary" style="margin-bottom:20px"></div>
+  <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:12px">
+    <div><h3 class="pf" style="margin:0">Subscription Plans</h3><p style="margin:4px 0 0;font-size:13px;color:var(--ink2)">Pay securely via Razorpay Subscriptions (UPI Autopay, Cards, Netbanking). Features unlock immediately.</p></div>
+    <div class="bill-tog" style="margin:0" role="group" aria-label="Billing interval"><button type="button" id="ab_bm" class="on" aria-pressed="true">Monthly</button><button type="button" id="ab_by" aria-pressed="false">Annual <span class="save-b">Save 20%</span></button></div>
+  </div>
+  <div class="g g3" id="bill_cards" style="margin-bottom:22px"></div>
+  <div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Billing &amp; Subscription Activity</h3><ul class="lgl" id="bill_hist"><li>Loading billing details…</li></ul></div>
+</div>
 <div class="vw" id="v_help"><details class="lg soft"><summary>Create an event</summary><p>Go to Events, press New event, choose single or multiple function galleries, then Go live when you are ready.</p></details><details class="lg soft"><summary>Upload photos</summary><p>Open Photos and drop your JPEGs. Mark a photo Private to keep it out of guest matching.</p></details><details class="lg soft"><summary>Print the QR</summary><p>Open QR codes, pick an event, choose a template (poster, table tent or business card) and press Print. Set your guest page URL in Settings first.</p></details><details class="lg soft"><summary>Live upload troubleshooting</summary><p>Check the camera and laptop are on the same Wi-Fi, the watch folder is correct, and the uploader shows internet connected. Use manual upload if the uploader is offline.</p></details><details class="lg soft"><summary>Wrong match reported</summary><p>Open Moderation, review the photo, then block it from matching or reject the report.</p></details></div>
 </div></div></div>
 </main>
@@ -781,15 +796,15 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="err" id="e_err" role="alert" aria-live="polite"></div>
 <div class="row r"><button type="button" class="gb" id="e_x">Cancel</button><button type="button" class="gb pr" id="e_go">Create event</button></div></div></div>
 <div class="mod" id="mod_plan" role="dialog" aria-modal="true" aria-labelledby="pl_title"><div class="lg mc">
-  <div class="row" style="justify-content:space-between;align-items:center"><h3 id="pl_title" style="margin:0">Activate Subscription</h3><button type="button" class="gb sm" id="pl_x" aria-label="Close">✕</button></div>
-  <p style="margin:0;color:var(--ink2);font-size:14px">Enter your studio details to activate or start your trial. We'll follow up at your email.</p>
-  <label class="f">Selected Plan<select class="in" id="pl_sel"><option value="Pro">Pro — ₹1,499/mo (or ₹1,199/mo yearly)</option><option value="Studio">Studio — ₹3,999/mo (or ₹3,199/mo yearly)</option></select></label>
+  <div class="row" style="justify-content:space-between;align-items:center"><h3 id="pl_title" style="margin:0">Subscribe via Razorpay</h3><button type="button" class="gb sm" id="pl_x" aria-label="Close">✕</button></div>
+  <p id="pl_desc" style="margin:0;color:var(--ink2);font-size:14px">Unlock plan features immediately with Razorpay Subscriptions.</p>
+  <label class="f">Selected Plan<select class="in" id="pl_sel"><option value="pro">Pro — ₹1,499/mo (or ₹1,199/mo yearly)</option><option value="studio">Studio — ₹3,999/mo (or ₹3,199/mo yearly)</option></select></label>
   <label class="f">Billing Cycle<select class="in" id="pl_cyc"><option value="monthly">Monthly</option><option value="annual">Annual (Save 20%)</option></select></label>
   <label class="f">Studio / Photographer Name<input class="in" id="pl_nm" placeholder="e.g. Studio Lumina" maxlength="80"></label>
   <label class="f">Work Email<input class="in" id="pl_em" type="email" placeholder="you@studio.com" autocomplete="email"></label>
   <div class="err" id="pl_err" role="alert" aria-live="polite"></div>
   <div id="pl_ok" role="status" aria-live="polite" hidden style="padding:12px 14px;border-radius:16px;background:rgba(46,160,90,.16);color:#1e8a4c;font-size:13px;font-weight:600"></div>
-  <div class="row r"><button type="button" class="gb" id="pl_c">Cancel</button><button type="button" class="gb pr" id="pl_go">Request Activation</button></div>
+  <div class="row r" style="flex-wrap:wrap"><button type="button" class="gb" id="pl_c">Cancel</button><button type="button" class="gb pr" id="pl_go">Pay &amp; Subscribe →</button></div>
 </div></div>
 <div class="mob-cta" aria-label="Quick actions"><a class="gb sm" href="#/pricing" style="background:rgba(255,255,255,.14);color:#fff;box-shadow:none">View Pricing</a><a class="gb sm pr" href="#/app/overview">Start Free →</a></div>
 <div class="mod" id="cf"><div class="lg mc"><h3 style="margin:0">Are you sure?</h3><p id="cf_m" style="margin:0;color:var(--ink2);line-height:1.5"></p><div class="row r"><button class="gb" id="cf_n">Cancel</button><button class="gb pr" id="cf_y">Confirm</button></div></div></div>
@@ -1279,7 +1294,7 @@ setLang();
 
 
 /* ===== router + meta + consent ===== */
-const VT={overview:"Overview",events:"Events",proofing:"Album Proofing",photos:"Photos",qr:"QR codes",guest:"Guest page",downloads:"Downloads",mod:"Moderation",settings:"Settings",help:"Help",get connect(){return tt("nav")}};
+const VT={overview:"Overview",events:"Events",proofing:"Album Proofing",photos:"Photos",qr:"QR codes",guest:"Guest page",downloads:"Downloads",mod:"Moderation",settings:"Settings",billing:"Plan & Billing",help:"Help",get connect(){return tt("nav")}};
 const RMETA={
  home:["BlueFlame — AI Event Photo Delivery & Client Proofing","Deliver private AI-matched event photos in seconds. Live camera tethering, QR selfie galleries, and client album proofing."],
  pricing:["Pricing & Subscription Plans | BlueFlame","Start free or subscribe to Pro and Studio monthly or annual plans for live event AI photo delivery and proofing."],
@@ -1299,7 +1314,7 @@ function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"o
   document.querySelectorAll(".sb").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
   $("vt").textContent=VT[v];
   setMeta(VT[v]+" — Studio Dashboard | BlueFlame",RMETA.home[1]);
-  ({overview,events:renderEvents,proofing:renderProofing,photos:renderPhotos,qr:renderQR,guest:loadGuest,downloads:renderDl,mod:renderMod,settings:loadSet,help(){},connect:renderConnect})[v]();
+  ({overview,events:renderEvents,proofing:renderProofing,photos:renderPhotos,qr:renderQR,guest:loadGuest,downloads:renderDl,mod:renderMod,settings:loadSet,billing:renderBilling,help(){},connect:renderConnect})[v]();
  }else{const rm=RMETA[r]||RMETA.home;setMeta(rm[0],rm[1]);if(r==="home"&&window.revealVisible)setTimeout(window.revealVisible,40)}
  $("navcta").textContent=authed?"Dashboard":"Open Dashboard";scrollTo(0,0);
  if(window.bfTrack)bfTrack("pageview",{route:r,view:r==="app"?v:""})}
@@ -1346,18 +1361,109 @@ function showConsent(force){
 if($("adm_cookie_btn"))$("adm_cookie_btn").onclick=()=>showConsent(true);
 showConsent(false);
 
-/* ===== pricing subscription cycle + modal ===== */
-let spCycle="monthly";
+/* ===== pricing, Razorpay subscriptions & plan gating ===== */
+let spCycle="monthly",abCycle="monthly",BILLING=null,RZP_P=null;
+const planKey=()=>(BILLING&&BILLING.plan)||HEALTH.plan||"free";
+const planFeat=k=>{const f=(BILLING&&BILLING.features)||HEALTH.features;return f?f[k]:true};
+function applyPlanUI(){
+  const p=planKey(),lbl=p==="studio"?"Studio Plan ✓":p==="pro"?"Pro Plan ✓":"Free Plan";
+  const pill=$("plan_pill");
+  if(pill){
+    pill.textContent=lbl;
+    pill.className="tag "+(p==="studio"?"ez":p==="pro"?"ok":"");
+    pill.title="Current plan: "+lbl+" — click to manage subscription";
+  }
+  const hasWL=!!planFeat("whiteLabel"),hasPin=!!planFeat("proofingPin"),hasWm=!!planFeat("watermark"),hasSoc=!!planFeat("socialContactCard"),hasLR=!!planFeat("lightroomExport");
+  if($("g_w_tag"))$("g_w_tag").hidden=hasWm;
+  if($("g_wl_tag"))$("g_wl_tag").hidden=hasWL;
+  ["c_w_tag","c_i_tag","c_x_tag"].forEach(id=>{if($(id))$(id).hidden=hasSoc});
+  if($("pf_pin_tag"))$("pf_pin_tag").hidden=hasPin;
+  if($("pf_lr_tag"))$("pf_lr_tag").hidden=hasLR;
+  document.querySelectorAll("#p_pricing [data-plan]").forEach(btn=>{
+    const tp=String(btn.dataset.plan||"").toLowerCase();
+    if(BACK&&authed&&tp===p){btn.textContent="Current Plan ✓";btn.disabled=true}
+    else{btn.disabled=false;btn.textContent=tp==="studio"?"Subscribe to Studio →":"Subscribe to Pro →"}
+  });
+}
+function loadRazorpay(){
+  if(window.Razorpay)return Promise.resolve(window.Razorpay);
+  return RZP_P||(RZP_P=new Promise((ok,no)=>{
+    const s=document.createElement("script");
+    s.src="https://checkout.razorpay.com/v1/checkout.js";
+    s.onload=()=>window.Razorpay?ok(window.Razorpay):no(new Error("Razorpay Checkout unavailable"));
+    s.onerror=()=>no(new Error("Could not load Razorpay Checkout. Check your internet connection."));
+    document.head.appendChild(s);
+  }).catch(e=>{RZP_P=null;throw e}));
+}
+async function loadBilling(silent){
+  if(!BACK)return null;
+  try{
+    BILLING=await api("GET","/api/billing/status",undefined,null,{silent:!!silent});
+    if(BILLING&&BILLING.plan){HEALTH.plan=BILLING.plan;HEALTH.features=BILLING.features}
+    applyPlanUI();
+    return BILLING;
+  }catch(e){return null}
+}
+async function startRazorpaySub({plan,cycle,name,email,btn}){
+  return withBusy(btn,"Opening Razorpay…",async()=>{
+    const order=await api("POST","/api/billing/subscribe",{plan,cycle,name,email});
+    const RazorpayCtor=await loadRazorpay();
+    await new Promise((resolve,reject)=>{
+      let settled=false;
+      const rzp=new RazorpayCtor({
+        key:order.keyId,
+        subscription_id:order.subscriptionId,
+        name:"BlueFlame Studio",
+        description:`${order.planName} Plan · ${cycle==="annual"?"Annual":"Monthly"} Subscription`,
+        prefill:{name:order.prefill.name,email:order.prefill.email},
+        theme:{color:"#5b4dd0"},
+        handler:async resp=>{
+          settled=true;
+          try{
+            const ver=await api("POST","/api/billing/verify",{
+              razorpay_payment_id:resp.razorpay_payment_id,
+              razorpay_subscription_id:resp.razorpay_subscription_id,
+              razorpay_signature:resp.razorpay_signature,
+              plan:order.plan,cycle:order.cycle,name:order.prefill.name,email:order.prefill.email
+            });
+            await loadBilling(true);
+            toast(`🎉 ${order.planName} subscription activated!`);
+            resolve(ver);
+          }catch(er){reject(er)}
+        },
+        modal:{ondismiss:()=>{if(!settled){settled=true;resolve({dismissed:true})}}}
+      });
+      rzp.on("payment.failed",res=>{
+        if(!settled){settled=true;reject(new Error((res&&res.error&&res.error.description)||"Payment failed"))}
+      });
+      rzp.open();
+    });
+  });
+}
+function handlePlanErr(er,fallback){
+  if(er&&er.code==="PLAN_UPGRADE_REQUIRED"){
+    toast(er.message);
+    openPlanModal(er.requiredPlan||"pro",er.message);
+    return true;
+  }
+  if(fallback)toast(er.message||fallback);
+  return false;
+}
 if($("sp_bm")&&$("sp_by")){
  const setSpCyc=c=>{spCycle=c;$("sp_bm").classList.toggle("on",c==="monthly");$("sp_by").classList.toggle("on",c==="annual");$("sp_bm").setAttribute("aria-pressed",String(c==="monthly"));$("sp_by").setAttribute("aria-pressed",String(c==="annual"));
   document.querySelectorAll("#p_pricing .pr1").forEach(el=>{const p=c==="annual"?el.dataset.y:el.dataset.m;if(!p)return;el.innerHTML=`${p}<small> ${p==="₹0"?"/ month":(c==="annual"?"/ mo billed yearly":"/ month")}</small>`})};
  $("sp_bm").onclick=()=>setSpCyc("monthly");$("sp_by").onclick=()=>setSpCyc("annual");
 }
-function openPlanModal(plan){
- $("pl_sel").value=plan||"Pro";$("pl_cyc").value=spCycle;$("pl_err").textContent="";$("pl_ok").hidden=true;
+function openPlanModal(plan,customDesc){
+ const normP=String(plan||"pro").toLowerCase()==="studio"?"studio":"pro";
+ $("pl_sel").value=normP;$("pl_cyc").value=spCycle;$("pl_err").textContent="";$("pl_ok").hidden=true;
+ if($("pl_desc"))$("pl_desc").textContent=customDesc||((BACK&&authed)?"Complete checkout with Razorpay to unlock this plan immediately.":"Sign in to your Admin account to subscribe with Razorpay, or leave your details below.");
+ $("pl_go").textContent=(BACK&&authed)?"Pay & Subscribe via Razorpay →":(BACK?"Sign in & Subscribe →":"Request Activation");
+ $("pl_nm").value=(SET&&SET.name)||"";
+ $("pl_em").value=(BILLING&&BILLING.billing&&BILLING.billing.customerEmail)||$("l_e").value||"";
  $("pl_nm").removeAttribute("aria-invalid");$("pl_em").removeAttribute("aria-invalid");
  $("mod_plan").classList.add("on");setTimeout(()=>$("pl_nm").focus(),50);
- bfTrack("open_plan_modal",{plan,cycle:spCycle});
+ bfTrack("open_plan_modal",{plan:normP,cycle:spCycle});
 }
 document.querySelectorAll("[data-plan]").forEach(b=>b.onclick=()=>openPlanModal(b.dataset.plan));
 if($("pl_x"))$("pl_x").onclick=$("pl_c").onclick=()=>$("mod_plan").classList.remove("on");
@@ -1365,18 +1471,77 @@ if($("mod_plan"))$("mod_plan").onclick=e=>{if(e.target.id==="mod_plan")$("mod_pl
 if($("pl_go"))$("pl_go").onclick=()=>{
  const nm=$("pl_nm"),em=$("pl_em"),err=$("pl_err"),ok=$("pl_ok");
  err.textContent="";ok.hidden=true;nm.removeAttribute("aria-invalid");em.removeAttribute("aria-invalid");
- const name=nm.value.trim(),email=em.value.trim(),plan=$("pl_sel").value,cycle=$("pl_cyc").value;
+ const name=nm.value.trim()||"BlueFlame Studio",email=em.value.trim(),plan=$("pl_sel").value,cycle=$("pl_cyc").value;
+ if(BACK&&!authed){
+   $("mod_plan").classList.remove("on");
+   toast("Sign in as Admin to complete Razorpay subscription.");
+   nav("/login");
+   return;
+ }
  if(name.length<2){nm.setAttribute("aria-invalid","true");err.textContent="Please enter your studio or full name (min 2 characters).";nm.focus();return}
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){em.setAttribute("aria-invalid","true");err.textContent="Please enter a valid work email address.";em.focus();return}
+ if(BACK&&authed){
+   startRazorpaySub({plan,cycle,name,email,btn:$("pl_go")}).then(r=>{
+     if(r&&!r.dismissed){
+       ok.textContent=`Subscription active for ${plan.toUpperCase()} (${cycle})!`;ok.hidden=false;
+       setTimeout(()=>{
+         $("mod_plan").classList.remove("on");
+         if(document.body.dataset.r==="app")route();
+       },900);
+     }
+   }).catch(er=>{err.textContent=er.message||"Unable to complete Razorpay checkout."});
+   return;
+ }
  withBusy($("pl_go"),"Submitting…",async()=>{
   try{
-   if(BACK){await api("POST","/api/leads",{plan,cycle,name,email})}
-   else{const l=ST.get("vl_notify",[]);l.push({plan,cycle,name,email,ts:Date.now()});ST.set("vl_notify",l)}
-   ok.textContent=`Request saved for ${plan} (${cycle}). We'll email ${email} with activation details.`;ok.hidden=false;
-   nm.value="";em.value="";bfTrack("submit_plan_request",{plan,cycle});
-  }catch(er){err.textContent=er.message||"Unable to submit right now. Please email praveenmanoharan.dev@gmail.com."}
+   const l=ST.get("vl_notify",[]);l.push({plan,cycle,name,email,ts:Date.now()});ST.set("vl_notify",l);
+   ok.textContent=`Request saved for ${plan.toUpperCase()} (${cycle}). Connect live backend for Razorpay checkout.`;ok.hidden=false;
+  }catch(er){err.textContent=er.message||"Unable to submit right now."}
  });
 };
+async function renderBilling(){
+ const sumEl=$("bill_summary"),cardsEl=$("bill_cards"),histEl=$("bill_hist");
+ if(BACK){sumEl.innerHTML=spinHtml("Loading subscription details…");await loadBilling(true)}
+ const b=(BILLING&&BILLING.billing)||{plan:"free",status:"free",cycle:"monthly",history:[]};
+ const p=planKey(),f=(BILLING&&BILLING.features)||{maxActiveEvents:1,maxPhotosPerEvent:250,maxUploaderTokens:1,maxUploadBytes:4200000};
+ const u=(BILLING&&BILLING.usage)||{activeEvents:events.filter(x=>x.status!=="Ended").length,tokens:0,photos:0};
+ const endStr=b.currentEnd?new Date(b.currentEnd).toLocaleDateString():"—";
+ const cancelBtn=(b.subscriptionId&&["active","authenticated","resumed"].includes(b.status)&&p!=="free")?`<button type="button" class="gb dg sm" id="bill_cancel_btn">Cancel at period end</button>`:"";
+ const syncBtn=(BACK&&b.subscriptionId)?`<button type="button" class="gb sm" id="bill_sync_btn">Refresh status</button>`:"";
+ sumEl.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px">
+   <div><span class="tag ${p==="studio"?"ez":p==="pro"?"ok":""}">${p.toUpperCase()} · ${esc(String(b.status||"free").toUpperCase())}</span>
+   <h3 class="pf" style="margin:8px 0 4px">Active Plan: ${p==="studio"?"Studio":p==="pro"?"Pro":"Free"}</h3>
+   <p style="margin:0;font-size:13px;color:var(--ink2)">Active events: <b>${u.activeEvents}</b> / ${f.maxActiveEvents===null?"Unlimited":f.maxActiveEvents} · Photos/event cap: <b>${f.maxPhotosPerEvent===null?"Unlimited":f.maxPhotosPerEvent}</b> · Camera tokens: <b>${u.tokens}</b> / ${f.maxUploaderTokens} · Upload max: <b>${Math.round(((BILLING&&BILLING.effectiveMaxUploadBytes)||f.maxUploadBytes)/1e6*10)/10} MB</b></p>
+   ${b.subscriptionId?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Razorpay ID: <code>${esc(b.subscriptionId)}</code> · ${b.cancelAtCycleEnd?"Ends on":"Next billing"}: <b>${endStr}</b></p>`:""}</div>
+   <div class="row" style="gap:8px">${syncBtn}${cancelBtn}</div>
+ </div>`;
+ if($("bill_sync_btn"))$("bill_sync_btn").onclick=()=>withBusy($("bill_sync_btn"),"Syncing…",async()=>{try{await api("POST","/api/billing/sync");await renderBilling();toast("Billing status refreshed")}catch(er){toast(er.message)}});
+ if($("bill_cancel_btn"))$("bill_cancel_btn").onclick=()=>ask("Cancel subscription at the end of your current billing cycle? You keep paid features until "+endStr+".",()=>withBusy($("bill_cancel_btn"),"Cancelling…",async()=>{try{await api("POST","/api/billing/cancel",{immediate:false});await renderBilling();toast("Subscription set to cancel at cycle end")}catch(er){toast(er.message)}}));
+ const renderCards=()=>{
+  if($("ab_bm")&&$("ab_by")){
+   $("ab_bm").classList.toggle("on",abCycle==="monthly");$("ab_by").classList.toggle("on",abCycle==="annual");
+   $("ab_bm").setAttribute("aria-pressed",String(abCycle==="monthly"));$("ab_by").setAttribute("aria-pressed",String(abCycle==="annual"));
+  }
+  const list=[
+   {id:"free",nm:"Free",tag:"Starter",m:"₹0",y:"₹0",items:["1 active event · up to 250 photos/event","1 camera tether token","AI selfie matching (English & Tamil)","Basic Album Proofing grid"]},
+   {id:"pro",nm:"Pro",tag:"Popular",m:"₹1,499",y:"₹1,199",ft:1,items:["Unlimited active events · 5,000 photos/event","2 camera tether tokens","Custom studio watermark on preview & download","WhatsApp, Instagram & Website contact card","Lightroom Classic filter, CSV & Album ZIP"]},
+   {id:"studio",nm:"Studio",tag:"High Volume",m:"₹3,999",y:"₹3,199",items:["Unlimited events & unlimited photos","Cloudflare R2 / S3 storage (up to 25 MB)","Up to 20 multi-photographer camera tokens","PIN-protected client album proofing","White-label portal (hide BlueFlame branding)"]}
+  ];
+  cardsEl.innerHTML=list.map(x=>{
+   const curOn=x.id===p,pr=abCycle==="annual"?x.y:x.m,suf=pr==="₹0"?"/ month":(abCycle==="annual"?"/ mo billed yearly":"/ month");
+   const act=curOn?`<button type="button" class="gb" disabled>Current Plan ✓</button>`:(x.id==="free"?`<button type="button" class="gb" disabled>Base Free Tier</button>`:`<button type="button" class="gb ${x.ft?"pr":""}" data-rzp="${x.id}">${p==="pro"&&x.id==="studio"?"Upgrade to Studio →":"Subscribe with Razorpay →"}</button>`);
+   return `<div class="lg soft pl${x.ft?" ft":""}"><span class="tag">${x.tag}</span><h3 style="margin-top:12px">${x.nm}</h3><div class="pr1">${pr}<small> ${suf}</small></div><ul>${x.items.map(i=>`<li>${esc(i)}</li>`).join("")}</ul>${act}</div>`;
+  }).join("");
+  cardsEl.querySelectorAll("[data-rzp]").forEach(btn=>btn.onclick=()=>{
+   spCycle=abCycle;
+   openPlanModal(btn.dataset.rzp,`Subscribe to ${btn.dataset.rzp.toUpperCase()} (${abCycle}) via Razorpay Checkout.`);
+  });
+ };
+ if($("ab_bm")&&$("ab_by")){$("ab_bm").onclick=()=>{abCycle="monthly";renderCards()};$("ab_by").onclick=()=>{abCycle="annual";renderCards()}}
+ renderCards();
+ const hist=b.history||[];
+ histEl.innerHTML=hist.length?hist.map(h=>`<li><b>${esc(h.event)} · ${esc(String(h.plan||"").toUpperCase())} (${esc(h.cycle||"")})</b><span>${h.paymentId?esc(h.paymentId)+" · ":""}${new Date(h.at).toLocaleString()}</span></li>`).join(""):"<li>No subscription payments yet. Upgrade anytime with Razorpay.</li>";
+}
 
 /* ===== auth ===== */
 $("l_s").onclick=()=>{const p=$("l_p"),h=p.type==="password";p.type=h?"text":"password";$("l_s").textContent=h?"Hide":"Show";$("l_s").setAttribute("aria-label",h?"Hide password":"Show password")};
@@ -1703,8 +1868,8 @@ $("e_go").onclick=()=>{const v=validateEventForm();if(!v)return;if(BACK)return b
 
 /* ===== guest page settings + contact ===== */
 const GF={g_n:["event","name"],g_d:["event","date"],g_q:["event","downloadQuality"],g_s:["event","strictness"],c_n:["contact","name"],c_p:["contact","phone"],c_w:["contact","whatsapp"],c_m:["contact","email"],c_i:["contact","instagram"],c_x:["contact","website"]};
-function loadGuest(){if(BACK)return bLoadGuest();const c=cfg();for(const k in GF)$(k).value=c[GF[k][0]][GF[k][1]]||"";$("g_w").checked=!!c.event.watermark;pv()}
-function read(){const c={event:{},contact:{}};for(const k in GF)c[GF[k][0]][GF[k][1]]=$(k).value.trim();c.event.watermark=$("g_w").checked;return c}
+function loadGuest(){if(BACK)return bLoadGuest();const c=cfg();for(const k in GF)$(k).value=c[GF[k][0]][GF[k][1]]||"";$("g_w").checked=!!c.event.watermark;if($("g_wl"))$("g_wl").checked=!!c.event.whiteLabel;pv()}
+function read(){const c={event:{},contact:{}};for(const k in GF)c[GF[k][0]][GF[k][1]]=$(k).value.trim();c.event.watermark=$("g_w").checked;if($("g_wl"))c.event.whiteLabel=$("g_wl").checked;return c}
 function pv(){const c=read().contact,d=s=>s.replace(/\D/g,""),B=[];
  if(c.phone)B.push(`<a class="gb sm" href="tel:${d(c.phone)}">Call</a>`);if(c.whatsapp)B.push(`<a class="gb sm pr" href="https://wa.me/${d(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a>`);if(c.email)B.push(`<a class="gb sm" href="mailto:${esc(c.email)}">Email</a>`);if(c.instagram)B.push(`<span class="gb sm">Instagram</span>`);if(c.website)B.push(`<span class="gb sm">Website</span>`);
  $("pvb").innerHTML=`<p style="color:var(--ink);font-weight:600;font-size:16px">Need anything else? Contact the event team.</p>${c.name?`<h3 class="pf" style="font-size:20px;margin-bottom:6px">${esc(c.name)}</h3>`:""}<p>Thank you for being part of ${esc($("g_n").value||"the event")}.</p><div class="row">${B.join("")||'<span style="color:var(--ink2);font-size:13px">Add contact details above. Empty fields are hidden.</span>'}</div>`}
@@ -1783,7 +1948,7 @@ async function api(m,p,b,raw,opts){
  if(!silent)netStart();
  try{
   const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;throw er}
+  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
   return j;
  }catch(err){
   if(err&&err.name==="AbortError")throw new Error("Request timed out. Check your connection and try again.");
@@ -1791,7 +1956,7 @@ async function api(m,p,b,raw,opts){
  }finally{if(timer)clearTimeout(timer);if(!silent)netEnd()}
 }
 async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;events=r.events;ST.set("vl_events_cache",events)}
-async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})])}
+async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})])}
 async function bLogin(){
  const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
  return withBusy($("l_go"),"Signing in…",async()=>{
@@ -1826,7 +1991,7 @@ async function bCreate(v){
  const d=v||validateEventForm();if(!d)return;
  return withBusy($("e_go"),"Creating…",async()=>{
   try{await api("POST","/api/events",{name:d.n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:d.m,fns:d.fns});await loadEvents();$("mod").classList.remove("on");toast("Event created. Press Go live when ready.");logA("Created event "+d.n);renderEvents()}
-  catch(er){if($("e_err"))$("e_err").textContent=er.message;toast(er.message)}
+  catch(er){if($("e_err"))$("e_err").textContent=er.message;if(er.code==="PLAN_UPGRADE_REQUIRED"){$("mod").classList.remove("on");handlePlanErr(er)}else toast(er.message)}
  });
 }
 async function bQr(e){const b=e.target.closest("[data-q]");if(!b)return;const i=+b.dataset.i,ev=events[i],q=b.dataset.q;
@@ -1890,8 +2055,12 @@ async function loadProofingData() {
     $("pf_submitted_at").textContent = pf.submittedAt ? new Date(pf.submittedAt).toLocaleString() : "Selection in progress";
     $("pf_total_photos").textContent = pfData.totalPhotos || 0;
 
-    $("pf_lr_query").value = expData.lightroomQuery || "";
+    $("pf_lr_query").value = expData.lightroomLocked ? "" : (expData.lightroomQuery || "");
     $("pf_dl_zip").href = "/api/events/" + ev.id + "/proofing/zip";
+    if ($("pf_lr_lock")) $("pf_lr_lock").hidden = !expData.lightroomLocked;
+    ["pf_copy_lr", "pf_dl_csv", "pf_dl_zip"].forEach(id => {
+      if ($(id)) $(id).style.opacity = expData.lightroomLocked ? "0.55" : "1";
+    });
 
     if (expData.clientNotes) {
       $("pf_notes_box").style.display = "block";
@@ -1969,7 +2138,7 @@ $("pf_save_settings").onclick = async () => {
       await loadProofingData();
     } catch (e) {
       if (errEl) errEl.textContent = e.message;
-      toast(e.message);
+      handlePlanErr(e, e.message);
     }
   });
 };
@@ -1992,6 +2161,11 @@ $("pf_reopen_btn").onclick = () => {
 
 if ($("pf_dl_zip")) {
   $("pf_dl_zip").onclick = e => {
+    if (curProofingData && curProofingData.lightroomLocked) {
+      e.preventDefault();
+      openPlanModal("pro", "Album Proofing ZIP & Lightroom CSV export require the Pro or Studio plan.");
+      return;
+    }
     if (!curProofingData || !curProofingData.photos || !curProofingData.photos.length) {
       e.preventDefault();
       toast("No photos selected yet");
@@ -2037,6 +2211,10 @@ $("pf_wa_btn").onclick = () => {
 };
 
 $("pf_copy_lr").onclick = () => {
+  if (curProofingData && curProofingData.lightroomLocked) {
+    openPlanModal("pro", "Lightroom Classic filename filter requires the Pro or Studio plan.");
+    return;
+  }
   const q = $("pf_lr_query").value;
   if (!q) {
     toast("No photos selected yet");
@@ -2047,6 +2225,10 @@ $("pf_copy_lr").onclick = () => {
 };
 
 $("pf_dl_csv").onclick = () => {
+  if (curProofingData && curProofingData.lightroomLocked) {
+    openPlanModal("pro", "Album selection CSV export requires the Pro or Studio plan.");
+    return;
+  }
   if (!curProofingData || !curProofingData.csv) {
     toast("No photos selected yet");
     return;
@@ -2077,7 +2259,7 @@ $("pf_qr_btn").onclick = () => {
 };
 
 /* guest page settings per event */
-function bGuestFields(){const g=(events[gsel]||{}).guest;if(!g)return;const c={event:g,contact:g.contact};for(const k in GF)$(k).value=c[GF[k][0]][GF[k][1]]||"";$("g_w").checked=!!g.watermark;pv()}
+function bGuestFields(){const g=(events[gsel]||{}).guest;if(!g)return;const c={event:g,contact:g.contact};for(const k in GF)$(k).value=c[GF[k][0]][GF[k][1]]||"";$("g_w").checked=!!g.watermark;if($("g_wl"))$("g_wl").checked=!!g.whiteLabel;applyPlanUI();pv()}
 function bLoadGuest(){$("g_evw").hidden=false;if(!events.length){$("g_ev").innerHTML="";toast("Create an event first");return}if(gsel>=events.length)gsel=0;$("g_ev").innerHTML=events.map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join("");$("g_ev").value=gsel;bGuestFields()}
 $("g_ev").onchange=e=>{gsel=+e.target.value;bGuestFields()};
 async function bSaveGuest(){
@@ -2087,7 +2269,7 @@ async function bSaveGuest(){
  if(!gn.value.trim()){gn.setAttribute("aria-invalid","true");if(err)err.textContent="Event name is required.";gn.focus();return}
  if(cm.value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cm.value.trim())){cm.setAttribute("aria-invalid","true");if(err)err.textContent="Enter a valid contact email.";cm.focus();return}
  if(cx.value.trim()&&!/^https?:\/\/\S+/i.test(cx.value.trim())){cx.setAttribute("aria-invalid","true");if(err)err.textContent="Website URL must start with http:// or https://";cx.focus();return}
- return withBusy($("gs"),"Saving…",async()=>{try{await api("PUT","/api/events/"+ev.id+"/guest",read());await loadEvents();logA("Saved guest page settings for "+ev.name);toast("Saved. Guests see this right away.")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
+ return withBusy($("gs"),"Saving…",async()=>{try{await api("PUT","/api/events/"+ev.id+"/guest",read());await loadEvents();logA("Saved guest page settings for "+ev.name);toast("Saved. Guests see this right away.")}catch(er){if(err)err.textContent=er.message;handlePlanErr(er,er.message)}});
 }
 /* face detection runs in the browser; only 128-number codes reach the server */
 function loadFace(){if(window.faceapi&&faceapi.nets.tinyFaceDetector.isLoaded&&faceapi.nets.faceLandmark68Net.isLoaded&&faceapi.nets.faceRecognitionNet.isLoaded)return Promise.resolve();
@@ -2172,7 +2354,7 @@ async function bTokens(){$("tkc").hidden=false;let ts=[];try{ts=(await api("GET"
  $("tk_list").innerHTML=ts.map(t=>`<li><b>${esc(t.label)}</b><span>${t.used?"last used "+new Date(t.used).toLocaleString():"never used"} · <a href="#" data-tk="${t.id}">Revoke</a></span></li>`).join("")||"<li>No tokens yet.</li>"}
 $("tk_new").onclick=()=>withBusy($("tk_new"),"Creating…",async()=>{try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});const ev=events.find(e=>e.status==="Live")||events[0],nm=ev?ev.name:"Event name",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}" --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
   $("tk_out").innerHTML=`<div class="lg soft" style="padding:14px 16px;border-radius:18px"><p style="margin:0 0 8px;font-size:13px;color:var(--ink2)">Copy this now. The token is shown only once. Change the folder paths to where Canon and Sony software save photos.</p><code style="display:block;font-size:12px;overflow-wrap:anywhere;margin-bottom:10px">${esc(cmd)}</code><button type="button" class="gb sm pr" id="tk_cp">Copy command</button></div>`;
-  $("tk_cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>toast("Command copied"),()=>toast("Select and copy the command"))};$("tk_l").value="";bTokens()}catch(er){toast(er.message)}});
+  $("tk_cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>toast("Command copied"),()=>toast("Select and copy the command"))};$("tk_l").value="";bTokens()}catch(er){handlePlanErr(er,er.message)}});
 $("tk_list").onclick=async e=>{const b=e.target.closest("[data-tk]");if(!b)return;e.preventDefault();ask("Revoke this token? The laptop using it stops uploading.",async()=>{try{await api("DELETE","/api/auth/tokens/"+b.dataset.tk);bTokens()}catch(er){toast(er.message)}})};
 /* moderation, downloads, settings */
 async function bMod(){
@@ -2207,7 +2389,7 @@ async function bPass(){
  return withBusy($("sp"),"Updating…",async()=>{try{await api("POST","/api/auth/password",{old:po.value,new:pn.value});po.value=pn.value="";toast("Password updated")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
 }
 function applyBackUI(){
- document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":(HEALTH.pg?"Data saved in PostgreSQL":"Data saved on your server");$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;
+ document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":(HEALTH.pg?"Data saved in PostgreSQL":"Data saved on your server");$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;applyPlanUI();
  $("v_mod").querySelector("p").textContent='Reports from guests ("This isn\'t me", "Remove my photo").';
  document.querySelector("#up small").textContent="Photos upload to your server. Faces are found inside your browser, and your camera originals are never touched.";
  const gn=document.querySelector("#v_guest > p:last-of-type");if(gn)gn.textContent="Saved per event in your database and served live to guests on /live and /e/<token>.";

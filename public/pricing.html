@@ -69,9 +69,9 @@
 
 <main id="main" class="w">
   <section class="hero">
-    <div class="chip">Subscription Plans · Start Free</div>
+    <div class="chip">Razorpay Subscriptions · Instant Feature Activation</div>
     <h1>Simple plans for <em>every studio</em></h1>
-    <p class="sub">Deliver private AI-matched event photos in real time. Start on the Free tier today, or upgrade to Pro or Studio as your bookings grow.</p>
+    <p class="sub">Deliver private AI-matched event photos in real time. Start on the Free tier today, or subscribe to Pro or Studio via Razorpay to unlock features immediately.</p>
     <div class="cta" style="margin-bottom:24px">
       <a class="gb pr" href="/admin#/app/overview" id="heroStartBtn">Start Free — Open Dashboard →</a>
       <a class="gb" href="#plans">Compare Subscription Plans</a>
@@ -85,34 +85,34 @@
   <section id="plans" aria-label="Subscription plans">
     <div class="g3">
       <article class="lg soft pl">
-        <span class="tag">Available Now</span>
+        <span class="tag">Free Tier</span>
         <h2>Free</h2>
         <p class="desc">For testing live events, college fests, and intimate gatherings.</p>
         <div class="pr1" data-m="₹0" data-y="₹0">₹0 <small>/ month</small></div>
         <ul>
-          <li>Event QR &amp; Permanent Studio Banner QR</li>
+          <li>1 active event · up to 250 photos per event</li>
+          <li>1 live camera tether uploader token</li>
           <li>In-browser AI face matching (English &amp; Tamil)</li>
-          <li>Single photo &amp; streamed ZIP downloads</li>
-          <li>Client Album Proofing &amp; Lightroom export</li>
+          <li>Basic Client Album Proofing grid</li>
           <li>Includes "Powered by BlueFlame" footer</li>
         </ul>
         <a class="gb pr" href="/admin#/app/overview" data-track="plan_free">Open Dashboard →</a>
       </article>
 
       <article class="lg soft pl ft">
-        <span class="tag">Early Access</span>
+        <span class="tag">Most Popular</span>
         <h2>Pro</h2>
         <p class="desc">Built for freelance wedding and corporate event photographers.</p>
         <div class="pr1" data-m="₹1,499" data-y="₹1,199">₹1,499 <small>/ month</small></div>
         <ul>
-          <li>Unlimited events &amp; multi-function galleries</li>
-          <li>Live Sony &amp; Canon camera tether watcher</li>
-          <li>WhatsApp, Call &amp; social guest contact card</li>
-          <li>Lightroom Classic filename filter &amp; CSV export</li>
-          <li>Custom studio watermark rendering (Planned)</li>
+          <li>Unlimited active events · up to 5,000 photos/event</li>
+          <li>2 live Sony &amp; Canon camera tether tokens</li>
+          <li>Custom studio watermark on preview &amp; download</li>
+          <li>WhatsApp, Instagram &amp; Website contact card</li>
+          <li>Lightroom Classic filename filter, CSV &amp; Album ZIP</li>
           <li>Direct email support</li>
         </ul>
-        <button type="button" class="gb pr" data-plan="Pro">Request Pro Access →</button>
+        <button type="button" class="gb pr" data-plan="pro">Subscribe to Pro →</button>
       </article>
 
       <article class="lg soft pl">
@@ -121,14 +121,14 @@
         <p class="desc">For multi-photographer teams and large destination weddings.</p>
         <div class="pr1" data-m="₹3,999" data-y="₹3,199">₹3,999 <small>/ month</small></div>
         <ul>
+          <li>Unlimited events &amp; unlimited photos</li>
           <li>Cloudflare R2 / S3 storage (up to 25 MB originals)</li>
-          <li>Multiple camera uploader tokens (team shooters)</li>
+          <li>Up to 20 multi-photographer camera uploader tokens</li>
           <li>PIN-protected client album proofing &amp; ZIP</li>
-          <li>Custom domain support (via Vercel &amp; Guest URL)</li>
-          <li>White-label footer removal (Planned)</li>
-          <li>Priority onboarding &amp; WhatsApp support</li>
+          <li>White-label portal (hide BlueFlame branding) &amp; custom domain</li>
+          <li>Priority WhatsApp &amp; onboarding support</li>
         </ul>
-        <button type="button" class="gb" data-plan="Studio">Request Studio Access →</button>
+        <button type="button" class="gb" data-plan="studio">Subscribe to Studio →</button>
       </article>
     </div>
 
@@ -138,12 +138,13 @@
           <tr><th>Feature</th><th>Free</th><th>Pro</th><th>Studio</th></tr>
         </thead>
         <tbody>
-          <tr><td>AI Face Matching (In-Browser)</td><td>Included</td><td>Included</td><td>Included</td></tr>
-          <tr><td>Events &amp; Multi-Function Galleries</td><td>Included</td><td>Unlimited</td><td>Unlimited</td></tr>
-          <tr><td>Photo Storage Backend</td><td>Postgres (4.2 MB web JPEGs)</td><td>Postgres / R2</td><td>Cloudflare R2 / S3 (25 MB originals)</td></tr>
-          <tr><td>Camera Live Tethering (Sony/Canon)</td><td>Included</td><td>Included</td><td>Multiple camera tokens</td></tr>
-          <tr><td>Album Proofing &amp; Lightroom Export</td><td>Included</td><td>CSV + Filter + ZIP</td><td>PIN + CSV + Filter + ZIP</td></tr>
-          <tr><td>Custom Domain &amp; White-Label</td><td>—</td><td>Guest contact card</td><td>Custom domain (Footer toggle planned)</td></tr>
+          <tr><td>Active Events Limit</td><td>1 active event</td><td>Unlimited</td><td>Unlimited</td></tr>
+          <tr><td>Photos per Event</td><td>Up to 250</td><td>Up to 5,000</td><td>Unlimited</td></tr>
+          <tr><td>Camera Uploader Tokens</td><td>1 token</td><td>2 tokens</td><td>Up to 20 tokens</td></tr>
+          <tr><td>Custom Watermark (Preview &amp; Download)</td><td>—</td><td>Included</td><td>Included</td></tr>
+          <tr><td>WhatsApp &amp; Social Contact Card</td><td>Phone &amp; Email only</td><td>WhatsApp + IG + Web</td><td>WhatsApp + IG + Web</td></tr>
+          <tr><td>Album Proofing &amp; Lightroom Export</td><td>Grid only</td><td>Filter + CSV + ZIP</td><td>PIN + Filter + CSV + ZIP</td></tr>
+          <tr><td>Cloudflare R2 Storage &amp; White-Label</td><td>4.2 MB max</td><td>Up to 10 MB</td><td>R2 (25 MB) + White-label</td></tr>
         </tbody>
       </table>
     </div>
@@ -206,15 +207,19 @@
 <div class="mod" id="sub_mod" role="dialog" aria-modal="true" aria-labelledby="sub_title">
   <div class="lg mc">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-      <h3 id="sub_title" style="font-size:22px">Activate Subscription</h3>
+      <h3 id="sub_title" style="font-size:22px">Subscribe via Razorpay</h3>
       <button type="button" class="gb sm" id="sub_close" aria-label="Close modal">✕</button>
     </div>
-    <p id="sub_desc" style="margin:0;color:var(--ink2);font-size:14px">Enter your studio email to start your subscription request. We'll send activation and payment details right away.</p>
+    <p id="sub_desc" style="margin:0;color:var(--ink2);font-size:14px">Sign in to your Studio Admin account to pay with Razorpay and unlock features immediately, or submit your studio details below.</p>
+    <div id="sub_auth_box" hidden style="padding:12px 14px;border-radius:14px;background:rgba(91,77,208,.12);border:1px solid rgba(91,77,208,.28);font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <span>Already own this studio? Sign in to pay directly via Razorpay.</span>
+      <a class="gb sm pr" href="/admin#/app/billing">Admin Sign In &amp; Pay →</a>
+    </div>
     <form id="sub_form" novalidate style="display:flex;flex-direction:column;gap:12px">
       <label class="f">Selected Plan
         <select class="in" id="sub_plan" name="plan">
-          <option value="Pro">Pro — ₹1,499/mo (or ₹1,199/mo yearly)</option>
-          <option value="Studio">Studio — ₹3,999/mo (or ₹3,199/mo yearly)</option>
+          <option value="pro">Pro — ₹1,499/mo (or ₹1,199/mo yearly)</option>
+          <option value="studio">Studio — ₹3,999/mo (or ₹3,199/mo yearly)</option>
         </select>
       </label>
       <label class="f">Billing Cycle
@@ -233,7 +238,7 @@
       <div id="sub_ok" role="status" aria-live="polite" hidden style="padding:12px 14px;border-radius:16px;background:rgba(46,160,90,.16);color:#1e8a4c;font-size:13px;font-weight:600"></div>
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:4px">
         <button type="button" class="gb" id="sub_cancel">Cancel</button>
-        <button type="submit" class="gb pr" id="sub_submit">Request Plan Activation</button>
+        <button type="submit" class="gb pr" id="sub_submit">Pay &amp; Subscribe →</button>
       </div>
     </form>
   </div>
@@ -243,6 +248,38 @@
 <script>
 (function () {
   let cycle = 'monthly';
+  let billState = { isAdmin: false, razorpayEnabled: false, plan: 'free' };
+  let rzpSdkP = null;
+
+  function loadRazorpaySdk() {
+    if (window.Razorpay) return Promise.resolve(window.Razorpay);
+    return rzpSdkP || (rzpSdkP = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      s.onload = () => window.Razorpay ? ok(window.Razorpay) : no(new Error('Razorpay Checkout unavailable'));
+      s.onerror = () => no(new Error('Could not load Razorpay Checkout. Check your internet connection.'));
+      document.head.appendChild(s);
+    }).catch(e => { rzpSdkP = null; throw e; }));
+  }
+
+  async function refreshBilling() {
+    try {
+      const res = await fetch('/api/billing/status', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      billState = await res.json();
+      document.querySelectorAll('[data-plan]').forEach(btn => {
+        const tp = String(btn.dataset.plan || '').toLowerCase();
+        if (billState.isAdmin && tp === billState.plan) {
+          btn.textContent = 'Current Plan ✓';
+          btn.disabled = true;
+        } else {
+          btn.disabled = false;
+          btn.textContent = tp === 'studio' ? 'Subscribe to Studio →' : 'Subscribe to Pro →';
+        }
+      });
+    } catch (e) {}
+  }
+
   const bm = document.getElementById('bill_m');
   const by = document.getElementById('bill_y');
   function setCycle(c) {
@@ -272,16 +309,20 @@
   const form = document.getElementById('sub_form');
   const errEl = document.getElementById('sub_err');
   const okEl = document.getElementById('sub_ok');
+  const authBox = document.getElementById('sub_auth_box');
 
   function openPlan(plan) {
-    document.getElementById('sub_plan').value = plan || 'Pro';
+    const normPlan = String(plan || 'pro').toLowerCase() === 'studio' ? 'studio' : 'pro';
+    document.getElementById('sub_plan').value = normPlan;
     document.getElementById('sub_cycle').value = cycle;
     errEl.textContent = '';
     okEl.hidden = true;
+    authBox.hidden = !!billState.isAdmin;
+    document.getElementById('sub_submit').textContent = (billState.isAdmin && billState.razorpayEnabled) ? 'Pay & Subscribe via Razorpay →' : 'Submit Studio Request';
     ['sub_name', 'sub_email'].forEach(id => document.getElementById(id).removeAttribute('aria-invalid'));
     mod.classList.add('on');
     setTimeout(() => document.getElementById('sub_name').focus(), 60);
-    window.BFCommon && BFCommon.trackEvent('open_plan_modal', { plan, cycle });
+    window.BFCommon && BFCommon.trackEvent('open_plan_modal', { plan: normPlan, cycle });
   }
   function closePlan() { mod.classList.remove('on'); }
 
@@ -319,16 +360,77 @@
     }
 
     const btn = document.getElementById('sub_submit');
+    if (billState.isAdmin && billState.razorpayEnabled) {
+      BFCommon.withBusy(btn, 'Opening Razorpay…', async () => {
+        try {
+          const res = await fetch('/api/billing/subscribe', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'blueflame' },
+            body: JSON.stringify({ plan, cycle: billCycle, name, email })
+          });
+          const order = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(order.error || 'Could not start Razorpay checkout');
+          const RazorpayCtor = await loadRazorpaySdk();
+          await new Promise((resolve, reject) => {
+            let done = false;
+            const rzp = new RazorpayCtor({
+              key: order.keyId,
+              subscription_id: order.subscriptionId,
+              name: 'BlueFlame Studio',
+              description: order.planName + ' Plan · ' + (billCycle === 'annual' ? 'Annual' : 'Monthly'),
+              prefill: { name: order.prefill.name, email: order.prefill.email },
+              theme: { color: '#5b4dd0' },
+              handler: async resp => {
+                done = true;
+                try {
+                  const vRes = await fetch('/api/billing/verify', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'blueflame' },
+                    body: JSON.stringify({
+                      razorpay_payment_id: resp.razorpay_payment_id,
+                      razorpay_subscription_id: resp.razorpay_subscription_id,
+                      razorpay_signature: resp.razorpay_signature,
+                      plan: order.plan,
+                      cycle: order.cycle,
+                      name: order.prefill.name,
+                      email: order.prefill.email
+                    })
+                  });
+                  const vJson = await vRes.json().catch(() => ({}));
+                  if (!vRes.ok) throw new Error(vJson.error || 'Payment verification failed');
+                  okEl.textContent = '🎉 ' + order.planName + ' plan is now active! Redirecting to dashboard…';
+                  okEl.hidden = false;
+                  await refreshBilling();
+                  setTimeout(() => { location.href = '/admin#/app/billing'; }, 900);
+                  resolve();
+                } catch (er) { reject(er); }
+              },
+              modal: { ondismiss: () => { if (!done) { done = true; resolve(); } } }
+            });
+            rzp.on('payment.failed', r => {
+              if (!done) { done = true; reject(new Error((r && r.error && r.error.description) || 'Payment failed')); }
+            });
+            rzp.open();
+          });
+        } catch (err) {
+          errEl.textContent = err.message || 'Razorpay checkout failed.';
+        }
+      });
+      return;
+    }
+
     BFCommon.withBusy(btn, 'Submitting…', async () => {
       try {
         const res = await fetch('/api/leads', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'blueflame' },
-          body: JSON.stringify({ plan, cycle: billCycle, name, email })
+          body: JSON.stringify({ plan: plan === 'studio' ? 'Studio' : 'Pro', cycle: billCycle, name, email })
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Unable to submit right now. Please try again.');
-        okEl.textContent = 'Request received for ' + plan + ' (' + billCycle + '). Confirmation will be sent to ' + email + '.';
+        okEl.textContent = 'Request received for ' + plan.toUpperCase() + ' (' + billCycle + '). Confirmation will be sent to ' + email + '.';
         okEl.hidden = false;
         form.reset();
         BFCommon.trackEvent('submit_plan_request', { plan, cycle: billCycle });
@@ -338,6 +440,7 @@
     });
   };
 
+  refreshBilling();
   document.getElementById('open_consent').onclick = () => BFCommon.showConsentBanner(true);
 })();
 </script>

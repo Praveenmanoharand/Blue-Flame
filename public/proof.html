@@ -383,8 +383,8 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
       <div style="font-weight:600;font-size:16px;color:#fff;margin-bottom:4px">No photos found</div>
       <div style="font-size:13px">You haven't selected any photos yet, or this category is empty.</div>
     </div>
-    <footer style="text-align:center;padding:28px 0 6px;font-size:12px;color:var(--ink2)">
-      Powered by BlueFlame · <a href="/privacy" style="color:inherit;text-decoration:underline">Privacy Policy</a> · <a href="/terms" style="color:inherit;text-decoration:underline">Terms of Service</a>
+    <footer id="proofFooter" style="text-align:center;padding:28px 0 6px;font-size:12px;color:var(--ink2)">
+      <span id="proofBrandSpan">Powered by BlueFlame · </span><a href="/privacy" style="color:inherit;text-decoration:underline">Privacy Policy</a> · <a href="/terms" style="color:inherit;text-decoration:underline">Terms of Service</a>
     </footer>
   </div>
 </main>
@@ -584,11 +584,16 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
   function renderHeader() {
     const ev = galleryData.event || {};
     const pf = galleryData.proofing || {};
+    const wl = !!(galleryData.whiteLabel || ev.whiteLabel);
+    const sn = galleryData.studioName || ev.studioName || '';
 
     el('headEventName').textContent = ev.name || 'Album Selection';
-    if (ev.name) document.title = `${ev.name} — Album Selection | BlueFlame`;
+    if (ev.name) document.title = wl ? (sn ? `${ev.name} — Album Selection | ${sn}` : `${ev.name} — Album Selection`) : `${ev.name} — Album Selection | BlueFlame`;
     el('headClientName').textContent = pf.clientName ? `For ${pf.clientName}` : (ev.date || 'Album Proofing');
     el('heroTitle').textContent = `Select Photos for ${pf.clientName ? pf.clientName + "'s" : 'Your'} Album`;
+    if (el('proofBrandSpan')) {
+      el('proofBrandSpan').textContent = wl ? (sn ? `${sn} · ` : '') : 'Powered by BlueFlame · ';
+    }
     
     if (pf.clientNotes) {
       el('clientNotesInput').value = pf.clientNotes;

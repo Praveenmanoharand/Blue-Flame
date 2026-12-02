@@ -1,0 +1,289 @@
+'use strict';
+const assert = require('assert');
+const crypto = require('crypto');
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawn } = require('child_process');
+const billing = require('../billing');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.from('JFIF' + 'x'.repeat(40) + seed), Buffer.from([0xFF, 0xD9])]);
+
+(async () => {
+  console.log('Testing Razorpay billing & plan entitlements:');
+
+  // 1. Unit tests for billing.js signatures & entitlement calculations
+  {
+    const sec = 'test_secret_123';
+    const goodSig = crypto.createHmac('sha256', sec).update('pay_1|sub_1').digest('hex');
+    assert.equal(billing.verifyCheckoutSignature({ paymentId: 'pay_1', subscriptionId: 'sub_1', signature: goodSig, keySecret: sec }), true);
+    assert.equal(billing.verifyCheckoutSignature({ paymentId: 'pay_1', subscriptionId: 'sub_1', signature: '0'.repeat(64), keySecret: sec }), false);
+
+    const whBody = Buffer.from('{"event":"subscription.activated"}');
+    const whSig = crypto.createHmac('sha256', sec).update(whBody).digest('hex');
+    assert.equal(billing.verifyWebhookSignature({ rawBody: whBody, signature: whSig, webhookSecret: sec }), true);
+    assert.equal(billing.verifyWebhookSignature({ rawBody: whBody, signature: 'bad', webhookSecret: sec }), false);
+
+    const dbCancelledFuture = { billing: { plan: 'studio', status: 'cancelled', currentEnd: Date.now() + 60000 } };
+    assert.equal(billing.getEffectiveTier(dbCancelledFuture), 'studio');
+    const dbCancelledPast = { billing: { plan: 'studio', status: 'cancelled', currentEnd: Date.now() - 1000 } };
+    assert.equal(billing.getEffectiveTier(dbCancelledPast), 'free');
+    console.log('  ok  Signature verification & cycle-end entitlement expiry logic');
+  }
+
+  // 2. End-to-end integration against mock Razorpay HTTP API + spawned server.js
+  const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'bf-bill-'));
+  const PORT = 18082;
+  const RZP_PORT = 19250;
+  const B = `http://localhost:${PORT}`;
+  const RZP_SECRET = 'test_rzp_secret_abc';
+  const RZP_KEY = 'rzp_test_local123';
+  const cancelledSubs = [];
+  const subsStore = new Map();
+  let planCounter = 0;
+  let subCounter = 0;
+
+  const mockRzp = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      const body = raw ? JSON.parse(raw) : {};
+      const auth = req.headers.authorization || '';
+      const expectedAuth = 'Basic ' + Buffer.from(`${RZP_KEY}:${RZP_SECRET}`).toString('base64');
+      if (auth !== expectedAuth) {
+        res.writeHead(401, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ error: { description: 'Unauthorized' } }));
+      }
+      if (req.method === 'POST' && req.url === '/v1/plans') {
+        const id = 'plan_test_' + (++planCounter);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ id, ...body }));
+      }
+      if (req.method === 'POST' && req.url === '/v1/subscriptions') {
+        const id = 'sub_test_' + (++subCounter);
+        const sub = {
+          id,
+          plan_id: body.plan_id,
+          status: 'created',
+          short_url: 'https://rzp.io/i/' + id,
+          notes: body.notes || {},
+          current_start: Math.floor(Date.now() / 1000),
+          current_end: Math.floor(Date.now() / 1000) + 30 * 86400
+        };
+        subsStore.set(id, sub);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify(sub));
+      }
+      const getM = /^\/v1\/subscriptions\/([^/]+)$/.exec(req.url);
+      if (req.method === 'GET' && getM) {
+        const s = subsStore.get(decodeURIComponent(getM[1]));
+        if (!s) { res.writeHead(404); return res.end('{}'); }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify(s));
+      }
+      const canM = /^\/v1\/subscriptions\/([^/]+)\/cancel$/.exec(req.url);
+      if (req.method === 'POST' && canM) {
+        const sid = decodeURIComponent(canM[1]);
+        const s = subsStore.get(sid) || { id: sid };
+        s.status = 'cancelled';
+        s.current_end = Math.floor(Date.now() / 1000) + 25 * 86400;
+        subsStore.set(sid, s);
+        cancelledSubs.push(sid);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify(s));
+      }
+      res.writeHead(404);
+      res.end('{}');
+    });
+  });
+
+  await new Promise(r => mockRzp.listen(RZP_PORT, '127.0.0.1', r));
+  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
+    env: {
+      ...process.env,
+      PORT,
+      DATA_DIR: DATA,
+      ADMIN_EMAIL: 'owner@studio.test',
+      ADMIN_PASSWORD: 'strong-pass-word-1',
+      RAZORPAY_KEY_ID: RZP_KEY,
+      RAZORPAY_KEY_SECRET: RZP_SECRET,
+      RAZORPAY_API_BASE: `http://127.0.0.1:${RZP_PORT}/v1`
+    },
+    stdio: 'ignore'
+  });
+
+  let cookie = '';
+  const H = (extra = {}) => ({ 'X-Requested-With': 'blueflame', ...(cookie ? { Cookie: cookie } : {}), ...extra });
+  const J = async (m, p, b, hdr) => {
+    const r = await fetch(B + p, {
+      method: m,
+      headers: H(b !== undefined ? { 'Content-Type': 'application/json', ...hdr } : hdr),
+      body: b !== undefined ? JSON.stringify(b) : undefined
+    });
+    let j = null;
+    try { j = await r.clone().json(); } catch (e) {}
+    return { r, j };
+  };
+
+  try {
+    for (let i = 0; i < 40; i++) { try { await fetch(B + '/api/health'); break; } catch (e) { await sleep(100); } }
+    const loginRes = await J('POST', '/api/auth/login', { email: 'owner@studio.test', password: 'strong-pass-word-1' });
+    assert.equal(loginRes.r.status, 200);
+    cookie = loginRes.r.headers.get('set-cookie').split(';')[0];
+
+    // Verify Free plan limits
+    const ev1Res = await J('POST', '/api/events', { name: 'Free Wedding 1' });
+    assert.equal(ev1Res.r.status, 201);
+    const ev1 = ev1Res.j.event;
+    await J('PATCH', `/api/events/${ev1.id}`, { status: 'Live' });
+
+    const ev2Blocked = await J('POST', '/api/events', { name: 'Second Event Blocked' });
+    assert.equal(ev2Blocked.r.status, 403);
+    assert.equal(ev2Blocked.j.code, 'PLAN_UPGRADE_REQUIRED');
+    assert.equal(ev2Blocked.j.requiredPlan, 'pro');
+
+    assert.equal((await J('POST', '/api/auth/tokens', { label: 'Cam 1' })).r.status, 201);
+    const tok2Blocked = await J('POST', '/api/auth/tokens', { label: 'Cam 2' });
+    assert.equal(tok2Blocked.r.status, 403);
+    assert.equal(tok2Blocked.j.requiredPlan, 'pro');
+
+    const wmBlocked = await J('PUT', `/api/events/${ev1.id}/guest`, { event: { watermark: true } });
+    assert.equal(wmBlocked.r.status, 403);
+    assert.equal(wmBlocked.j.requiredPlan, 'pro');
+
+    const waBlocked = await J('PUT', `/api/events/${ev1.id}/guest`, { contact: { whatsapp: '+919999988888' } });
+    assert.equal(waBlocked.r.status, 403);
+    assert.equal(waBlocked.j.requiredPlan, 'pro');
+
+    const pinBlocked = await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '1234' });
+    assert.equal(pinBlocked.r.status, 403);
+    assert.equal(pinBlocked.j.requiredPlan, 'studio');
+
+    // Upload 1 photo + select it in proofing -> check Lightroom export locked on Free
+    const upRes = await fetch(`${B}/api/events/${ev1.id}/photos`, {
+      method: 'POST',
+      headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': 'DSC001.jpg' }),
+      body: jpeg('p1')
+    });
+    assert.equal(upRes.status, 201);
+    const photo1 = (await upRes.json()).photo;
+    await fetch(`${B}/api/proof/${ev1.proofing.token}/select`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'vowlens' },
+      body: JSON.stringify({ selectedIds: [photo1.id] })
+    });
+    const freeExp = await J('GET', `/api/events/${ev1.id}/proofing/export`);
+    assert.equal(freeExp.j.lightroomLocked, true);
+    assert.equal(freeExp.j.csv, '');
+    assert.equal((await J('GET', `/api/events/${ev1.id}/proofing/zip`)).r.status, 403);
+    console.log('  ok  Free tier strictly enforces 1-event, 1-token, watermark, social card, PIN & Lightroom gates');
+
+    // Upgrade to PRO via Razorpay Checkout flow
+    const subPro = await J('POST', '/api/billing/subscribe', { plan: 'pro', cycle: 'monthly', name: 'Studio Alpha', email: 'owner@studio.test' });
+    assert.equal(subPro.r.status, 200);
+    assert.equal(subPro.j.keyId, RZP_KEY);
+    assert.ok(subPro.j.subscriptionId.startsWith('sub_test_'));
+
+    const badVerify = await J('POST', '/api/billing/verify', {
+      razorpay_payment_id: 'pay_pro_1',
+      razorpay_subscription_id: subPro.j.subscriptionId,
+      razorpay_signature: '0'.repeat(64)
+    });
+    assert.equal(badVerify.r.status, 400);
+
+    const proSig = crypto.createHmac('sha256', RZP_SECRET).update(`pay_pro_1|${subPro.j.subscriptionId}`).digest('hex');
+    subsStore.get(subPro.j.subscriptionId).status = 'active';
+    const okVerify = await J('POST', '/api/billing/verify', {
+      razorpay_payment_id: 'pay_pro_1',
+      razorpay_subscription_id: subPro.j.subscriptionId,
+      razorpay_signature: proSig
+    });
+    assert.equal(okVerify.r.status, 200);
+    assert.equal(okVerify.j.billing.plan, 'pro');
+    assert.equal(okVerify.j.entitlements.features.watermark, true);
+
+    // Pro features now unlock, while Studio-only features remain gated!
+    assert.equal((await J('POST', '/api/events', { name: 'Pro Event 2' })).r.status, 201);
+    assert.equal((await J('POST', '/api/auth/tokens', { label: 'Cam 2' })).r.status, 201);
+    assert.equal((await J('POST', '/api/auth/tokens', { label: 'Cam 3' })).r.status, 403); // Max 2 on Pro
+
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/guest`, { event: { watermark: true }, contact: { whatsapp: '+919999988888' } })).r.status, 200);
+    const pubGuestPro = (await J('GET', `/api/e/${ev1.token}`)).j;
+    assert.equal(pubGuestPro.watermark, true);
+    assert.equal(pubGuestPro.whiteLabel, false);
+    assert.equal(pubGuestPro.contact.whatsapp, '+919999988888');
+
+    const proExp = await J('GET', `/api/events/${ev1.id}/proofing/export`);
+    assert.equal(proExp.j.lightroomLocked, false);
+    assert.match(proExp.j.lightroomQuery, /DSC001/);
+    assert.equal((await J('GET', `/api/events/${ev1.id}/proofing/zip`)).r.status, 200);
+
+    // Studio gates must still reject on Pro!
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '5678' })).r.status, 403);
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/guest`, { event: { whiteLabel: true } })).r.status, 403);
+    console.log('  ok  Pro plan unlocks unlimited events, 2nd token, watermark, WhatsApp & Lightroom while gating Studio features');
+
+    // Upgrade to STUDIO via Razorpay Checkout flow
+    const subStudio = await J('POST', '/api/billing/subscribe', { plan: 'studio', cycle: 'annual', name: 'Studio Alpha', email: 'owner@studio.test' });
+    assert.equal(subStudio.r.status, 200);
+    const stSig = crypto.createHmac('sha256', RZP_SECRET).update(`pay_st_1|${subStudio.j.subscriptionId}`).digest('hex');
+    subsStore.get(subStudio.j.subscriptionId).status = 'active';
+    const stVerify = await J('POST', '/api/billing/verify', {
+      razorpay_payment_id: 'pay_st_1',
+      razorpay_subscription_id: subStudio.j.subscriptionId,
+      razorpay_signature: stSig
+    });
+    assert.equal(stVerify.r.status, 200);
+    assert.equal(stVerify.j.billing.plan, 'studio');
+    assert.ok(cancelledSubs.includes(subPro.j.subscriptionId), 'Previous Pro subscription must be cancelled cleanly on Studio upgrade');
+
+    // Studio features unlock
+    assert.equal((await J('POST', '/api/auth/tokens', { label: 'Cam 3' })).r.status, 201);
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '5678' })).r.status, 200);
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/guest`, { event: { whiteLabel: true } })).r.status, 200);
+    assert.equal((await J('GET', `/api/e/${ev1.token}`)).j.whiteLabel, true);
+    const pfPinCheck = (await J('GET', `/api/proof/${ev1.proofing.token}`)).j;
+    assert.equal(pfPinCheck.pinRequired, true);
+    const pfUnlocked = (await J('GET', `/api/proof/${ev1.proofing.token}?pin=5678`)).j;
+    assert.equal(pfUnlocked.pinRequired, false);
+    assert.equal(pfUnlocked.whiteLabel, true);
+    console.log('  ok  Studio plan unlocks PIN proofing, white-label portal & multi-photographer tokens');
+
+    // Cancel at cycle end keeps Studio active until end, then webhook halt downgrades immediately
+    const canRes = await J('POST', '/api/billing/cancel', { immediate: false });
+    assert.equal(canRes.r.status, 200);
+    assert.equal(canRes.j.billing.cancelAtCycleEnd, true);
+    assert.equal(canRes.j.billing.plan, 'studio');
+
+    const badWh = await fetch(`${B}/api/billing/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': 'deadbeef' },
+      body: JSON.stringify({ event: 'subscription.halted' })
+    });
+    assert.equal(badWh.status, 401);
+
+    const haltPayload = JSON.stringify({
+      event: 'subscription.halted',
+      payload: { subscription: { entity: { id: subStudio.j.subscriptionId, status: 'halted', notes: { tier: 'studio', cycle: 'annual' } } } }
+    });
+    const haltSig = crypto.createHmac('sha256', RZP_SECRET).update(haltPayload).digest('hex');
+    const okWh = await fetch(`${B}/api/billing/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-razorpay-signature': haltSig },
+      body: haltPayload
+    });
+    assert.equal(okWh.status, 200);
+    const postHaltStatus = (await J('GET', '/api/billing/status')).j;
+    assert.equal(postHaltStatus.plan, 'free');
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '9999' })).r.status, 403);
+    console.log('  ok  Cycle-end cancellation & signed Razorpay webhook downgrade work accurately');
+  } finally {
+    srv.kill();
+    mockRzp.close();
+    fs.rmSync(DATA, { recursive: true, force: true });
+  }
+  console.log('\nAll Razorpay billing & entitlement tests passed!');
+})();
