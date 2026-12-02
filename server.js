@@ -2233,6 +2233,11 @@ function resolveStaticFile(pn) {
   if (p === '/terms' || p === '/terms.html') return 'terms.html';
   if (p === '/support' || p === '/support.html') return 'support.html';
   if (p === '/cookies' || p === '/cookies.html') return 'cookies.html';
+  /* Guest-only legal pages (no admin links) */
+  if (p === '/guest/privacy' || p === '/guest/privacy.html') return 'guest-privacy.html';
+  if (p === '/guest/terms' || p === '/guest/terms.html') return 'guest-terms.html';
+  if (p === '/guest/support' || p === '/guest/support.html') return 'guest-support.html';
+  if (p === '/guest/cookies' || p === '/guest/cookies.html') return 'guest-cookies.html';
   if (p === '/404' || p === '/404.html') return '404.html';
   return pn.slice(1);
 }
