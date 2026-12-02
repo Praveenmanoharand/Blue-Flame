@@ -2302,7 +2302,7 @@ async function handle(req, res, overrideUrl) {
     let s = adminOf(req);
     if (!s && r.o.auth === 'u') s = bearerOf(req);
     if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
-    const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback')) || (req.method === 'POST' && pn === '/api/billing/webhook');
+    const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback')) || (req.method === 'POST' && (pn === '/api/billing/webhook' || pn === '/api/billing/webhook/'));
     if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
     catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); console.error(e); return send(res, 500, { error: 'server error' }); }
