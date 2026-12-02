@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{public/*.html,public/vendor/qrcode.min.js}",
+      "includeFiles": "{public/*.html,public/*.css,public/*.js,public/*.png,public/vendor/qrcode.min.js}",
       "maxDuration": 30
     }
   },

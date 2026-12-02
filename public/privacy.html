@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7e4df">
+<title>Privacy Policy | BlueFlame</title>
+<meta name="description" content="BlueFlame Privacy Policy: learn how guest selfies stay on-device, how facial descriptors work, photo retention rules, cookies, and data deletion rights.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BlueFlame">
+<meta property="og:title" content="Privacy Policy | BlueFlame">
+<meta property="og:description" content="How BlueFlame protects guest selfies, facial descriptors, and private event photo galleries.">
+<meta property="og:image" content="/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Privacy Policy | BlueFlame">
+<meta name="twitter:description" content="Privacy-by-design event photo delivery: selfies are processed locally and never stored on our servers.">
+<meta name="twitter:image" content="/og-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/site-common.css">
+<style>
+  .doc{max-width:860px;margin:28px auto 0;padding:34px}
+  .doc h2{font-size:22px;margin:26px 0 8px}
+  .doc h2:first-of-type{margin-top:8px}
+  .doc p,.doc li{color:var(--ink2);font-size:15px;line-height:1.7}
+  .doc ul{padding-left:20px;margin:8px 0 14px}
+  .doc strong{color:var(--ink)}
+  @media(max-width:640px){.doc{padding:22px}}
+</style>
+</head>
+<body class="has-mob-cta">
+<a class="skip-link" href="#main">Skip to privacy policy</a>
+<div class="aur" aria-hidden="true"></div>
+
+<header class="lg soft pill nav">
+  <a class="brand" href="/admin"><span class="lgo" aria-hidden="true"></span>BlueFlame</a>
+  <nav class="links" aria-label="Main navigation">
+    <a href="/admin">Home</a>
+    <a href="/pricing">Pricing</a>
+    <a class="keep" href="/privacy" aria-current="page">Privacy</a>
+    <a href="/terms">Terms</a>
+  </nav>
+  <a class="gb pr sm" href="/live">Guest Finder</a>
+</header>
+
+<main id="main" class="w">
+  <section class="hero" style="padding-bottom:12px">
+    <div class="chip">Effective Date: December 2, 2026</div>
+    <h1>Privacy <em>Policy</em></h1>
+    <p class="sub">BlueFlame is built around privacy by design. Guest selfies never leave your phone as raw photos, and guests only ever see the photos they appear in.</p>
+  </section>
+
+  <article class="lg soft doc">
+    <h2>1. Who We Are</h2>
+    <p>BlueFlame ("we", "our", "us") provides private AI-assisted event photo delivery and client album proofing tools for photographers and event organizers. For any privacy questions or data removal requests, contact our data controller at <a href="mailto:praveenmanoharan.dev@gmail.com" style="text-decoration:underline"><strong>praveenmanoharan.dev@gmail.com</strong></a>.</p>
+
+    <h2>2. Guest Selfies &amp; Biometric Face Matching</h2>
+    <ul>
+      <li><strong>Explicit consent required:</strong> Camera access and gallery selfie selection are blocked until you explicitly check the consent confirmation box.</li>
+      <li><strong>On-device selfie processing:</strong> Your browser runs face detection locally on your device. Your raw selfie image is <strong>never uploaded or saved</strong> on BlueFlame servers.</li>
+      <li><strong>Ephemeral 128-number descriptor:</strong> Only a mathematical 128-float vector representing facial geometry is sent to match against the event's photo index, compared in memory, and immediately discarded after returning matches.</li>
+      <li><strong>Probabilistic matching:</strong> Automated face matching is not 100% accurate. Guests can tap <em>"This isn't me"</em> on any matched photo to flag and block wrong matches.</li>
+    </ul>
+
+    <h2>3. Event Photos &amp; Access Control</h2>
+    <ul>
+      <li>Event photos uploaded by the photographer are stored privately per event using random unguessable identifiers and short-lived signed access tickets.</li>
+      <li>Photos marked <strong>Private</strong> or blocked via moderation are excluded from all guest matching requests.</li>
+      <li>Guests can only preview and download photos matched to their selfie — full-gallery browsing is disabled on the guest finder.</li>
+    </ul>
+
+    <h2>4. Studio, Proofing &amp; Contact Information</h2>
+    <p>When photographers create an account, configure an event, submit album proofing settings, or request a subscription plan, we collect only the necessary operational fields (studio email, event metadata, client name/phone if provided for proofing links, and optional feedback ratings).</p>
+
+    <h2>5. Data Retention &amp; Deletion</h2>
+    <p>Event organizers configure automatic retention schedules (e.g., 30 days, 90 days, 1 year after the event, or manual deletion). Deleting an event removes its stored photos, thumbnails, face vectors, and reports from our active database. Guests may also request removal of any photo via the in-app report button or by emailing <a href="mailto:praveenmanoharan.dev@gmail.com" style="text-decoration:underline">praveenmanoharan.dev@gmail.com</a>.</p>
+
+    <h2>6. Cookies &amp; Optional Analytics</h2>
+    <ul>
+      <li><strong>Essential cookies &amp; storage:</strong> Admin sessions use an HTTP-only, SameSite=Lax signed session cookie (<code>bf_sid</code> / <code>vl_sid</code>) strictly for authentication, and local storage remembers your language and consent preference.</li>
+      <li><strong>Optional analytics:</strong> Privacy-first pageview and button-interaction counters are <strong>disabled by default</strong> and only activated if you click <em>Accept analytics</em> in the Cookie Preferences banner. No third-party ad trackers are used.</li>
+    </ul>
+    <p><button type="button" class="gb sm" id="manage_cookies">Manage Cookie Preferences</button></p>
+
+    <h2>7. Changes &amp; Contact</h2>
+    <p>We may update this Privacy Policy as features evolve. Material changes will be reflected by updating the effective date above. Contact: <a href="mailto:praveenmanoharan.dev@gmail.com" style="text-decoration:underline">praveenmanoharan.dev@gmail.com</a>.</p>
+  </article>
+</main>
+
+<footer class="ftd">
+  <div class="w">
+    <div class="fg">
+      <div><a class="brand" href="/admin" style="color:#fff"><span class="lgo" aria-hidden="true"></span>BlueFlame</a><p style="font-size:14px;color:#b2aec0;margin:10px 0 0">Every Moment. Every Face. Every Memory.</p></div>
+      <div><h4>Pages</h4><a href="/admin">Studio Home</a><a href="/pricing">Pricing</a><a href="/terms">Terms of Service</a></div>
+      <div><h4>Contact</h4><a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a><button type="button" class="flk" id="open_consent">Cookie Preferences</button></div>
+    </div>
+    <div class="cp"><span>© 2026 BlueFlame Studio</span><span><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a></span></div>
+  </div>
+</footer>
+
+<div class="mob-cta" aria-label="Quick navigation">
+  <a class="gb sm" href="/terms" style="background:rgba(255,255,255,.14);color:#fff;box-shadow:none">Terms</a>
+  <a class="gb sm pr" href="/live">Open Guest Finder →</a>
+</div>
+
+<script src="/site-common.js"></script>
+<script>
+  document.getElementById('manage_cookies').onclick =
+  document.getElementById('open_consent').onclick = () => BFCommon.showConsentBanner(true);
+</script>
+</body>
+</html>

@@ -4,11 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e7e4df">
-<title>BlueFlame – Every Moment. Every Face. Every Memory.</title>
+<title>BlueFlame — AI Event Photo Delivery &amp; Client Proofing</title>
+<meta name="description" content="Deliver private AI-matched event photos in seconds. Live Sony &amp; Canon camera tethering, QR selfie galleries, and client album proofing for photography studios.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BlueFlame">
+<meta property="og:title" content="BlueFlame — AI Event Photo Delivery &amp; Client Proofing">
+<meta property="og:description" content="Each guest takes one selfie and receives only the photos they appear in. Live camera tethering and album proofing for photographers.">
+<meta property="og:image" content="/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BlueFlame — AI Event Photo Delivery &amp; Client Proofing">
+<meta name="twitter:description" content="Private AI event photo delivery with live camera tethering and client album proofing.">
+<meta name="twitter:image" content="/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{--ink:#25241f;--ink2:#6a665e;--tint:rgba(255,255,255,.16);--tx:#1f1e1a;--sp:cubic-bezier(.34,1.56,.64,1);--ac:#5b4dd0;--bg:#e7e4df;--card:rgba(255,255,255,.62);--in:rgba(255,255,255,.55);--hl:.8;--gd:linear-gradient(135deg,#2a2924,#5b4dd0)}
+:root{--ink:#25241f;--ink2:#6a665e;--tint:rgba(255,255,255,.16);--tx:#1f1e1a;--sp:cubic-bezier(.34,1.56,.64,1);--ac:#5b4dd0;--bg:#e7e4df;--card:rgba(255,255,255,.62);--in:rgba(255,255,255,.55);--hl:.8;--gd:linear-gradient(135deg,#2a2924,#5b4dd0);color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--ink:#f1efea;--ink2:#a8a49b;--tint:rgba(255,255,255,.07);--tx:#fff;--ac:#8a7be6;--bg:#11100e;--card:rgba(255,255,255,.09);--in:rgba(255,255,255,.1);--hl:.5}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -98,8 +110,33 @@ details[open] summary::after{transform:rotate(45deg)}details p{margin:0;padding:
 .cp{margin-top:26px;padding-top:18px;border-top:1px solid rgba(91,77,208,.2);font-size:12px;color:var(--ink2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
 /* forms */
 .in{width:100%;border:0;outline:0;background:var(--in);padding:13px 18px;min-height:48px;border-radius:99px;font:inherit;font-size:15px;color:inherit;box-shadow:inset 1px 1px 2px rgba(255,255,255,.5),inset 0 0 0 1px rgba(91,77,208,.22)}
-.in:focus{box-shadow:inset 0 0 0 2px var(--ac)}.in::placeholder{color:inherit;opacity:.5}
-select.in{appearance:auto}
+.in:focus{box-shadow:inset 0 0 0 2px var(--ac)}.in::placeholder{color:inherit;opacity:.5}.in[aria-invalid="true"]{box-shadow:inset 0 0 0 2px #c93d30}
+select.in{appearance:none;-webkit-appearance:none;padding-right:44px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b4dd0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 16px center;background-size:16px}
+select.in option{background:var(--bg);color:var(--ink)}
+.bf-spin{display:inline-block;width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:bfspin .7s linear infinite;flex:none;vertical-align:middle}
+@keyframes bfspin{to{transform:rotate(360deg)}}
+#bf_netbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:120;pointer-events:none;opacity:0;transition:opacity .18s}
+#bf_netbar.on{opacity:1}
+#bf_netbar i{display:block;height:100%;width:45%;background:linear-gradient(90deg,transparent,var(--ac),#b6abf5,transparent);animation:netbar 1.1s ease-in-out infinite}
+@keyframes netbar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.bf-load-box{padding:36px 24px;text-align:center;color:var(--ink2);display:flex;flex-direction:column;align-items:center;gap:12px}
+.skip-link{position:fixed;left:-9999px;top:12px;z-index:200;padding:10px 18px;border-radius:999px;background:var(--gd);color:#fff;font-weight:700;text-decoration:none}
+.skip-link:focus{left:16px}
+.bill-tog{display:inline-flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:var(--card);box-shadow:inset 1px 1px 1px rgba(255,255,255,var(--hl)),0 0 0 1px rgba(91,77,208,.18);margin:14px auto 0}
+.bill-tog button{border:0;background:transparent;padding:9px 18px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink2);transition:background .2s,color .2s}
+.bill-tog button.on{background:var(--gd);color:#fff;box-shadow:0 6px 16px rgba(42,36,110,.25)}
+.save-b{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(46,160,90,.2);color:#1e8a4c;margin-left:4px}
+@media(prefers-color-scheme:dark){.save-b{color:#5fe39a}}
+.bf-consent{position:fixed;left:16px;right:16px;bottom:16px;z-index:85;max-width:740px;margin:0 auto;padding:18px 20px;border-radius:24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;background:var(--bg);border:1px solid rgba(91,77,208,.22);box-shadow:0 18px 48px rgba(15,14,30,.28)}
+.bf-consent p{margin:4px 0 0;font-size:13px;color:var(--ink2);line-height:1.45;max-width:460px}
+.bf-consent-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mob-cta{display:none}
+@media(max-width:760px){
+  body[data-r=home] .mob-cta,body[data-r=pricing] .mob-cta{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:70;display:flex;gap:8px;padding:8px;border-radius:999px;background:rgba(24,22,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 32px rgba(15,14,30,.35);border:1px solid rgba(255,255,255,.15);color:#fff}
+  .mob-cta a,.mob-cta button{flex:1;min-height:44px}
+  body[data-r=home],body[data-r=pricing]{padding-bottom:84px}
+  body[data-r=home] .bf-consent,body[data-r=pricing] .bf-consent{bottom:78px}
+}
 .f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row.r{justify-content:flex-end}
 .err{color:#b3402f;font-size:13px;font-weight:600;min-height:18px}
@@ -536,11 +573,13 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 </style>
 </head>
 <body data-r="home">
+<a class="skip-link" href="#mainContent">Skip to content</a>
+<div id="bf_netbar" aria-hidden="true"><i></i></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lgr" x="0%" y="0%" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="7" result="n"/><feGaussianBlur in="n" stdDeviation="2" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="38" xChannelSelector="R" yChannelSelector="G"/></filter></svg>
 <div class="aur"></div><canvas id="flame" aria-hidden="true"></canvas><div class="grain"></div>
 
 <header class="lg pill nav"><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a>
-<nav class="links"><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a class="k" href="#/pricing">Pricing</a><a href="#/" data-s="more">FAQ</a></nav>
+<nav class="links" aria-label="Primary navigation"><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a class="k" href="#/pricing">Pricing</a><a href="#/" data-s="more">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
 <a class="gb pr" href="#/app/overview" id="navcta">Open Dashboard</a></header>
 
 <aside class="lg soft side" id="side"><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a>
@@ -558,13 +597,13 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="sbc"><span class="dot off" id="sbdot"></span><div><b id="sbt">Prototype build</b><small id="sbs">Backend not connected</small></div></div>
 </aside>
 
-<main>
+<main id="mainContent">
 <!-- HOME -->
 <div class="pg on" id="p_home">
-<section class="w hero"><div class="chip rv">Free prototype · AI event photo delivery</div>
+<section class="w hero"><div class="chip rv">AI Event Photo Delivery &amp; Album Proofing</div>
 <h1 class="rv" style="--d:1"><span class="ln">every moment.</span><span class="ln" style="--o:-1.4s">every face.</span><span class="ln" style="--o:-2.8s">every memory.</span></h1>
 <p class="sub rv" style="--d:2">BlueFlame delivers each guest only the photos they appear in. Shoot on your camera, share one QR, and let guests find themselves with a single selfie.</p>
-<div class="cta rv" style="--d:3"><a class="lg tinted big press hov pill" href="#/app/overview">Open Dashboard →</a><a class="gb" href="#/" data-s="how">See how it works</a></div>
+<div class="cta rv" style="--d:3"><a class="lg tinted big press hov pill" href="#/app/overview">Start Free — Open Dashboard →</a><a class="gb" href="#/pricing">View Pricing</a><a class="gb" href="#/" data-s="how">See how it works</a></div>
 <div class="col rv" style="--d:4"><figure style="--r:-5deg"><img class="sp" data-sd="vl-h1" data-w="480" data-h="640" alt=""></figure><figure class="mid" style="--r:0deg"><img class="sp" data-sd="vl-h2" data-w="560" data-h="740" alt=""><figcaption class="lg pill soft">Only your photos</figcaption></figure><figure style="--r:5deg"><img class="sp" data-sd="vl-h3" data-w="480" data-h="640" alt=""></figure></div>
 </section>
 
@@ -577,29 +616,31 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <section class="s w" id="more"><div class="sh rv"><div class="chip">Other details</div><h2>Privacy first, honest by design</h2></div>
 <div class="two"><div class="pm rv"><div class="shield"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><i></i><i></i></div><h3>Our promise</h3><ul class="pml"><li style="--i:0">Guests see only photos they appear in, never the full gallery.</li><li style="--i:1">Selfies are used once to find matches, then discarded.</li><li style="--i:2">Face matching is probabilistic, and wrong matches can be reported.</li><li style="--i:3">Your camera originals are never deleted by BlueFlame.</li></ul></div>
 <div class="lg soft cd rv" style="--d:1;overflow:hidden"><h3 style="margin-top:0">Built for every occasion</h3><div class="mq" id="mq1"></div><div class="mq r" id="mq2"></div><p style="margin-top:20px">Live upload is tested with the Canon EOS M50 Mark II and Image Transfer Utility 2. Other cameras are not guaranteed.</p></div></div>
-<div class="fqs"><div class="lg soft fq rv"><button class="fqb">Can guests browse the whole gallery?<span></span></button><div class="fqa"><div><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></div></div></div>
-<div class="lg soft fq rv"><button class="fqb">Is face matching 100% accurate?<span></span></button><div class="fqa"><div><p>No. Matching is probabilistic. Guests can retry with another selfie or report a wrong match.</p></div></div></div>
-<div class="lg soft fq rv"><button class="fqb">Is this free?<span></span></button><div class="fqa"><div><p>The prototype is free. Paid plans are planned for later and are shown on the pricing page.</p></div></div></div></div>
+<div class="fqs"><div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">Can guests browse the whole gallery?<span></span></button><div class="fqa"><div><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></div></div></div>
+<div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">Is face matching 100% accurate?<span></span></button><div class="fqa"><div><p>No. Matching is probabilistic. Guests can retry with another selfie or report a wrong match.</p></div></div></div>
+<div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">How does pricing work?<span></span></button><div class="fqa"><div><p>Start free with 1 live event, or upgrade anytime to Pro or Studio monthly/annual subscriptions on our Pricing page.</p></div></div></div></div>
 <div class="cta2 rv" id="cta2"><h2>Ready to deliver photos<br><em>the elegant way?</em></h2><p>Create your first event and get a private guest link in under a minute.</p><a class="shine" href="#/app/overview">Open Dashboard →</a></div></section>
 
-<footer class="ftd"><div class="w"><div class="fg"><div><a class="brand" href="#/" style="padding:0;color:#f1efea"><span class="lgo"></span>BlueFlame</a><p>Every Moment. Every Face. Every Memory. A private way to deliver event photos.</p></div>
+<footer class="ftd"><div class="w"><div class="fg"><div><a class="brand" href="#/" style="padding:0;color:#f1efea"><span class="lgo"></span>BlueFlame</a><p>Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p></div>
 <div><h4>Explore</h4><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a href="#/pricing">Pricing</a><a href="#/" data-s="more">FAQ</a></div>
-<div><h4>Product</h4><a href="#/app/overview">Dashboard</a><a href="#/app/events">Events</a><a href="mailto:hello@example.com">hello@example.com</a></div></div>
-<div class="cp"><span>© 2026 BlueFlame · Prototype</span><span>Review privacy and biometric rules and get legal review before public launch.</span></div></div><div class="wm" aria-hidden="true">BlueFlame</div></footer>
+<div><h4>Legal &amp; Support</h4><a href="#/app/overview">Studio Dashboard</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a><button type="button" class="gb sm" id="adm_cookie_btn" style="margin-top:8px;min-height:32px;padding:4px 12px;font-size:12px">Cookie Preferences</button></div></div>
+<div class="cp"><span>© 2026 BlueFlame Studio. All rights reserved.</span><span><a href="/privacy" style="text-decoration:underline">Privacy</a> · <a href="/terms" style="text-decoration:underline">Terms</a> · <a href="mailto:praveenmanoharan.dev@gmail.com" style="text-decoration:underline">Contact</a></span></div></div><div class="wm" aria-hidden="true">BlueFlame</div></footer>
 </div>
 
 <!-- PRICING -->
-<div class="pg" id="p_pricing"><section class="w hero" style="padding-bottom:84px"><div class="chip">Pricing</div><h1>Simple pricing,<br><em>coming soon</em></h1><p class="sub">Start free during the prototype. Paid plans arrive after validation.</p>
-<div class="g g3" style="text-align:left;margin-top:40px">
-<div class="lg soft pl ft"><span class="tag">Available now</span><h3 style="margin-top:12px">Free</h3><div class="pr1">₹0<small> / prototype</small></div><ul><li>Event QR and private face-match delivery</li><li>Single and ZIP downloads</li><li>English and Tamil</li><li>"Powered by BlueFlame" mark</li><li>Fair-use limits during the prototype</li></ul><a class="lg tinted pill gb" style="color:#fff" href="#/app/overview">Open Dashboard</a></div>
-<div class="lg soft pl"><span class="tag">Coming later</span><h3 style="margin-top:12px">Pro</h3><div class="pr1">—</div><ul><li>Higher limits</li><li>Custom watermark</li><li>Priority processing</li></ul><button class="gb" data-n="Pro">Notify me</button></div>
-<div class="lg soft pl"><span class="tag">Coming later</span><h3 style="margin-top:12px">Studio</h3><div class="pr1">—</div><ul><li>Studio branding</li><li>Team assistants</li><li>Custom domain</li></ul><button class="gb" data-n="Studio">Notify me</button></div></div></section></div>
+<div class="pg" id="p_pricing"><section class="w hero" style="padding-bottom:84px"><div class="chip">Subscription Plans</div><h1>Simple plans for<br><em>every studio</em></h1><p class="sub">Start free today, and scale with Pro or Studio monthly &amp; annual subscriptions as your bookings grow.</p>
+<div class="bill-tog" role="group" aria-label="Billing cycle"><button type="button" id="sp_bm" class="on" aria-pressed="true">Monthly</button><button type="button" id="sp_by" aria-pressed="false">Annual <span class="save-b">Save 20%</span></button></div>
+<div class="g g3" style="text-align:left;margin-top:34px">
+<div class="lg soft pl"><span class="tag">Starter</span><h3 style="margin-top:12px">Free</h3><div class="pr1" data-m="₹0" data-y="₹0">₹0<small> / month</small></div><ul><li>1 active Live event &amp; up to 250 photos</li><li>Permanent Studio Banner QR &amp; face matching</li><li>Single and ZIP downloads (English &amp; Tamil)</li><li>Client Album Proofing (up to 100 picks)</li><li>"Powered by BlueFlame" footer mark</li></ul><a class="lg tinted pill gb" style="color:#fff" href="#/app/overview">Start Free Now →</a></div>
+<div class="lg soft pl ft"><span class="tag">Most Popular · 14-Day Trial</span><h3 style="margin-top:12px">Pro</h3><div class="pr1" data-m="₹1,499" data-y="₹1,199">₹1,499<small> / month</small></div><ul><li>Unlimited active events &amp; up to 5,000 photos/event</li><li>Live Sony &amp; Canon camera tether watcher</li><li>Custom studio watermark &amp; WhatsApp contact card</li><li>Lightroom Classic filename filter &amp; CSV export</li><li>Priority ZIP downloads &amp; email support</li></ul><button type="button" class="gb pr" data-plan="Pro">Start Pro Trial →</button></div>
+<div class="lg soft pl"><span class="tag">High Volume</span><h3 style="margin-top:12px">Studio</h3><div class="pr1" data-m="₹3,999" data-y="₹3,199">₹3,999<small> / month</small></div><ul><li>Unlimited photos with Cloudflare R2 full-res storage</li><li>Multi-photographer camera uploader tokens</li><li>White-label guest portal &amp; custom domain</li><li>PIN-protected client album proofing</li><li>Priority WhatsApp &amp; onboarding support</li></ul><button type="button" class="gb" data-plan="Studio">Choose Studio Plan →</button></div></div>
+<p style="margin:28px 0 0;color:var(--ink2);font-size:14px">Want the full plan comparison &amp; billing FAQ? <a href="/pricing" style="text-decoration:underline;font-weight:600">Open full Pricing page ↗</a></p></section></div>
 
 <!-- LOGIN -->
 <div class="pg" id="p_login"><div class="lgn"><div class="lg soft lc" id="lf"><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a><div><h2 style="font-size:28px;font-weight:600">Admin sign in</h2><p id="l_hint" style="margin:6px 0 0;color:var(--ink2);font-size:14px">Sign in with your BlueFlame admin credentials.</p></div>
-<label class="f">Email<input class="in" id="l_e" type="email" autocomplete="username" required></label>
-<label class="f">Password<span style="position:relative;display:block"><input class="in" id="l_p" type="password" autocomplete="current-password" required><button type="button" class="gb sm" id="l_s" style="position:absolute;right:5px;top:5px;min-height:38px">Show</button></span></label>
-<div class="err" id="l_m" role="alert"></div><button class="lg tinted pill big press" id="l_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Sign in</button><button class="gb" id="l_demo">Use demo login</button></div></div></div>
+<label class="f">Email<input class="in" id="l_e" type="email" autocomplete="username" aria-describedby="l_m" required></label>
+<label class="f">Password<span style="position:relative;display:block"><input class="in" id="l_p" type="password" autocomplete="current-password" aria-describedby="l_m" required><button type="button" class="gb sm" id="l_s" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
+<div class="err" id="l_m" role="alert" aria-live="polite"></div><button type="button" class="lg tinted pill big press" id="l_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Sign in</button><button type="button" class="gb" id="l_demo">Use demo login</button></div></div></div>
 
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
@@ -656,9 +697,10 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
         <input type="checkbox" id="pf_enabled" checked style="width:20px;height:20px;accent-color:var(--ac)">
         Enable client proofing portal
       </label>
+      <div class="err" id="pf_err" role="alert" aria-live="polite"></div>
       <div class="row" style="margin-top:6px">
-        <button class="gb pr" id="pf_save_settings">Save Settings</button>
-        <button class="gb dg sm" id="pf_reopen_btn" style="margin-left:auto">Reopen for Client</button>
+        <button type="button" class="gb pr" id="pf_save_settings">Save Settings</button>
+        <button type="button" class="gb dg sm" id="pf_reopen_btn" style="margin-left:auto">Reopen for Client</button>
       </div>
     </div>
 
@@ -703,7 +745,8 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 style="margin:0">Event contact (shown after download)</h3>
 <label class="f">Name<input class="in" id="c_n"></label><label class="f">Phone<input class="in" id="c_p" inputmode="tel"></label><label class="f">WhatsApp number<input class="in" id="c_w" inputmode="tel"></label><label class="f">Email<input class="in" id="c_m" type="email"></label><label class="f">Instagram<input class="in" id="c_i"></label><label class="f">Website<input class="in" id="c_x"></label></div></div>
 <div class="lg soft pv" style="margin-top:18px"><h3>Live preview: what guests see</h3><div id="pvb"></div></div>
-<div class="row" style="margin-top:18px"><button class="gb pr" id="gs">Save settings</button><button class="gb" id="ge">Export config (JSON)</button></div>
+<div class="err" id="g_err" role="alert" aria-live="polite" style="margin-top:12px"></div>
+<div class="row" style="margin-top:10px"><button type="button" class="gb pr" id="gs">Save settings</button><button type="button" class="gb" id="ge">Export config (JSON)</button></div>
 <p style="color:var(--ink2);font-size:13px;line-height:1.5">Saved to this browser and read by vowlens.html when both pages are on the same origin. Frontend-only stand-in: replace with real API calls and a database. Privacy wording must match the real retention policy.</p></div>
 <div class="vw" id="v_photos"><div class="row" id="ph_evw" hidden style="margin-bottom:14px"><select class="in" id="ph_ev" style="max-width:360px"></select><button class="gb sm" id="ph_ix">Index unindexed photos</button><label class="row" style="font-size:13px;font-weight:600;cursor:pointer;gap:8px" title="Keep this tab open during the event: new camera photos are indexed automatically"><input type="checkbox" id="ph_live" style="width:18px;height:18px;accent-color:var(--ac)"> Live ingest</label><span id="ph_fm" style="font-size:12px;color:var(--ink2)"></span></div><div class="row" style="justify-content:space-between;margin-bottom:16px"><b id="phc" style="color:var(--ink2)"></b><div class="row"><button class="gb sm" id="ph_f">All</button><button class="gb sm" id="ph_p">Private</button></div></div>
 <label class="lg soft up" id="up"><input type="file" id="upf" accept="image/*" multiple hidden><span class="ic" style="font-size:26px">+</span><b>Drop photos here or click to choose</b><small>Preview only: files stay in this browser tab and are not uploaded anywhere yet. Server upload arrives with the backend. Your camera originals are never deleted.</small></label>
@@ -720,20 +763,34 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="vw" id="v_mod"><p style="color:var(--ink2);margin:0 0 18px;font-size:14px">Reports from guests ("This isn't me", "Remove my photo"). Sample reports below are DEMO.</p><div id="modl"></div><div class="lg soft cd" style="margin-top:8px"><h3 class="pf" style="margin:0 0 12px">Action log</h3><ul class="lgl" id="mlog"></ul></div></div>
 <div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com/e/"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% storage</label></div>
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Retention <span class="tag">UI only</span></h3><label class="f">Originals<select class="in" id="s_orig"><option>30 days after event</option><option>90 days after event</option><option>1 year after event</option><option>Until I delete</option></select></label><label class="f">Guest selfies<select class="in" id="s_ref"><option>Delete right after matching</option><option>1 hour</option><option>24 hours</option></select></label><label class="f">ZIP files<select class="in" id="s_zip"><option>24 hours</option><option>7 days</option></select></label></div></div>
-<div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password" autocomplete="new-password"><button class="gb" id="sp">Update password</button></div>
-<div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><button class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
-<div class="row" style="margin-top:18px"><button class="gb pr" id="ss">Save settings</button><button class="gb dg" id="sr">Clear demo data</button></div></div>
+<div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password (min 6 chars)" autocomplete="new-password"><div class="err" id="pw_err" role="alert" aria-live="polite"></div><button type="button" class="gb" id="sp">Update password</button></div>
+<div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
+<div class="err" id="s_err" role="alert" aria-live="polite" style="margin-top:14px"></div>
+<div class="row" style="margin-top:8px"><button type="button" class="gb pr" id="ss">Save settings</button><button type="button" class="gb dg" id="sr">Clear demo data</button></div></div>
 <div class="vw" id="v_help"><details class="lg soft"><summary>Create an event</summary><p>Go to Events, press New event, choose single or multiple function galleries, then Go live when you are ready.</p></details><details class="lg soft"><summary>Upload photos</summary><p>Open Photos and drop your JPEGs. Mark a photo Private to keep it out of guest matching.</p></details><details class="lg soft"><summary>Print the QR</summary><p>Open QR codes, pick an event, choose a template (poster, table tent or business card) and press Print. Set your guest page URL in Settings first.</p></details><details class="lg soft"><summary>Live upload troubleshooting</summary><p>Check the camera and laptop are on the same Wi-Fi, the watch folder is correct, and the uploader shows internet connected. Use manual upload if the uploader is offline.</p></details><details class="lg soft"><summary>Wrong match reported</summary><p>Open Moderation, review the photo, then block it from matching or reject the report.</p></details></div>
 </div></div></div>
 </main>
 
-<div class="mod" id="mod"><div class="lg mc" id="evf"><h3>New event</h3>
-<label class="f">Event name<input class="in" id="e_n" required maxlength="80"></label>
+<div class="mod" id="mod" role="dialog" aria-modal="true" aria-labelledby="evf_t"><div class="lg mc" id="evf"><h3 id="evf_t">New event</h3>
+<label class="f">Event name<input class="in" id="e_n" required maxlength="80" aria-describedby="e_err"></label>
 <label class="f">Category<select class="in" id="e_c"><option>Wedding</option><option>Reception</option><option>Engagement</option><option>Birthday</option><option>College event</option><option>Corporate event</option><option>Family function</option><option>Photoshoot</option></select></label>
 <label class="f">Date<input class="in" type="date" id="e_d"></label><label class="f">Venue (optional)<input class="in" id="e_v" maxlength="80"></label>
 <label class="f">Structure<select class="in" id="e_s"><option value="s">Single gallery</option><option value="m">Multiple function galleries</option></select></label>
-<label class="f" id="e_fw" hidden>Functions (comma separated)<input class="in" id="e_f" placeholder="Haldi, Mehendi, Reception"></label>
-<div class="row r"><button class="gb" id="e_x">Cancel</button><button class="gb pr" id="e_go">Create event</button></div></div></div>
+<label class="f" id="e_fw" hidden>Functions (comma separated)<input class="in" id="e_f" placeholder="Haldi, Mehendi, Reception" aria-describedby="e_err"></label>
+<div class="err" id="e_err" role="alert" aria-live="polite"></div>
+<div class="row r"><button type="button" class="gb" id="e_x">Cancel</button><button type="button" class="gb pr" id="e_go">Create event</button></div></div></div>
+<div class="mod" id="mod_plan" role="dialog" aria-modal="true" aria-labelledby="pl_title"><div class="lg mc">
+  <div class="row" style="justify-content:space-between;align-items:center"><h3 id="pl_title" style="margin:0">Activate Subscription</h3><button type="button" class="gb sm" id="pl_x" aria-label="Close">✕</button></div>
+  <p style="margin:0;color:var(--ink2);font-size:14px">Enter your studio details to activate or start your trial. We'll follow up at your email.</p>
+  <label class="f">Selected Plan<select class="in" id="pl_sel"><option value="Pro">Pro — ₹1,499/mo (or ₹1,199/mo yearly)</option><option value="Studio">Studio — ₹3,999/mo (or ₹3,199/mo yearly)</option></select></label>
+  <label class="f">Billing Cycle<select class="in" id="pl_cyc"><option value="monthly">Monthly</option><option value="annual">Annual (Save 20%)</option></select></label>
+  <label class="f">Studio / Photographer Name<input class="in" id="pl_nm" placeholder="e.g. Studio Lumina" maxlength="80"></label>
+  <label class="f">Work Email<input class="in" id="pl_em" type="email" placeholder="you@studio.com" autocomplete="email"></label>
+  <div class="err" id="pl_err" role="alert" aria-live="polite"></div>
+  <div id="pl_ok" role="status" aria-live="polite" hidden style="padding:12px 14px;border-radius:16px;background:rgba(46,160,90,.16);color:#1e8a4c;font-size:13px;font-weight:600"></div>
+  <div class="row r"><button type="button" class="gb" id="pl_c">Cancel</button><button type="button" class="gb pr" id="pl_go">Request Activation</button></div>
+</div></div>
+<div class="mob-cta" aria-label="Quick actions"><a class="gb sm" href="#/pricing" style="background:rgba(255,255,255,.14);color:#fff;box-shadow:none">View Pricing</a><a class="gb sm pr" href="#/app/overview">Start Free →</a></div>
 <div class="mod" id="cf"><div class="lg mc"><h3 style="margin:0">Are you sure?</h3><p id="cf_m" style="margin:0;color:var(--ink2);line-height:1.5"></p><div class="row r"><button class="gb" id="cf_n">Cancel</button><button class="gb pr" id="cf_y">Confirm</button></div></div></div>
 <div class="mod" id="mod_fb"><div class="lg mc" style="max-width:580px;max-height:85vh;display:flex;flex-direction:column;gap:14px;overflow:hidden"><div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0" id="fb_ev_name">Guest Feedback</h3><button class="gb sm" id="fb_x">✕ Close</button></div><div id="fb_content" style="overflow-y:auto;flex:1;padding-right:4px"></div></div></div>
 <div class="drw" id="drw"><div class="drs" id="drs"></div><aside class="lg drp" role="dialog" aria-label="Workflow step details"><button class="gb sm dcl" id="dcl">Close ✕</button><div id="drc"></div></aside></div>
@@ -1220,9 +1277,15 @@ cxv.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!
 setLang();
 
 
-/* ===== router ===== */
+/* ===== router + meta + consent ===== */
 const VT={overview:"Overview",events:"Events",proofing:"Album Proofing",photos:"Photos",qr:"QR codes",guest:"Guest page",downloads:"Downloads",mod:"Moderation",settings:"Settings",help:"Help",get connect(){return tt("nav")}};
+const RMETA={
+ home:["BlueFlame — AI Event Photo Delivery & Client Proofing","Deliver private AI-matched event photos in seconds. Live camera tethering, QR selfie galleries, and client album proofing."],
+ pricing:["Pricing & Subscription Plans | BlueFlame","Start free or subscribe to Pro and Studio monthly or annual plans for live event AI photo delivery and proofing."],
+ login:["Admin Sign In | BlueFlame","Sign in to your BlueFlame studio dashboard to manage events, live camera tethering, QR codes, and album proofing."]
+};
 let cur=location.hash.slice(1)||"/";
+function setMeta(t,d){document.title=t;const m=document.querySelector('meta[name="description"]');if(m&&d)m.setAttribute("content",d)}
 function nav(p){cur=p;try{history.pushState(null,"","#"+p)}catch(e){}route()}
 function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"overview";
  if(!["home","pricing","login","app"].includes(r))r="home";
@@ -1230,24 +1293,109 @@ function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"o
  if(r==="login"&&authed){nav("/app/overview");return}
  if(!VT[v])v="overview";
  document.body.dataset.r=r;["home","pricing","login","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
- if(r==="app"){document.querySelectorAll(".vw").forEach(e=>e.classList.toggle("on",e.id==="v_"+v));document.querySelectorAll(".sb").forEach(b=>b.classList.toggle("on",b.dataset.v===v));$("vt").textContent=VT[v];({overview,events:renderEvents,proofing:renderProofing,photos:renderPhotos,qr:renderQR,guest:loadGuest,downloads:renderDl,mod:renderMod,settings:loadSet,help(){},connect:renderConnect})[v]()}
- $("navcta").textContent=authed?"Dashboard":"Open Dashboard";scrollTo(0,0)}
+ if(r==="app"){
+  document.querySelectorAll(".vw").forEach(e=>e.classList.toggle("on",e.id==="v_"+v));
+  document.querySelectorAll(".sb").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
+  $("vt").textContent=VT[v];
+  setMeta(VT[v]+" — Studio Dashboard | BlueFlame",RMETA.home[1]);
+  ({overview,events:renderEvents,proofing:renderProofing,photos:renderPhotos,qr:renderQR,guest:loadGuest,downloads:renderDl,mod:renderMod,settings:loadSet,help(){},connect:renderConnect})[v]();
+ }else{const rm=RMETA[r]||RMETA.home;setMeta(rm[0],rm[1])}
+ $("navcta").textContent=authed?"Dashboard":"Open Dashboard";scrollTo(0,0);
+ if(window.bfTrack)bfTrack("pageview",{route:r,view:r==="app"?v:""})}
 const hc=()=>{cur=location.hash.slice(1)||"/";route()};addEventListener("hashchange",hc);addEventListener("popstate",hc);
 document.addEventListener("click",e=>{const s=e.target.closest("[data-s]");if(s){e.preventDefault();if(document.body.dataset.r!=="home")nav("/");setTimeout(()=>$(s.dataset.s).scrollIntoView({behavior:"smooth"}),90);return}
  const an=e.target.closest('a[href^="#/"]');if(an){e.preventDefault();nav(an.getAttribute("href").slice(1));return}
- const g=e.target.closest("[data-go]");if(g)nav("/app/"+g.dataset.go);
- const n=e.target.closest("[data-n]");if(n){const l=ST.get("vl_notify",[]);if(!l.includes(n.dataset.n))l.push(n.dataset.n);ST.set("vl_notify",l);toast(n.dataset.n+": noted on this device. Thanks!")}});
+ const g=e.target.closest("[data-go]");if(g)nav("/app/"+g.dataset.go)});
 document.querySelectorAll(".sb").forEach(b=>b.onclick=()=>nav("/app/"+b.dataset.v));
 
+/* ===== loading helpers + consent + analytics ===== */
+let netCnt=0,netTimer=null;
+function netStart(){netCnt++;if(netCnt===1&&!netTimer){netTimer=setTimeout(()=>{if(netCnt>0)$("bf_netbar").classList.add("on")},180)}}
+function netEnd(){netCnt=Math.max(0,netCnt-1);if(netCnt===0){clearTimeout(netTimer);netTimer=null;$("bf_netbar").classList.remove("on")}}
+function withBusy(btn,txt,fn){
+ if(!btn)return Promise.resolve().then(fn);
+ if(btn.disabled)return Promise.resolve();
+ const old=btn.innerHTML,aria=btn.getAttribute("aria-busy");
+ btn.disabled=true;btn.setAttribute("aria-busy","true");
+ btn.innerHTML=`<span class="bf-spin" aria-hidden="true"></span><span>${esc(txt||"Loading…")}</span>`;
+ return Promise.resolve().then(fn).finally(()=>{
+  btn.disabled=false;
+  if(aria===null)btn.removeAttribute("aria-busy");else btn.setAttribute("aria-busy",aria);
+  btn.innerHTML=old;
+ });
+}
+const spinHtml=msg=>`<div class="lg soft bf-load-box" role="status" aria-live="polite"><span class="bf-spin" style="width:26px;height:26px;border-width:3px;color:var(--ac)" aria-hidden="true"></span><span>${esc(msg||"Loading…")}</span></div>`;
+const errHtml=(msg,id)=>`<div class="lg soft empty" role="alert"><h3 class="pf">Unable to load</h3><p>${esc(msg||"Connection error. Please try again.")}</p><button type="button" class="gb pr sm" id="${id}">Retry</button></div>`;
+const CONSENT_KEY="bf_cookie_consent_v1";
+const getConsent=()=>{try{return JSON.parse(localStorage.getItem(CONSENT_KEY)||"null")}catch(e){return null}};
+let bfAnaOn=false;
+function bfTrack(name,props){
+ const c=getConsent();if(!c||c.level!=="all"||!BACK)return;
+ fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:name,path:location.pathname+(location.hash||""),props:props||{}}),keepalive:true}).catch(()=>{});
+}
+function showConsent(force){
+ if(!force&&getConsent()){if(getConsent().level==="all"&&!bfAnaOn){bfAnaOn=true;bfTrack("pageview",{route:cur})}return}
+ if($("bf_consent_banner"))return;
+ const d=document.createElement("aside");d.id="bf_consent_banner";d.className="bf-consent";d.setAttribute("role","dialog");d.setAttribute("aria-label","Cookie and Privacy Preferences");
+ d.innerHTML=`<div><strong style="font-size:14px">Privacy &amp; Cookie Preferences</strong><p>BlueFlame uses essential cookies for admin sign-in and language settings. Optional analytics help improve speed and reliability — enabled only with your consent. <a href="/privacy" style="text-decoration:underline">Privacy Policy</a></p></div><div class="bf-consent-act"><button type="button" class="gb sm" id="bf_c_ess">Essential only</button><button type="button" class="gb sm pr" id="bf_c_all">Accept analytics</button></div>`;
+ document.body.appendChild(d);
+ const saveC=lv=>{try{localStorage.setItem(CONSENT_KEY,JSON.stringify({level:lv,ts:Date.now()}))}catch(e){}d.remove();if(lv==="all"&&!bfAnaOn){bfAnaOn=true;bfTrack("pageview",{route:cur})}};
+ $("bf_c_ess").onclick=()=>saveC("essential");$("bf_c_all").onclick=()=>saveC("all");
+}
+if($("adm_cookie_btn"))$("adm_cookie_btn").onclick=()=>showConsent(true);
+showConsent(false);
+
+/* ===== pricing subscription cycle + modal ===== */
+let spCycle="monthly";
+if($("sp_bm")&&$("sp_by")){
+ const setSpCyc=c=>{spCycle=c;$("sp_bm").classList.toggle("on",c==="monthly");$("sp_by").classList.toggle("on",c==="annual");$("sp_bm").setAttribute("aria-pressed",String(c==="monthly"));$("sp_by").setAttribute("aria-pressed",String(c==="annual"));
+  document.querySelectorAll("#p_pricing .pr1").forEach(el=>{const p=c==="annual"?el.dataset.y:el.dataset.m;if(!p)return;el.innerHTML=`${p}<small> ${p==="₹0"?"/ month":(c==="annual"?"/ mo billed yearly":"/ month")}</small>`})};
+ $("sp_bm").onclick=()=>setSpCyc("monthly");$("sp_by").onclick=()=>setSpCyc("annual");
+}
+function openPlanModal(plan){
+ $("pl_sel").value=plan||"Pro";$("pl_cyc").value=spCycle;$("pl_err").textContent="";$("pl_ok").hidden=true;
+ $("pl_nm").removeAttribute("aria-invalid");$("pl_em").removeAttribute("aria-invalid");
+ $("mod_plan").classList.add("on");setTimeout(()=>$("pl_nm").focus(),50);
+ bfTrack("open_plan_modal",{plan,cycle:spCycle});
+}
+document.querySelectorAll("[data-plan]").forEach(b=>b.onclick=()=>openPlanModal(b.dataset.plan));
+if($("pl_x"))$("pl_x").onclick=$("pl_c").onclick=()=>$("mod_plan").classList.remove("on");
+if($("mod_plan"))$("mod_plan").onclick=e=>{if(e.target.id==="mod_plan")$("mod_plan").classList.remove("on")};
+if($("pl_go"))$("pl_go").onclick=()=>{
+ const nm=$("pl_nm"),em=$("pl_em"),err=$("pl_err"),ok=$("pl_ok");
+ err.textContent="";ok.hidden=true;nm.removeAttribute("aria-invalid");em.removeAttribute("aria-invalid");
+ const name=nm.value.trim(),email=em.value.trim(),plan=$("pl_sel").value,cycle=$("pl_cyc").value;
+ if(name.length<2){nm.setAttribute("aria-invalid","true");err.textContent="Please enter your studio or full name (min 2 characters).";nm.focus();return}
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){em.setAttribute("aria-invalid","true");err.textContent="Please enter a valid work email address.";em.focus();return}
+ withBusy($("pl_go"),"Submitting…",async()=>{
+  try{
+   if(BACK){await api("POST","/api/leads",{plan,cycle,name,email})}
+   else{const l=ST.get("vl_notify",[]);l.push({plan,cycle,name,email,ts:Date.now()});ST.set("vl_notify",l)}
+   ok.textContent=`Request saved for ${plan} (${cycle}). We'll email ${email} with activation details.`;ok.hidden=false;
+   nm.value="";em.value="";bfTrack("submit_plan_request",{plan,cycle});
+  }catch(er){err.textContent=er.message||"Unable to submit right now. Please email praveenmanoharan.dev@gmail.com."}
+ });
+};
+
 /* ===== auth ===== */
-$("l_s").onclick=()=>{const p=$("l_p"),h=p.type==="password";p.type=h?"text":"password";$("l_s").textContent=h?"Hide":"Show"};
-function doLogin(){const m=$("l_m");if(BACK){bLogin();return}if(Date.now()<lock){m.textContent="Too many attempts. Try again in "+Math.ceil((lock-Date.now())/1000)+"s.";return}
- const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value.trim();
- if(em===DEMO_ADMIN.email&&pw===DEMO_ADMIN.password){authed=true;fails=0;m.textContent="";$("l_p").value="";nav("/app/overview")}
- else{fails++;m.textContent="Email or password is incorrect.";if(fails>=3){lock=Date.now()+20000;fails=0;m.textContent="Too many attempts. Wait 20 seconds."}}}
+$("l_s").onclick=()=>{const p=$("l_p"),h=p.type==="password";p.type=h?"text":"password";$("l_s").textContent=h?"Hide":"Show";$("l_s").setAttribute("aria-label",h?"Hide password":"Show password")};
+function validateLoginFields(){
+ const eEl=$("l_e"),pEl=$("l_p"),m=$("l_m"),em=eEl.value.trim().toLowerCase(),pw=pEl.value;
+ eEl.removeAttribute("aria-invalid");pEl.removeAttribute("aria-invalid");m.textContent="";
+ if(!em||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){eEl.setAttribute("aria-invalid","true");m.textContent="Enter a valid email address.";eEl.focus();return null}
+ if(!pw){pEl.setAttribute("aria-invalid","true");m.textContent="Enter your password.";pEl.focus();return null}
+ return {em,pw};
+}
+function doLogin(){
+ const v=validateLoginFields();if(!v)return;
+ const m=$("l_m");if(BACK){bLogin();return}
+ if(Date.now()<lock){m.textContent="Too many attempts. Try again in "+Math.ceil((lock-Date.now())/1000)+"s.";return}
+ if(v.em===DEMO_ADMIN.email&&v.pw.trim()===DEMO_ADMIN.password){authed=true;fails=0;m.textContent="";$("l_p").value="";nav("/app/overview")}
+ else{fails++;m.textContent="Email or password is incorrect.";if(fails>=3){lock=Date.now()+20000;fails=0;m.textContent="Too many attempts. Wait 20 seconds."}}
+}
 $("l_go").onclick=doLogin;["l_e","l_p"].forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()}));
 $("l_demo").onclick=()=>{$("l_e").value=DEMO_ADMIN.email;$("l_p").value=DEMO_ADMIN.password;doLogin()};
-$("lo").onclick=()=>{if(BACK)return bLogout();authed=false;toast("Signed out");nav("/")};
+$("lo").onclick=()=>{if(BACK)return withBusy($("lo"),"Signing out…",bLogout);authed=false;toast("Signed out");nav("/")};
 
 /* ===== permanent banner qr + high res generator ===== */
 function permLiveUrl(){
@@ -1331,8 +1479,8 @@ function renderPermanentBannerCard(targetId="permanentBannerCard"){
       </div>
       <div class="qrp-tip">${I.tip}<span><b>Tip:</b> Print this QR once and never change your domain afterwards. When you mark any event <b>Live</b>, guests scanning the banner open that event automatically.</span></div>
     </div></section>`;
-  $("pq_svg").onclick=downloadPermanentQrSvg;
-  $("pq_png").onclick=()=>downloadPermanentQrPng(3000);
+  $("pq_svg").onclick=()=>withBusy($("pq_svg"),"Downloading…",downloadPermanentQrSvg);
+  $("pq_png").onclick=()=>withBusy($("pq_png"),"Generating…",()=>downloadPermanentQrPng(3000));
   $("pq_copy").onclick=()=>copyTxt(liveUrl);
   const box=$("permQrBox");
   const local=(n=0)=>{
@@ -1457,7 +1605,7 @@ function startOverviewPoll(){
   if(!BACK||!authed||ovPollBusy||document.hidden||document.body.dataset.r!=="app"||!$("v_overview").classList.contains("on"))return;
   ovPollBusy=true;
   try{
-   const st=await api("GET","/api/stats");
+   const st=await api("GET","/api/stats",undefined,null,{silent:true});
    const prev=lastOvSt;lastOvSt=st;ST.set("vl_stats_cache",st);
    paintOverview(st,false);
    diffOverviewEvents(prev,st);
@@ -1484,7 +1632,7 @@ async function overview(){
    startOverviewPoll();
   }
   try{
-   const p=statsPrefetchP||api("GET","/api/stats");statsPrefetchP=null;
+   const p=statsPrefetchP||api("GET","/api/stats",undefined,null,{silent:true});statsPrefetchP=null;
    const st=await p;
    if(st){lastOvSt=st;ST.set("vl_stats_cache",st);paintOverview(st,false)}
   }catch(e){}
@@ -1528,18 +1676,28 @@ function renderEvents(){const L=$("evl");if(!events.length){L.innerHTML=`<div cl
  }).join("")}
 $("evl").onclick=e=>{if(BACK)return bEvl(e);const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="pf"){pfEvSel=i;nav("/app/proofing");return}
- const done=()=>{logA(({t:"Changed status of",e:"Ended",d:"Deleted"})[a]+" "+ev.name);saveEv();renderEvents()};
- if(a==="t"){ev.status=ev.status==="Live"?"Paused":"Live";done()}else if(a==="e")ask("End this event? Guests will no longer be able to search.",()=>{ev.status="Ended";done()});else ask("Delete this event? This cannot be undone.",()=>{events.splice(i,1);done()})};
-function openMod(){["e_n","e_d","e_v","e_f"].forEach(i=>$(i).value="");$("e_c").selectedIndex=0;$("e_s").value="s";$("e_fw").hidden=true;$("mod").classList.add("on");setTimeout(()=>$("e_n").focus(),50)}
+ if(a==="fb"){openFeedbackModal(ev);return}
+ const done=()=>{logA(({t:"Changed status of",golive:"Went live with",e:"Ended",d:"Deleted"})[a]+" "+ev.name);saveEv();renderEvents()};
+ if(a==="golive")ask(`Make "${ev.name}" Live?`,()=>{events.forEach(x=>{if(x.status==="Live")x.status="Paused"});ev.status="Live";done()});
+ else if(a==="t"){ev.status=ev.status==="Live"?"Paused":"Live";done()}else if(a==="e")ask("End this event? Guests will no longer be able to search.",()=>{ev.status="Ended";done()});else ask("Delete this event? This cannot be undone.",()=>{events.splice(i,1);done()})};
+function openMod(){["e_n","e_d","e_v","e_f"].forEach(i=>{$(i).value="";$(i).removeAttribute("aria-invalid")});if($("e_err"))$("e_err").textContent="";$("e_c").selectedIndex=0;$("e_s").value="s";$("e_fw").hidden=true;$("mod").classList.add("on");setTimeout(()=>$("e_n").focus(),50)}
 $("ne").onclick=openMod;$("e_x").onclick=()=>$("mod").classList.remove("on");
 $("mod").onclick=e=>{if(e.target.id==="mod")$("mod").classList.remove("on")};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("mod").classList.remove("on");$("cf").classList.remove("on");if($("mod_fb"))$("mod_fb").classList.remove("on");closeDrw()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("mod").classList.remove("on");$("cf").classList.remove("on");if($("mod_fb"))$("mod_fb").classList.remove("on");if($("mod_plan"))$("mod_plan").classList.remove("on");closeDrw()}});
 $("cf_n").onclick=()=>$("cf").classList.remove("on");$("cf_y").onclick=()=>{$("cf").classList.remove("on");cfcb&&cfcb()};
 if($("fb_x"))$("fb_x").onclick=()=>$("mod_fb").classList.remove("on");
 if($("mod_fb"))$("mod_fb").onclick=e=>{if(e.target.id==="mod_fb")$("mod_fb").classList.remove("on")};
 $("e_s").onchange=e=>$("e_fw").hidden=e.target.value!=="m";
 $("e_n").addEventListener("keydown",e=>{if(e.key==="Enter")$("e_go").click()});
-$("e_go").onclick=()=>{if(BACK)return bCreate();if(!$("e_n").value.trim()){toast("Enter an event name");$("e_n").focus();return}const m=$("e_s").value==="m";events.unshift({name:$("e_n").value.trim(),cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:m,fns:m?$("e_f").value.split(",").map(s=>s.trim()).filter(Boolean):[],status:"Draft",token:tok(),revoked:false});saveEv();$("mod").classList.remove("on");toast("Event created");logA("Created event "+events[0].name);renderEvents()};
+function validateEventForm(){
+ const nEl=$("e_n"),fEl=$("e_f"),err=$("e_err");
+ nEl.removeAttribute("aria-invalid");fEl.removeAttribute("aria-invalid");if(err)err.textContent="";
+ const n=nEl.value.trim(),m=$("e_s").value==="m",fns=m?fEl.value.split(",").map(s=>s.trim()).filter(Boolean):[];
+ if(!n){nEl.setAttribute("aria-invalid","true");if(err)err.textContent="Please enter an event name.";nEl.focus();return null}
+ if(m&&!fns.length){fEl.setAttribute("aria-invalid","true");if(err)err.textContent="Enter at least one function name (e.g. Haldi, Reception).";fEl.focus();return null}
+ return {n,m,fns};
+}
+$("e_go").onclick=()=>{const v=validateEventForm();if(!v)return;if(BACK)return bCreate(v);events.unshift({name:v.n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:v.m,fns:v.fns,status:"Draft",token:tok(),revoked:false});saveEv();$("mod").classList.remove("on");toast("Event created");logA("Created event "+events[0].name);renderEvents()};
 
 /* ===== guest page settings + contact ===== */
 const GF={g_n:["event","name"],g_d:["event","date"],g_q:["event","downloadQuality"],g_s:["event","strictness"],c_n:["contact","name"],c_p:["contact","phone"],c_w:["contact","whatsapp"],c_m:["contact","email"],c_i:["contact","instagram"],c_x:["contact","website"]};
@@ -1606,7 +1764,7 @@ addEventListener("scroll",()=>{const h=document.documentElement;prog.style.width
 const spot=document.createElement("div");spot.id="spot";document.body.appendChild(spot);
 let mx=0,my=0,mq=false;
 addEventListener("mousemove",e=>{mx=e.clientX;my=e.clientY;if(mq)return;mq=true;requestAnimationFrame(()=>{mq=false;spot.style.transform=`translate(${mx}px,${my}px) translate(-50%,-50%)`;const c=document.querySelector(".col");if(c){c.style.setProperty("--mx",((mx/innerWidth-.5)*2).toFixed(2));c.style.setProperty("--my",((my/innerHeight-.5)*2).toFixed(2))}})},{passive:true});
-document.addEventListener("click",e=>{const q=e.target.closest(".fqb");if(q)q.parentElement.classList.toggle("open")});
+document.addEventListener("click",e=>{const q=e.target.closest(".fqb");if(q){const open=q.parentElement.classList.toggle("open");q.setAttribute("aria-expanded",String(open))}});
 const po=new IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle("paused",!x.isIntersecting)),{rootMargin:"120px"});
 document.querySelectorAll("#p_home>section,#p_home>footer,#p_pricing section").forEach(e=>po.observe(e));
 
@@ -1614,51 +1772,73 @@ document.querySelectorAll("#p_home>section,#p_home>footer,#p_pricing section").f
 let BACK=false,GUEST_ORIGIN=location.origin,SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
 const XH={"X-Requested-With":"blueflame"},FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 const fmtB=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e3?Math.round(n/1e3)+" KB":n+" B";
-async function api(m,p,b,raw){const o={method:m,credentials:"same-origin",headers:{...XH}};if(raw){o.body=raw.body;Object.assign(o.headers,raw.headers)}else if(b!==undefined){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(b)}
- const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
- if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;throw er}return j}
+async function api(m,p,b,raw,opts){
+ opts=opts||{};const silent=!!opts.silent,ms=opts.timeout||20000;
+ const ac=typeof AbortController!=="undefined"?new AbortController():null;
+ const timer=ac?setTimeout(()=>ac.abort(),ms):null;
+ const o={method:m,credentials:"same-origin",headers:{...XH},signal:ac?ac.signal:undefined};
+ if(raw){o.body=raw.body;Object.assign(o.headers,raw.headers)}else if(b!==undefined){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(b)}
+ if(!silent)netStart();
+ try{
+  const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;throw er}
+  return j;
+ }catch(err){
+  if(err&&err.name==="AbortError")throw new Error("Request timed out. Check your connection and try again.");
+  throw err;
+ }finally{if(timer)clearTimeout(timer);if(!silent)netEnd()}
+}
 async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;events=r.events;ST.set("vl_events_cache",events)}
-async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats").catch(()=>null);await Promise.all([loadEvents(),api("GET","/api/settings").then(r=>{SET=r.settings||{}}).catch(()=>{})])}
-async function bLogin(){const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
- try{await api("POST","/api/auth/login",{email:em,password:pw});authed=true;ST.set("vl_authed",true);$("l_p").value="";const p=afterLogin();nav("/app/overview");await p;if(document.body.dataset.r==="app")route()}
- catch(er){m.textContent=er.status===429?"Too many attempts. Try again in a few minutes.":er.status===403?"Access denied: Invalid admin email.":er.status===401?"Email or password is incorrect.":"Could not reach the server."}}
+async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})])}
+async function bLogin(){
+ const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
+ return withBusy($("l_go"),"Signing in…",async()=>{
+  try{await api("POST","/api/auth/login",{email:em,password:pw});authed=true;ST.set("vl_authed",true);$("l_p").value="";const p=afterLogin();nav("/app/overview");await p;if(document.body.dataset.r==="app")route()}
+  catch(er){m.textContent=er.status===429?"Too many attempts. Try again in a few minutes.":er.status===403?"Access denied: Invalid admin email.":er.status===401?"Email or password is incorrect.":(er.message||"Could not reach the server.")}
+ });
+}
 async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){}authed=false;events=[];lastOvSt=null;ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
 /* events + QR */
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="pf"){pfEvSel=i;nav("/app/proofing");return}
  if(a==="fb"){openFeedbackModal(ev);return}
- const run=async f=>{try{await f();await loadEvents();renderEvents()}catch(er){toast(er.message)}};
+ const run=(btn,lbl,f)=>withBusy(btn,lbl,async()=>{try{await f();await loadEvents();renderEvents()}catch(er){toast(er.message)}});
  if(a==="golive")ask(T(
    `Make "${ev.name}" Live? Going live will end any other live event so the permanent studio banner QR automatically points to this one.`,
    `"${ev.name}" நிகழ்வை நேரலை செய்யவா? பேனர் QR இந்த நிகழ்விற்கு மாறுவதற்காக தற்போது நேரலையிலுள்ள நிகழ்வு முடித்து வைக்கப்படும்.`
- ),()=>run(async()=>{
+ ),()=>run(b,"Going live…",async()=>{
    await api("POST","/api/events/"+ev.id+"/go-live",{exclusive:true});
    logA("Went live with "+ev.name);
    toast(T(`"${ev.name}" is now LIVE!`,`"${ev.name}" நேரலையில் உள்ளது!`));
  }));
- else if(a==="t")run(async()=>{await api("PATCH","/api/events/"+ev.id,{status:ev.status==="Live"?"Paused":"Live"});logA("Changed status of "+ev.name)});
- else if(a==="e")ask(T(`End event "${ev.name}"? Guests will no longer be able to search.`,`"${ev.name}" நிகழ்வை முடிக்கவா? பேனர் QR மற்றும் தேடல்கள் நிறுத்தப்படும்.`),()=>run(async()=>{await api("POST","/api/events/"+ev.id+"/end");logA("Ended "+ev.name);toast("Event ended.")}));
- else ask("Delete this event and all its photos from the server? Your camera originals are not touched.",()=>run(async()=>{await api("DELETE","/api/events/"+ev.id);logA("Deleted "+ev.name)}));
+ else if(a==="t")run(b,"Updating…",async()=>{await api("PATCH","/api/events/"+ev.id,{status:ev.status==="Live"?"Paused":"Live"});logA("Changed status of "+ev.name)});
+ else if(a==="e")ask(T(`End event "${ev.name}"? Guests will no longer be able to search.`,`"${ev.name}" நிகழ்வை முடிக்கவா? பேனர் QR மற்றும் தேடல்கள் நிறுத்தப்படும்.`),()=>run(b,"Ending…",async()=>{await api("POST","/api/events/"+ev.id+"/end");logA("Ended "+ev.name);toast("Event ended.")}));
+ else ask("Delete this event and all its photos from the server? Your camera originals are not touched.",()=>run(b,"Deleting…",async()=>{await api("DELETE","/api/events/"+ev.id);logA("Deleted "+ev.name)}));
 }
-async function bCreate(){const n=$("e_n").value.trim();if(!n){toast("Enter an event name");$("e_n").focus();return}const m=$("e_s").value==="m";
- try{await api("POST","/api/events",{name:n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:m,fns:m?$("e_f").value.split(",").map(x=>x.trim()).filter(Boolean):[]});await loadEvents();$("mod").classList.remove("on");toast("Event created. Press Go live when ready.");logA("Created event "+n);renderEvents()}catch(er){toast(er.message)}}
+async function bCreate(v){
+ const d=v||validateEventForm();if(!d)return;
+ return withBusy($("e_go"),"Creating…",async()=>{
+  try{await api("POST","/api/events",{name:d.n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:d.m,fns:d.fns});await loadEvents();$("mod").classList.remove("on");toast("Event created. Press Go live when ready.");logA("Created event "+d.n);renderEvents()}
+  catch(er){if($("e_err"))$("e_err").textContent=er.message;toast(er.message)}
+ });
+}
 async function bQr(e){const b=e.target.closest("[data-q]");if(!b)return;const i=+b.dataset.i,ev=events[i],q=b.dataset.q;
- const run=async f=>{try{await f();await loadEvents();qsel=i;renderQR()}catch(er){toast(er.message)}};
+ const run=(btn,lbl,f)=>withBusy(btn,lbl,async()=>{try{await f();await loadEvents();qsel=i;renderQR()}catch(er){toast(er.message)}});
  if(q==="s"){qsel=i;renderQR()}
  else if(q==="c"){const u=base()+ev.token;(navigator.clipboard?navigator.clipboard.writeText(u):Promise.reject()).then(()=>toast("Link copied"),()=>toast(u))}
- else if(q==="r")ask("Revoke this link? It stops working immediately.",()=>run(async()=>{await api("POST","/api/events/"+ev.id+"/revoke");logA("Revoked link: "+ev.name);toast("Link revoked")}));
- else run(async()=>{await api("POST","/api/events/"+ev.id+"/regen-token");logA("Regenerated link: "+ev.name);toast("New link generated. The old one no longer works.")})}
+ else if(q==="r")ask("Revoke this link? It stops working immediately.",()=>run(b,"Revoking…",async()=>{await api("POST","/api/events/"+ev.id+"/revoke");logA("Revoked link: "+ev.name);toast("Link revoked")}));
+ else run(b,"Updating…",async()=>{await api("POST","/api/events/"+ev.id+"/regen-token");logA("Regenerated link: "+ev.name);toast("New link generated. The old one no longer works.")})}
 
 /* ===== Album Proofing ===== */
 let pfEvSel = 0, curProofingData = null;
 async function renderProofing() {
   const sel = $("pf_ev");
   if (!events.length) {
-    if (BACK) await loadEvents();
+    if (BACK) await loadEvents().catch(() => {});
   }
   if (!events.length) {
     $("pf_ev").innerHTML = "";
-    toast("Create an event first");
+    $("pf_photo_grid").innerHTML = '<div class="lg soft empty"><h3 class="pf">Create an event first</h3><p>Album proofing requires at least one event.</p><button type="button" class="gb pr" data-go="events">Create event</button></div>';
     return;
   }
   if (pfEvSel >= events.length) pfEvSel = 0;
@@ -1670,11 +1850,18 @@ async function renderProofing() {
 async function loadProofingData() {
   const ev = events[pfEvSel];
   if (!ev) return;
+  const grid = $("pf_photo_grid");
+  if ($("pf_err")) $("pf_err").textContent = "";
+  if (!curProofingData || curProofingData._eid !== ev.id) {
+    grid.innerHTML = spinHtml("Loading album selection…");
+  }
 
   try {
-    const pfData = await api("GET", "/api/events/" + ev.id + "/proofing");
-    const expData = await api("GET", "/api/events/" + ev.id + "/proofing/export");
-    curProofingData = { ...pfData, ...expData };
+    const [pfData, expData] = await Promise.all([
+      api("GET", "/api/events/" + ev.id + "/proofing"),
+      api("GET", "/api/events/" + ev.id + "/proofing/export")
+    ]);
+    curProofingData = { ...pfData, ...expData, _eid: ev.id };
 
     const pf = pfData.proofing || {};
     $("pf_target_input").value = pf.targetCount || 100;
@@ -1684,12 +1871,10 @@ async function loadProofingData() {
     $("pf_allow_extras").checked = pf.allowExtras !== false;
     $("pf_enabled").checked = pf.enabled !== false;
 
-    // Status badge
     const badge = $("pf_status_badge");
     badge.textContent = pf.status === "submitted" ? "Submitted ✓" : pf.status === "approved" ? "Approved ✓" : "Active";
     badge.className = "tag " + (pf.status === "submitted" ? "ez" : pf.status === "approved" ? "rc" : "");
 
-    // KPIs
     $("pf_sel_count").textContent = pfData.selectedCount || 0;
     $("pf_target_count").textContent = pf.targetCount || 100;
     const pct = Math.round(((pfData.selectedCount || 0) / (pf.targetCount || 100)) * 100);
@@ -1698,11 +1883,9 @@ async function loadProofingData() {
     $("pf_submitted_at").textContent = pf.submittedAt ? new Date(pf.submittedAt).toLocaleString() : "Selection in progress";
     $("pf_total_photos").textContent = pfData.totalPhotos || 0;
 
-    // Lightroom & Export
     $("pf_lr_query").value = expData.lightroomQuery || "";
     $("pf_dl_zip").href = "/api/events/" + ev.id + "/proofing/zip";
 
-    // Client Notes
     if (expData.clientNotes) {
       $("pf_notes_box").style.display = "block";
       $("pf_client_notes_text").textContent = expData.clientNotes;
@@ -1710,11 +1893,8 @@ async function loadProofingData() {
       $("pf_notes_box").style.display = "none";
     }
 
-    // Grid Title
     $("pf_grid_title").textContent = `Selected Photos (${(expData.photos || []).length})`;
 
-    // Selected Grid
-    const grid = $("pf_photo_grid");
     if (!expData.photos || !expData.photos.length) {
       grid.innerHTML = '<div class="lg soft empty"><h3 class="pf">No photos selected yet</h3><p>Once client selects photos on their phone, they will appear here in real-time.</p></div>';
     } else {
@@ -1727,6 +1907,9 @@ async function loadProofingData() {
       `).join("");
     }
   } catch (err) {
+    grid.innerHTML = errHtml(err.message, "pf_retry_btn");
+    const rb = $("pf_retry_btn");
+    if (rb) rb.onclick = () => loadProofingData();
     toast(err.message);
   }
 }
@@ -1739,37 +1922,75 @@ $("pf_ev").onchange = e => {
 $("pf_save_settings").onclick = async () => {
   const ev = events[pfEvSel];
   if (!ev) return;
-  const targetCount = parseInt($("pf_target_input").value, 10) || 100;
-  const pin = $("pf_pin_input").value.trim();
+  const errEl = $("pf_err");
+  const tEl = $("pf_target_input"), pinEl = $("pf_pin_input"), phEl = $("pf_client_phone");
+  [tEl, pinEl, phEl].forEach(x => x.removeAttribute("aria-invalid"));
+  if (errEl) errEl.textContent = "";
+
+  const targetCount = parseInt(tEl.value, 10);
+  const pin = pinEl.value.trim();
   const clientName = $("pf_client_name").value.trim();
-  const clientPhone = $("pf_client_phone").value.trim();
+  const clientPhone = phEl.value.trim();
   const allowExtras = $("pf_allow_extras").checked;
   const enabled = $("pf_enabled").checked;
 
-  try {
-    await api("PUT", "/api/events/" + ev.id + "/proofing", {
-      targetCount, pin, clientName, clientPhone, allowExtras, enabled
-    });
-    toast("Proofing settings saved");
-    await loadProofingData();
-  } catch (e) {
-    toast(e.message);
+  if (!Number.isFinite(targetCount) || targetCount < 1 || targetCount > 1000) {
+    tEl.setAttribute("aria-invalid", "true");
+    if (errEl) errEl.textContent = "Target photo count must be between 1 and 1000.";
+    tEl.focus();
+    return;
   }
+  if (pin && pin.length < 4) {
+    pinEl.setAttribute("aria-invalid", "true");
+    if (errEl) errEl.textContent = "Gallery PIN must be at least 4 characters (or leave empty).";
+    pinEl.focus();
+    return;
+  }
+  if (clientPhone && clientPhone.replace(/\D/g, "").length < 7) {
+    phEl.setAttribute("aria-invalid", "true");
+    if (errEl) errEl.textContent = "Enter a valid phone number with country code (or leave empty).";
+    phEl.focus();
+    return;
+  }
+
+  return withBusy($("pf_save_settings"), "Saving…", async () => {
+    try {
+      await api("PUT", "/api/events/" + ev.id + "/proofing", {
+        targetCount, pin, clientName, clientPhone, allowExtras, enabled
+      });
+      toast("Proofing settings saved");
+      await loadProofingData();
+    } catch (e) {
+      if (errEl) errEl.textContent = e.message;
+      toast(e.message);
+    }
+  });
 };
 
 $("pf_reopen_btn").onclick = () => {
   const ev = events[pfEvSel];
   if (!ev) return;
-  ask("Reopen album selection for client? This allows them to change their chosen photos.", async () => {
-    try {
-      await api("POST", "/api/events/" + ev.id + "/proofing/reset", {});
-      toast("Album selection reopened for client");
-      await loadProofingData();
-    } catch (e) {
-      toast(e.message);
-    }
-  });
+  ask("Reopen album selection for client? This allows them to change their chosen photos.", () =>
+    withBusy($("pf_reopen_btn"), "Reopening…", async () => {
+      try {
+        await api("POST", "/api/events/" + ev.id + "/proofing/reset", {});
+        toast("Album selection reopened for client");
+        await loadProofingData();
+      } catch (e) {
+        toast(e.message);
+      }
+    })
+  );
 };
+
+if ($("pf_dl_zip")) {
+  $("pf_dl_zip").onclick = e => {
+    if (!curProofingData || !curProofingData.photos || !curProofingData.photos.length) {
+      e.preventDefault();
+      toast("No photos selected yet");
+    }
+  };
+}
 
 $("pf_copy_btn").onclick = () => {
   const ev = events[pfEvSel];
@@ -1852,7 +2073,15 @@ $("pf_qr_btn").onclick = () => {
 function bGuestFields(){const g=(events[gsel]||{}).guest;if(!g)return;const c={event:g,contact:g.contact};for(const k in GF)$(k).value=c[GF[k][0]][GF[k][1]]||"";$("g_w").checked=!!g.watermark;pv()}
 function bLoadGuest(){$("g_evw").hidden=false;if(!events.length){$("g_ev").innerHTML="";toast("Create an event first");return}if(gsel>=events.length)gsel=0;$("g_ev").innerHTML=events.map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join("");$("g_ev").value=gsel;bGuestFields()}
 $("g_ev").onchange=e=>{gsel=+e.target.value;bGuestFields()};
-async function bSaveGuest(){const ev=events[gsel];if(!ev){toast("Create an event first");return}try{await api("PUT","/api/events/"+ev.id+"/guest",read());await loadEvents();logA("Saved guest page settings for "+ev.name);toast("Saved. Guests see this right away.")}catch(er){toast(er.message)}}
+async function bSaveGuest(){
+ const ev=events[gsel];if(!ev){toast("Create an event first");return}
+ const err=$("g_err"),gn=$("g_n"),cm=$("c_m"),cx=$("c_x");
+ [gn,cm,cx].forEach(x=>x.removeAttribute("aria-invalid"));if(err)err.textContent="";
+ if(!gn.value.trim()){gn.setAttribute("aria-invalid","true");if(err)err.textContent="Event name is required.";gn.focus();return}
+ if(cm.value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cm.value.trim())){cm.setAttribute("aria-invalid","true");if(err)err.textContent="Enter a valid contact email.";cm.focus();return}
+ if(cx.value.trim()&&!/^https?:\/\/\S+/i.test(cx.value.trim())){cx.setAttribute("aria-invalid","true");if(err)err.textContent="Website URL must start with http:// or https://";cx.focus();return}
+ return withBusy($("gs"),"Saving…",async()=>{try{await api("PUT","/api/events/"+ev.id+"/guest",read());await loadEvents();logA("Saved guest page settings for "+ev.name);toast("Saved. Guests see this right away.")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
+}
 /* face detection runs in the browser; only 128-number codes reach the server */
 function loadFace(){if(window.faceapi&&faceapi.nets.tinyFaceDetector.isLoaded&&faceapi.nets.faceLandmark68Net.isLoaded&&faceapi.nets.faceRecognitionNet.isLoaded)return Promise.resolve();
  return FP||(FP=(async()=>{if(!window.faceapi)await new Promise((ok,no)=>{const x=document.createElement("script");x.src=HEALTH.lib?"/vendor/face-api.js":FACE_JS;x.onload=ok;x.onerror=()=>no(new Error("face library failed to load"));document.head.appendChild(x)});
@@ -1864,17 +2093,20 @@ const tb=(c,q)=>new Promise(r=>c.toBlob(r,"image/jpeg",q));
 async function prepare(f){const bm=await createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(f));const web=fit(bm,1600),th=fit(bm,480);bm.close();return{canvas:web,web:await tb(web,.84),thumb:await tb(th,.8)}}
 const rawPost=(p,blob)=>fetch(p,{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream"},body:blob});
 /* photos */
+let phLoadedEid=null;
 async function bPhotos(){setTimeout(()=>loadFace().catch(()=>{}),800);const sel=$("ph_ev");$("ph_evw").hidden=false;
- if(!events.length){sel.innerHTML="";$("phc").textContent="";$("phg").innerHTML='<div class="lg soft empty"><h3 class="pf">Create an event first</h3><p>Photos belong to an event.</p><button class="gb pr" data-go="events">Create event</button></div>';return}
+ if(!events.length){sel.innerHTML="";$("phc").textContent="";$("phg").innerHTML='<div class="lg soft empty"><h3 class="pf">Create an event first</h3><p>Photos belong to an event.</p><button type="button" class="gb pr" data-go="events">Create event</button></div>';return}
  if(pev>=events.length)pev=0;sel.innerHTML=events.map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join("");sel.value=pev;
- try{phs=(await api("GET","/api/events/"+events[pev].id+"/photos")).photos}catch(er){toast(er.message);return}
+ const ev=events[pev];
+ if(phLoadedEid!==ev.id||!phs.length)$("phg").innerHTML=spinHtml("Loading event photos…");
+ try{phs=(await api("GET","/api/events/"+ev.id+"/photos")).photos;phLoadedEid=ev.id}catch(er){$("phg").innerHTML=errHtml(er.message,"ph_retry_btn");const rb=$("ph_retry_btn");if(rb)rb.onclick=bPhotos;toast(er.message);return}
  const L=phs.filter(p=>pf==="all"||p.priv);$("phc").textContent=phs.length+" photos · "+phs.filter(p=>p.priv).length+" private · "+phs.filter(p=>p.faces===null).length+" not indexed";
  $("ph_f").classList.toggle("pr",pf==="all");$("ph_p").classList.toggle("pr",pf==="priv");
- $("phg").innerHTML=L.slice(0,pgN).map(p=>{const i=phs.indexOf(p),fc=p.blocked?"BLOCKED":p.faces===null?"NOT INDEXED":p.faces+(p.faces===1?" FACE":" FACES");return `<figure class="pi${p.priv?" pvt":""}"><img alt="${esc(p.name)}" loading="lazy" src="/api/photos/${p.id}/${p.thumb?"thumb":"file"}"><span class="tag bd">${p.src?esc(p.src.toUpperCase())+" · ":""}${fc}${p.priv?" · PRIVATE":""}</span><div class="pa"><button class="gb" data-p="v" data-i="${i}">${p.priv?"Make public":"Private"}</button><button class="gb" data-p="d" data-i="${i}">Remove</button></div></figure>`}).join("")||'<div class="lg soft empty">No photos here yet.</div>';$("ph_mw").innerHTML=L.length>pgN?`<button class="gb" id="ph_more">Show more (${L.length-pgN} left)</button>`:"";const mb=$("ph_more");if(mb)mb.onclick=()=>{pgN+=150;bPhotos()}}
+ $("phg").innerHTML=L.slice(0,pgN).map(p=>{const i=phs.indexOf(p),fc=p.blocked?"BLOCKED":p.faces===null?"NOT INDEXED":p.faces+(p.faces===1?" FACE":" FACES");return `<figure class="pi${p.priv?" pvt":""}"><img alt="${esc(p.name)}" loading="lazy" src="/api/photos/${p.id}/${p.thumb?"thumb":"file"}"><span class="tag bd">${p.src?esc(p.src.toUpperCase())+" · ":""}${fc}${p.priv?" · PRIVATE":""}</span><div class="pa"><button type="button" class="gb" data-p="v" data-i="${i}">${p.priv?"Make public":"Private"}</button><button type="button" class="gb" data-p="d" data-i="${i}">Remove</button></div></figure>`}).join("")||'<div class="lg soft empty">No photos here yet.</div>';$("ph_mw").innerHTML=L.length>pgN?`<button type="button" class="gb" id="ph_more">Show more (${L.length-pgN} left)</button>`:"";const mb=$("ph_more");if(mb)mb.onclick=()=>{pgN+=150;bPhotos()}}
 $("ph_ev").onchange=e=>{pev=+e.target.value;pgN=150;bPhotos()};
 async function bPhg(e){const b=e.target.closest("[data-p]");if(!b)return;const p=phs[+b.dataset.i];
- if(b.dataset.p==="v"){try{await api("PATCH","/api/photos/"+p.id,{priv:!p.priv});bPhotos()}catch(er){toast(er.message)}}
- else ask("Remove this photo from the server? Your camera original is not touched.",async()=>{try{await api("DELETE","/api/photos/"+p.id);logA("Removed a photo from "+events[pev].name);bPhotos()}catch(er){toast(er.message)}})}
+ if(b.dataset.p==="v"){return withBusy(b,"Updating…",async()=>{try{await api("PATCH","/api/photos/"+p.id,{priv:!p.priv});bPhotos()}catch(er){toast(er.message)}})}
+ else ask("Remove this photo from the server? Your camera original is not touched.",()=>withBusy(b,"Removing…",async()=>{try{await api("DELETE","/api/photos/"+p.id);logA("Removed a photo from "+events[pev].name);bPhotos()}catch(er){toast(er.message)}}))}
 const lockDet=f=>{const q=DQ.then(f);DQ=q.catch(()=>{});return q};
 const pool=async(arr,n,f)=>{const out=new Array(arr.length);let i=0;await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{while(i<arr.length){const j=i++;out[j]=await f(arr[j],j)}}));return out};
 async function sha256(f){if(!(window.crypto&&crypto.subtle))return null;try{return[...new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
@@ -1905,7 +2137,7 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
    catch(er){st("Failed: "+er.message)}})}
  finally{holdFlame(-1)}
  toast(n+" uploaded"+(dup?", "+dup+" duplicate"+(dup>1?"s":"")+" skipped":"")+(no?". Not indexed: check your internet, then press Index.":""));if(n)logA("Added "+n+" photo(s) to "+ev.name);bPhotos()}
-async function bIndexAll(){holdFlame(1);try{await bIdx()}finally{holdFlame(-1)}}
+async function bIndexAll(){return withBusy($("ph_ix"),"Indexing…",async()=>{holdFlame(1);try{await bIdx()}finally{holdFlame(-1)}})}
 async function bIdx(){const todo=phs.filter(p=>p.faces===null),fm=$("ph_fm");if(!todo.length){toast("All photos are already indexed");return}fm.textContent="Loading face model…";
  try{await loadFace()}catch(er){fm.textContent="Face model could not load. Check your internet connection.";return}let n=0;
  for(const p of todo){fm.textContent=`Indexing ${++n} of ${todo.length}…`;try{const bm=await createImageBitmap(await(await fetch("/api/photos/"+p.id+"/"+(p.web?"web":"file"))).blob());const c=fit(bm,1600);bm.close();await api("POST","/api/photos/"+p.id+"/faces",{faces:await detectFaces(c)})}catch(er){}}
@@ -1923,7 +2155,7 @@ async function ingestOne(p){holdFlame(1);try{setTag("Indexing…");const blob=aw
   if(fc)await api("POST","/api/photos/"+p.id+"/faces",{faces:fc});FL.forEach(f=>f.act("Added 1 photo(s) from a camera"))}
  catch(e){ingFail.set(p.id,Date.now()+60000)}finally{holdFlame(-1)}}
 async function ingestTick(){if(!BACK||!authed||!LIVEI||ingBusy)return;ingBusy=true;let any=false;
- try{for(const ev of events){if(ev.status==="Ended")continue;const pend=(await api("GET","/api/events/"+ev.id+"/pending")).photos.filter(x=>!(ingFail.get(x.id)>Date.now()));
+ try{for(const ev of events){if(ev.status==="Ended")continue;const pend=(await api("GET","/api/events/"+ev.id+"/pending",undefined,null,{silent:true})).photos.filter(x=>!(ingFail.get(x.id)>Date.now()));
    for(const p of pend.slice(0,6)){any=true;await ingestOne(p)}}}catch(e){}
  ingBusy=false;if(any||$("hdtag").textContent==="Indexing…")setTag(LIVEI?"Connected · Live ingest":"Connected");if(any&&document.body.dataset.r==="app"&&$("v_photos").classList.contains("on"))bPhotos()}
 function startIngest(){if(!ingTimer)ingTimer=setInterval(ingestTick,2500);setTag(LIVEI?"Connected · Live ingest":"Connected")}
@@ -1931,16 +2163,20 @@ $("ph_live").checked=LIVEI;$("ph_live").onchange=e=>{LIVEI=e.target.checked;ST.s
 /* camera uploader tokens */
 async function bTokens(){$("tkc").hidden=false;let ts=[];try{ts=(await api("GET","/api/auth/tokens")).tokens}catch(e){}
  $("tk_list").innerHTML=ts.map(t=>`<li><b>${esc(t.label)}</b><span>${t.used?"last used "+new Date(t.used).toLocaleString():"never used"} · <a href="#" data-tk="${t.id}">Revoke</a></span></li>`).join("")||"<li>No tokens yet.</li>"}
-$("tk_new").onclick=async()=>{try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});const ev=events.find(e=>e.status==="Live")||events[0],nm=ev?ev.name:"Event name",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}" --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
-  $("tk_out").innerHTML=`<div class="lg soft" style="padding:14px 16px;border-radius:18px"><p style="margin:0 0 8px;font-size:13px;color:var(--ink2)">Copy this now. The token is shown only once. Change the folder paths to where Canon and Sony software save photos.</p><code style="display:block;font-size:12px;overflow-wrap:anywhere;margin-bottom:10px">${esc(cmd)}</code><button class="gb sm pr" id="tk_cp">Copy command</button></div>`;
-  $("tk_cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>toast("Command copied"),()=>toast("Select and copy the command"))};$("tk_l").value="";bTokens()}catch(er){toast(er.message)}};
+$("tk_new").onclick=()=>withBusy($("tk_new"),"Creating…",async()=>{try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});const ev=events.find(e=>e.status==="Live")||events[0],nm=ev?ev.name:"Event name",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}" --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
+  $("tk_out").innerHTML=`<div class="lg soft" style="padding:14px 16px;border-radius:18px"><p style="margin:0 0 8px;font-size:13px;color:var(--ink2)">Copy this now. The token is shown only once. Change the folder paths to where Canon and Sony software save photos.</p><code style="display:block;font-size:12px;overflow-wrap:anywhere;margin-bottom:10px">${esc(cmd)}</code><button type="button" class="gb sm pr" id="tk_cp">Copy command</button></div>`;
+  $("tk_cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>toast("Command copied"),()=>toast("Select and copy the command"))};$("tk_l").value="";bTokens()}catch(er){toast(er.message)}});
 $("tk_list").onclick=async e=>{const b=e.target.closest("[data-tk]");if(!b)return;e.preventDefault();ask("Revoke this token? The laptop using it stops uploading.",async()=>{try{await api("DELETE","/api/auth/tokens/"+b.dataset.tk);bTokens()}catch(er){toast(er.message)}})};
 /* moderation, downloads, settings */
-async function bMod(){try{repsB=(await api("GET","/api/reports")).reports}catch(er){toast(er.message);return}
- $("modl").innerHTML=repsB.length?repsB.map((r,i)=>`<div class="lg soft ev"><img class="th" style="width:88px;height:88px" alt="" src="/api/photos/${r.pid}/thumb"><div><h3 class="pf">${esc(r.type)}</h3><p>${esc(r.event)} · ${new Date(r.created).toLocaleString()}</p></div><span class="tag">${r.status}</span>${r.status==="Open"?`<div class="row"><button class="gb sm pr" data-m="b" data-i="${i}">Block from matching</button><button class="gb sm" data-m="r" data-i="${i}">Reject</button></div>`:""}</div>`).join(""):'<div class="lg soft empty"><h3 class="pf">No reports</h3><p>When a guest taps "This isn\'t me" it appears here.</p></div>';
+async function bMod(){
+ if(!$("modl").innerHTML)$("modl").innerHTML=spinHtml("Loading moderation reports…");
+ try{repsB=(await api("GET","/api/reports")).reports}catch(er){$("modl").innerHTML=errHtml(er.message,"mod_retry_btn");const rb=$("mod_retry_btn");if(rb)rb.onclick=bMod;toast(er.message);return}
+ $("modl").innerHTML=repsB.length?repsB.map((r,i)=>`<div class="lg soft ev"><img class="th" style="width:88px;height:88px" alt="" src="/api/photos/${r.pid}/thumb"><div><h3 class="pf">${esc(r.type)}</h3><p>${esc(r.event)} · ${new Date(r.created).toLocaleString()}</p></div><span class="tag">${r.status}</span>${r.status==="Open"?`<div class="row"><button type="button" class="gb sm pr" data-m="b" data-i="${i}">Block from matching</button><button type="button" class="gb sm" data-m="r" data-i="${i}">Reject</button></div>`:""}</div>`).join(""):'<div class="lg soft empty"><h3 class="pf">No reports</h3><p>When a guest taps "This isn\'t me" it appears here.</p></div>';
  $("mlog").innerHTML=repsB.filter(r=>r.status!=="Open").slice(0,20).map(r=>`<li>${esc(r.status)}: ${esc(r.type)} · ${new Date(r.at).toLocaleString()}</li>`).join("")||"<li>No actions yet.</li>"}
-async function bModAct(e){const b=e.target.closest("[data-m]");if(!b)return;const r=repsB[+b.dataset.i],k=b.dataset.m==="b";try{await api("POST","/api/reports/"+r.id+"/resolve",{action:k?"block":"reject"});logA((k?"Blocked from matching: ":"Rejected: ")+r.type);bMod()}catch(er){toast(er.message)}}
-async function bDl(){let s;try{s=await api("GET","/api/stats")}catch(er){toast(er.message);return}
+async function bModAct(e){const b=e.target.closest("[data-m]");if(!b)return;const r=repsB[+b.dataset.i],k=b.dataset.m==="b";return withBusy(b,"Updating…",async()=>{try{await api("POST","/api/reports/"+r.id+"/resolve",{action:k?"block":"reject"});logA((k?"Blocked from matching: ":"Rejected: ")+r.type);bMod()}catch(er){toast(er.message)}})}
+async function bDl(){
+ if(!$("dlk").innerHTML)$("dtb").innerHTML=`<li>${spinHtml("Loading download statistics…")}</li>`;
+ let s;try{s=await api("GET","/api/stats")}catch(er){$("dtb").innerHTML=`<li>${errHtml(er.message,"dl_retry_btn")}</li>`;const rb=$("dl_retry_btn");if(rb)rb.onclick=bDl;toast(er.message);return}
  $("dlk").innerHTML=[["Single downloads",s.dl.single,""],["ZIP downloads",s.dl.zip,""],["Searches",s.searches,s.matches+" found photos"]].map(k=>`<div class="lg soft kp"><small>${k[0]}</small><b data-n="${k[1]}">${k[1]}</b><i>${k[2]||"&nbsp;"}</i></div>`).join("");document.querySelectorAll("#dlk b[data-n]").forEach(cnt);
  window.DLSTAT=s.perEvent;
  $("dlh").textContent="Downloads by event";
@@ -1950,8 +2186,19 @@ async function bDl(){let s;try{s=await api("GET","/api/stats")}catch(er){toast(e
  bx.innerHTML=pe.length?pe.map(e=>{const t=e.single+e.zip,w=t/mx*100,sw=t?e.single/t*100:0;return `<div class="hb"><span class="hb-n" title="${esc(e.name)}">${esc(e.name)}</span><div class="hb-t"><div class="hb-f" style="width:${w.toFixed(1)}%"><i class="s" style="width:${sw.toFixed(1)}%"></i><i class="z" style="width:${(100-sw).toFixed(1)}%"></i></div></div><b>${t}</b></div>`}).join("")+(tot?"":'<p class="hb-e">No downloads yet. Guest downloads will show up here.</p>'):'<p class="hb-e">No events yet.</p>';
  $("dtb").innerHTML=s.perEvent.map(e=>`<li class="dlr"><div class="dlr-n"><b>${esc(e.name)}</b><span class="tag${e.status==="Live"?" ok":""}">${esc(e.status)}</span></div><div class="dlr-m"><span><b>${e.photos}</b> photos</span><span><b>${e.single}</b> single</span><span><b>${e.zip}</b> ZIP</span><span><b>${e.searches}</b> searches</span></div></li>`).join("")||"<li>No events yet.</li>"}
 function bLoadSet(){bTokens();const s=SET;$("s_det").value=ST.get("vl_det",608);SF.forEach(k=>{if(s[k])$(k).value=s[k]});$("s_base").value=s.base||"";$("s_warn").checked=s.warn!==false}
-async function bSaveSet(){ST.set("vl_det",+$("s_det").value);const s={base:$("s_base").value.trim(),warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){toast(er.message)}}
-async function bPass(){try{await api("POST","/api/auth/password",{old:$("p_o").value,new:$("p_n").value});$("p_o").value=$("p_n").value="";toast("Password updated")}catch(er){toast(er.message)}}
+async function bSaveSet(){
+ const err=$("s_err"),bEl=$("s_base");bEl.removeAttribute("aria-invalid");if(err)err.textContent="";
+ const baseVal=bEl.value.trim();
+ if(baseVal&&!/^https?:\/\/\S+/i.test(baseVal)){bEl.setAttribute("aria-invalid","true");if(err)err.textContent="Guest page URL must start with http:// or https://";bEl.focus();return}
+ ST.set("vl_det",+$("s_det").value);const s={base:baseVal,warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);
+ return withBusy($("ss"),"Saving…",async()=>{try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
+}
+async function bPass(){
+ const err=$("pw_err"),po=$("p_o"),pn=$("p_n");[po,pn].forEach(x=>x.removeAttribute("aria-invalid"));if(err)err.textContent="";
+ if(!po.value){po.setAttribute("aria-invalid","true");if(err)err.textContent="Enter your current password.";po.focus();return}
+ if(pn.value.length<6){pn.setAttribute("aria-invalid","true");if(err)err.textContent="New password must be at least 6 characters.";pn.focus();return}
+ return withBusy($("sp"),"Updating…",async()=>{try{await api("POST","/api/auth/password",{old:po.value,new:pn.value});po.value=pn.value="";toast("Password updated")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
+}
 function applyBackUI(){
  document.body.classList.add("back");$("hdtag").textContent="Connected";$("sbt").textContent="Server connected";$("sbs").textContent=HEALTH.s3?"Data saved in PostgreSQL & R2/S3":(HEALTH.pg?"Data saved in PostgreSQL":"Data saved on your server");$("sbdot").classList.remove("off");$("l_demo").hidden=true;$("l_hint").textContent="Sign in with your BlueFlame admin account.";$("sr").hidden=true;$("pwt").hidden=true;
  $("v_mod").querySelector("p").textContent='Reports from guests ("This isn\'t me", "Remove my photo").';

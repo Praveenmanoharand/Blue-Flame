@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11100e">
-<title>Album Photo Selection | VowLens</title>
+<title>Album Photo Selection | BlueFlame</title>
+<meta name="description" content="Select your favourite event photos for printed album layout and add notes for your photographer.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BlueFlame">
+<meta property="og:title" content="Album Photo Selection | BlueFlame">
+<meta property="og:description" content="Review your event gallery, favourite your top photos, and submit your album selection directly to your photographer.">
+<meta property="og:image" content="/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Album Photo Selection | BlueFlame">
+<meta name="twitter:description" content="Private client album proofing portal powered by BlueFlame.">
+<meta name="twitter:image" content="/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
@@ -277,6 +289,8 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
   width:36px;height:36px;border:3px solid rgba(255,255,255,.2);
   border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;margin:40px auto;
 }
+.bf-spin{display:inline-block;width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px}
+.err-card{max-width:460px;margin:48px auto;padding:28px 24px;text-align:center}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -307,7 +321,15 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
 </header>
 
 <main id="mainContainer">
-  <div class="spinner" id="loadingSpinner"></div>
+  <div id="loadingBox" style="text-align:center;padding:36px 16px" role="status" aria-live="polite">
+    <div class="spinner" id="loadingSpinner" style="margin:0 auto 14px"></div>
+    <div style="font-size:14px;color:var(--ink2)">Loading album gallery…</div>
+  </div>
+  <div class="glass err-card" id="errorBox" style="display:none" role="alert">
+    <h2 style="margin:0 0 8px;font-family:Outfit,sans-serif;font-size:22px" id="errorTitle">Unable to load gallery</h2>
+    <p style="margin:0 0 18px;color:var(--ink2);font-size:14px" id="errorMsg">Please check your connection and try again.</p>
+    <button type="button" class="btn-primary" id="retryLoadBtn">Try Again</button>
+  </div>
 
   <!-- PIN Screen (hidden by default) -->
   <div class="pin-wrap" id="pinScreen" style="display:none">
@@ -361,6 +383,9 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
       <div style="font-weight:600;font-size:16px;color:#fff;margin-bottom:4px">No photos found</div>
       <div style="font-size:13px">You haven't selected any photos yet, or this category is empty.</div>
     </div>
+    <footer style="text-align:center;padding:28px 0 6px;font-size:12px;color:var(--ink2)">
+      Powered by BlueFlame · <a href="/privacy" style="color:inherit;text-decoration:underline">Privacy Policy</a> · <a href="/terms" style="color:inherit;text-decoration:underline">Terms of Service</a>
+    </footer>
   </div>
 </main>
 
@@ -470,38 +495,58 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
     setTimeout(() => t.classList.remove('show'), 2200);
   }
 
+  function showLoadError(title, msg) {
+    el('loadingBox').style.display = 'none';
+    el('errorTitle').textContent = title || 'Unable to load gallery';
+    el('errorMsg').textContent = msg || 'Please check your connection and try again.';
+    el('errorBox').style.display = 'block';
+  }
+
   // Fetch gallery data
   async function loadGallery() {
     if (!token) {
-      el('loadingSpinner').style.display = 'none';
-      alert('Proofing token is missing. Please check your link.');
+      showLoadError('Proofing link invalid', 'Proofing token is missing. Please ask your photographer for the correct link.');
+      el('retryLoadBtn').style.display = 'none';
       return;
     }
 
+    el('errorBox').style.display = 'none';
+    el('pinError').style.display = 'none';
+    el('loadingBox').style.display = 'block';
+
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ac ? setTimeout(() => ac.abort(), 20000) : null;
+
     try {
-      el('loadingSpinner').style.display = 'block';
       let url = `/api/proof/${encodeURIComponent(token)}`;
       if (pin) url += `?pin=${encodeURIComponent(pin)}`;
 
       const res = await fetch(url, {
-        headers: { 'X-Requested-With': 'vowlens' }
+        headers: { 'X-Requested-With': 'vowlens' },
+        signal: ac ? ac.signal : undefined
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        el('loadingSpinner').style.display = 'none';
-        alert(data.error || 'Failed to load gallery');
+        if (res.status === 401 || res.status === 403) {
+          el('loadingBox').style.display = 'none';
+          el('pinScreen').style.display = 'grid';
+          el('pinError').textContent = data.error || 'Incorrect PIN. Please try again.';
+          el('pinError').style.display = 'block';
+          return;
+        }
+        showLoadError('Gallery unavailable', data.error || 'Failed to load gallery.');
         return;
       }
 
       if (data.pinRequired) {
-        el('loadingSpinner').style.display = 'none';
+        el('loadingBox').style.display = 'none';
         el('pinScreen').style.display = 'grid';
         return;
       }
 
       el('pinScreen').style.display = 'none';
-      el('loadingSpinner').style.display = 'none';
+      el('loadingBox').style.display = 'none';
       el('galleryContent').style.display = 'block';
       el('bottomBar').style.display = 'block';
 
@@ -522,17 +567,26 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
         el('bottomSubmitBtn').disabled = true;
       }
     } catch (err) {
-      el('loadingSpinner').style.display = 'none';
       console.error(err);
-      alert('Connection error loading album selection gallery.');
+      const isTimeout = err && err.name === 'AbortError';
+      showLoadError(
+        isTimeout ? 'Connection timed out' : 'Connection error',
+        isTimeout ? 'The server took too long to respond. Please tap Try Again.' : 'Could not load the album selection gallery. Please check your internet connection.'
+      );
+    } finally {
+      if (timer) clearTimeout(timer);
+      const pinBtn = el('pinSubmitBtn');
+      if (pinBtn) { pinBtn.disabled = false; pinBtn.innerHTML = 'Unlock Album'; }
     }
   }
+  el('retryLoadBtn').onclick = () => loadGallery();
 
   function renderHeader() {
     const ev = galleryData.event || {};
     const pf = galleryData.proofing || {};
 
     el('headEventName').textContent = ev.name || 'Album Selection';
+    if (ev.name) document.title = `${ev.name} — Album Selection | BlueFlame`;
     el('headClientName').textContent = pf.clientName ? `For ${pf.clientName}` : (ev.date || 'Album Proofing');
     el('heroTitle').textContent = `Select Photos for ${pf.clientName ? pf.clientName + "'s" : 'Your'} Album`;
     
@@ -832,13 +886,13 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
 
   el('confirmSubmitBtn').onclick = async () => {
     if (selectedIds.size === 0) {
-      alert('Please select at least one photo for your album before submitting.');
+      showToast('Please select at least one photo before submitting');
       return;
     }
 
     const btn = el('confirmSubmitBtn');
     btn.disabled = true;
-    btn.textContent = 'Submitting...';
+    btn.innerHTML = '<span class="bf-spin" aria-hidden="true"></span>Submitting...';
 
     try {
       let url = `/api/proof/${encodeURIComponent(token)}/submit`;
@@ -857,9 +911,9 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
         })
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        alert(data.error || 'Failed to submit album selection');
+        showToast(data.error || 'Failed to submit album selection');
         btn.disabled = false;
         btn.textContent = 'Submit to Photographer';
         return;
@@ -874,7 +928,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
 
       showToast('🎉 Album selection submitted successfully!');
     } catch (e) {
-      alert('Connection error submitting selection. Please check internet connection.');
+      showToast('Connection error submitting selection. Please try again.');
       btn.disabled = false;
       btn.textContent = 'Submit to Photographer';
     }
@@ -883,7 +937,15 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
   // PIN Unlock
   el('pinSubmitBtn').onclick = () => {
     const val = el('pinField').value.trim();
-    if (!val) return;
+    if (!val) {
+      el('pinError').textContent = 'Please enter the gallery PIN.';
+      el('pinError').style.display = 'block';
+      el('pinField').focus();
+      return;
+    }
+    el('pinError').style.display = 'none';
+    el('pinSubmitBtn').disabled = true;
+    el('pinSubmitBtn').innerHTML = '<span class="bf-spin" aria-hidden="true"></span>Unlocking...';
     pin = val;
     loadGallery();
   };

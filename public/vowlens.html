@@ -4,11 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e7e4df">
-<title>BlueFlame</title>
+<title>BlueFlame — Find Your Event Photos in Seconds</title>
+<meta name="description" content="Take a quick selfie to privately find and download only the event photos you appear in. Selfies stay on your phone.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BlueFlame">
+<meta property="og:title" content="BlueFlame — Find Your Event Photos in Seconds">
+<meta property="og:description" content="Scan the event QR, take one selfie, and download only the photos you appear in.">
+<meta property="og:image" content="/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BlueFlame — Find Your Event Photos in Seconds">
+<meta name="twitter:description" content="Private AI selfie photo finder for events.">
+<meta name="twitter:image" content="/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{--ink:#25241f;--ink2:#6a665e;--tint:rgba(255,255,255,.16);--tx:#1f1e1a;--sp:cubic-bezier(.34,1.56,.64,1);--ac:#5b4dd0;--bg:#e7e4df;--card:rgba(255,255,255,.3);--hl:.8}
+:root{--ink:#25241f;--ink2:#6a665e;--tint:rgba(255,255,255,.16);--tx:#1f1e1a;--sp:cubic-bezier(.34,1.56,.64,1);--ac:#5b4dd0;--bg:#e7e4df;--card:rgba(255,255,255,.3);--hl:.8;color-scheme:light dark}
 @media(prefers-color-scheme:dark){:root{--ink:#f1efea;--ink2:#a8a49b;--tint:rgba(255,255,255,.07);--tx:#fff;--ac:#8a7be6;--bg:#11100e;--card:rgba(255,255,255,.1);--hl:.5}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
@@ -230,9 +242,24 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 .ctk p{margin:4px 0 14px;color:var(--ink2);font-size:14px;line-height:1.45}
 .ctk .cb .gb{flex:1 1 140px}
 .fb .gb svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bf-spin{display:inline-block;width:15px;height:15px;border-radius:50%;border:2px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;flex:none}
+#bf_netbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:120;pointer-events:none;opacity:0;transition:opacity .18s}
+#bf_netbar.on{opacity:1}
+#bf_netbar i{display:block;height:100%;width:45%;background:linear-gradient(90deg,transparent,var(--ac),#b6abf5,transparent);animation:netbar 1.1s ease-in-out infinite}
+@keyframes netbar{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.boot-load{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;font-size:13px;font-weight:600;color:var(--ink2)}
+#ev_picker{appearance:none;-webkit-appearance:none;font-family:inherit;font-weight:600;font-size:13px;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235b4dd0' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 2px center;border:0;color:inherit;cursor:pointer;outline:none;padding:2px 20px 2px 2px}
+#ev_picker option{background:var(--bg);color:var(--ink)}
+.foot-links{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--ink2)}
+.foot-links a,.foot-links button{color:inherit;background:none;border:0;padding:2px 4px;cursor:pointer;text-decoration:underline;font:inherit}
+.bf-consent{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:85;max-width:492px;margin:0 auto;padding:14px 16px;border-radius:22px;background:var(--bg);border:1px solid rgba(91,77,208,.25);box-shadow:0 16px 40px rgba(15,14,30,.28);display:flex;flex-direction:column;gap:10px}
+.bf-consent p{margin:0;font-size:12.5px;color:var(--ink2);line-height:1.45}
+.bf-consent-act{display:flex;gap:8px}
+.bf-consent-act .gb{flex:1;min-height:38px;padding:8px 12px;font-size:12.5px}
 </style>
 </head>
 <body data-s="home">
+<div id="bf_netbar" aria-hidden="true"><i></i></div>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <filter id="lgr" x="0%" y="0%" width="100%" height="100%">
@@ -255,7 +282,8 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
   <div class="chip rv" id="dt"></div>
   <h1 class="rv" style="--d:1" data-i="h1"></h1>
   <p class="sub rv" style="--d:2" data-i="sub"></p>
-  <div class="lg soft none" id="closed" hidden><h3 data-i="cl1"></h3><p data-i="cl2"></p></div>
+  <div class="lg soft boot-load" id="bootLoad" hidden role="status" aria-live="polite"><span class="bf-spin" style="color:var(--ac)" aria-hidden="true"></span><span>Connecting to event…</span></div>
+  <div class="lg soft none" id="closed" hidden><h3 data-i="cl1"></h3><p data-i="cl2"></p><button type="button" class="gb pr" id="bootRetry" hidden>Try again</button></div>
   <div class="lg soft step rv" style="--d:3"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><div><b data-i="s1t"></b><span data-i="s1d"></span></div></div>
   <div class="lg soft step rv" style="--d:4"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17c1-2.5 2.5-3.5 4.5-3.5s3.5 1 4.5 3.5"/></svg></div><div><b data-i="s2t"></b><span data-i="s2d"></span></div></div>
   <div class="lg soft step rv" style="--d:5"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></div><div><b data-i="s3t"></b><span data-i="s3d"></span></div></div>
@@ -270,7 +298,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
     <li><span class="ck2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i="p2"></span></li>
     <li><span class="ck2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i="p3"></span></li>
     <li><span class="ck2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i="p4"></span></li></ul></div>
-  <div class="foot" data-i="foot"></div>
+  <div class="foot"><span data-i="foot"></span><div class="foot-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="mailto:praveenmanoharan.dev@gmail.com">Support</a><button type="button" id="g_cookie_btn">Cookies</button></div></div>
 </div></main>
 
 <!-- CAMERA -->
@@ -331,9 +359,9 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 
 <script>
 /* ============ CONFIG (edit me) ============ */
-const EVENT={name:"Priya & Arun Wedding",date:"14 Nov 2026",downloadQuality:"original",watermark:false}; // quality: TODO apply on real backend
-const CONTACT={name:"Event Management Name",phone:"+91 00000 00000",whatsapp:"+91 00000 00000",email:"hello@example.com",instagram:"",website:""};
-try{const c=JSON.parse(localStorage.getItem("blueflame_config")||"null");if(c){Object.assign(EVENT,c.event||{});Object.assign(CONTACT,c.contact||{})}}catch(e){} // set by vowlens-admin.html (same origin). Frontend-only stand-in.
+const EVENT={name:"Priya & Arun Wedding",date:"14 Nov 2026",downloadQuality:"original",watermark:false};
+const CONTACT={name:"",phone:"",whatsapp:"",email:"",instagram:"",website:""};
+try{const c=JSON.parse(localStorage.getItem("blueflame_config")||"null");if(c){Object.assign(EVENT,c.event||{});Object.assign(CONTACT,c.contact||{})}}catch(e){} // set by admin (same origin)
 const DEMO_MATCHES=14; // DEMO: set 0 to preview the "no match" state
 
 /* ============ i18n ============ */
@@ -367,13 +395,17 @@ const fn=i=>"BlueFlame_demo_"+String(i+1).padStart(2,"0")+".svg";
 function contactHTML(){const c=CONTACT,d=s=>(s||"").replace(/\D/g,""),B=[];
 if(c.phone)B.push(`<a class="gb" href="tel:${d(c.phone)}">${T("call")}</a>`);
 if(c.whatsapp)B.push(`<a class="gb pr" href="https://wa.me/${d(c.whatsapp)}" target="_blank" rel="noopener">${T("wa")}</a>`);
-if(c.email)B.push(`<a class="gb" href="mailto:${c.email}">${T("mail")}</a>`);
-if(c.instagram)B.push(`<a class="gb" target="_blank" rel="noopener" href="${/^http/.test(c.instagram)?c.instagram:"https://instagram.com/"+c.instagram.replace("@","")}">${T("ig")}</a>`);
-if(c.website)B.push(`<a class="gb" target="_blank" rel="noopener" href="${c.website}">${T("web")}</a>`);
-return `<h3>${T("ct")}</h3>${c.name?`<div class="nm">${c.name}</div>`:""}<p>${T("thx",{e:EVENT.name})}</p><div class="cb">${B.join("")}</div>`}
-function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.length});$("selB").textContent=selMode?T("done"):T("sel");$("dS").textContent=T("dS",{n});$("dS").disabled=!n||busy;$("dA").disabled=busy;$("dA").textContent=pct!=null?T("prep",{p:pct}):T("dA");
-$("lbD").textContent=T("dl");$("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
-function apply(){document.documentElement.lang=L;if(L==="ta")tamilFont();document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("lang").textContent=L==="en"?"தமிழ்":"EN";$("ev").textContent=EVENT.name;$("dt").textContent=EVENT.date;$("c1").innerHTML=$("c2").innerHTML=contactHTML();updHint();upd();if(window.fbTxt)fbTxt()}
+if(c.email)B.push(`<a class="gb" href="mailto:${esc(c.email)}">${T("mail")}</a>`);
+if(c.instagram)B.push(`<a class="gb" target="_blank" rel="noopener" href="${/^http/.test(c.instagram)?esc(c.instagram):"https://instagram.com/"+encodeURIComponent(c.instagram.replace("@",""))}">${T("ig")}</a>`);
+if(c.website)B.push(`<a class="gb" target="_blank" rel="noopener" href="${esc(c.website)}">${T("web")}</a>`);
+if(!c.name&&!B.length)return "";
+return `<h3>${T("ct")}</h3>${c.name?`<div class="nm">${esc(c.name)}</div>`:""}<p>${T("thx",{e:EVENT.name})}</p><div class="cb">${B.join("")}</div>`}
+function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.length});$("selB").textContent=selMode?T("done"):T("sel");
+ $("dS").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dS",{n}))}</span>`:esc(T("dS",{n}));$("dS").disabled=!n||busy;
+ $("dA").disabled=busy;$("dA").innerHTML=busy&&pct==null?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dA"))}</span>`:esc(pct!=null?T("prep",{p:pct}):T("dA"));
+ $("lbD").disabled=busy;$("lbD").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dl"))}</span>`:esc(T("dl"));
+ $("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
+function apply(){document.documentElement.lang=L;if(L==="ta")tamilFont();document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("lang").textContent=L==="en"?"தமிழ்":"EN";$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos | BlueFlame";const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
 function grid(){const g=$("grid");g.innerHTML="";photos.forEach((p,i)=>{const b=document.createElement("button");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="lazy" decoding="async"><span class="k">✓</span><span class="hr">♥</span>`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;g.appendChild(b)});$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false}
 function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",sel.has(i));e.classList.toggle("fv",fav.has(i))}}
 
@@ -427,7 +459,7 @@ $("dA").onclick=()=>dl(photos.map((_,i)=>i));
 $("lbX").onclick=closeLb;$("pv").onclick=()=>step(-1);$("nx").onclick=()=>step(1);
 $("lbD").onclick=()=>dl([cur]);
 $("lbF").onclick=()=>{fav.has(cur)?fav.delete(cur):fav.add(cur);mark(cur);upd()};
-$("lbR").onclick=()=>{if(LIVE)gapi("POST","/api/e/"+TOKEN+"/report",{k:TICKET,id:photos[cur].id,type:"not_me"}).then(()=>toast(T("rep2")),er=>toast(er.message));else toast(T("rep"))};
+$("lbR").onclick=()=>{const b=$("lbR");if(b.disabled)return;if(!LIVE){toast(T("rep"));return}const old=b.innerHTML;b.disabled=true;b.innerHTML=`<span class="bf-spin" aria-hidden="true"></span>`;gapi("POST","/api/e/"+TOKEN+"/report",{k:TICKET,id:photos[cur].id,type:"not_me"}).then(()=>toast(T("rep2")),er=>toast(er.message)).finally(()=>{b.disabled=false;b.innerHTML=old})};
 $("lbi").onclick=e=>{if(e.target.id==="lbImg")$("lbi").classList.toggle("z")};
 let tx=0;$("lb").addEventListener("touchstart",e=>tx=e.touches[0].clientX,{passive:true});
 $("lb").addEventListener("touchend",e=>{if($("lbi").classList.contains("z"))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)step(d<0?1:-1)},{passive:true});
@@ -438,7 +470,24 @@ function tamilFont(){if(document.getElementById("tf"))return;const l=document.cr
 const XH={"X-Requested-With":"blueflame"},FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 Object.assign(I.en,{newp:"New photos of you: {n}",noface:"We couldn't see a clear face. Try again in good light, facing the camera.",multi:"More than one face found. Please take a selfie of just you.",model:"The face model could not load. Check your internet and try again.",slow:"Please wait a little before trying again.",err2:"Something went wrong. Please try again.",exp:"Your session expired. Please scan your face again.",rep2:"Thanks, the event team will review this photo.",cl1:"This event link isn't active",cl2:"The event may have ended, or the link was changed. Please ask the event team for the current QR."});
 Object.assign(I.ta,{newp:"உங்களுடைய புதிய புகைப்படங்கள்: {n}",noface:"தெளிவான முகம் தெரியவில்லை. நல்ல வெளிச்சத்தில் கேமராவை நேராகப் பாருங்கள்.",multi:"ஒன்றுக்கு மேற்பட்ட முகங்கள் உள்ளன. உங்கள் முகம் மட்டும் வரும்படி செல்ஃபி எடுங்கள்.",model:"முக மாதிரி ஏற்றப்படவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",slow:"சற்று காத்திருந்து மீண்டும் முயலுங்கள்.",err2:"ஏதோ தவறு நடந்தது. மீண்டும் முயலுங்கள்.",exp:"உங்கள் அமர்வு காலாவதியானது. மீண்டும் ஸ்கேன் செய்யுங்கள்.",rep2:"நன்றி, நிகழ்வுக் குழு இந்த புகைப்படத்தைப் பரிசீலிக்கும்.",cl1:"இந்த நிகழ்வு இணைப்பு செயலில் இல்லை",cl2:"நிகழ்வு முடிந்திருக்கலாம் அல்லது இணைப்பு மாற்றப்பட்டிருக்கலாம். தற்போதைய QR-ஐ நிகழ்வுக் குழுவிடம் கேளுங்கள்."});
-async function gapi(m,p,b){const r=await fetch(p,{method:m,headers:{...XH,...(b?{"Content-Type":"application/json"}:{})},body:b?JSON.stringify(b):undefined});let j=null;try{j=await r.json()}catch(e){}if(!r.ok){const er=new Error((j&&j.error)||"HTTP "+r.status);er.status=r.status;throw er}return j}
+let gNetCnt=0,gNetT=null;
+function gNetStart(){gNetCnt++;if(gNetCnt===1&&!gNetT)gNetT=setTimeout(()=>{if(gNetCnt>0)$("bf_netbar").classList.add("on")},180)}
+function gNetEnd(){gNetCnt=Math.max(0,gNetCnt-1);if(gNetCnt===0){clearTimeout(gNetT);gNetT=null;$("bf_netbar").classList.remove("on")}}
+async function gapi(m,p,b,opts){
+ opts=opts||{};const silent=!!opts.silent,ms=opts.timeout||20000;
+ const ac=typeof AbortController!=="undefined"?new AbortController():null;
+ const timer=ac?setTimeout(()=>ac.abort(),ms):null;
+ if(!silent)gNetStart();
+ try{
+  const r=await fetch(p,{method:m,headers:{...XH,...(b?{"Content-Type":"application/json"}:{})},body:b?JSON.stringify(b):undefined,signal:ac?ac.signal:undefined});
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){const er=new Error((j&&j.error)||"HTTP "+r.status);er.status=r.status;throw er}
+  return j;
+ }catch(err){
+  if(err&&err.name==="AbortError")throw new Error(L==="ta"?"இணைப்பு நேரம் முடிந்தது. மீண்டும் முயலுங்கள்.":"Request timed out. Please try again.");
+  throw err;
+ }finally{if(timer)clearTimeout(timer);if(!silent)gNetEnd()}
+}
 function loadFace(){if(window.faceapi&&faceapi.nets.tinyFaceDetector.isLoaded&&faceapi.nets.faceLandmark68Net.isLoaded&&faceapi.nets.faceRecognitionNet.isLoaded)return Promise.resolve();
  return FP||(FP=(async()=>{if(!window.faceapi)await new Promise((ok,no)=>{const x=document.createElement("script");x.src=HEALTH.lib?"/vendor/face-api.js":FACE_JS;x.onload=ok;x.onerror=()=>no(new Error("face library failed to load"));document.head.appendChild(x)});
   const b=HEALTH.models?"/models":FACE_MODELS;await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(b),faceapi.nets.faceLandmark68Net.loadFromUri(b),faceapi.nets.faceRecognitionNet.loadFromUri(b)]);await warm()})().catch(e=>{FP=null;throw e}))}
@@ -458,7 +507,7 @@ async function scanLive(src,cv){selfie=src;$("sImg").src=src;const l=[...$("sl")
  catch(er){selfie=null;$("sImg").removeAttribute("src");go("home");toast(er.code&&I.en[er.code]?T(er.code):er.status===429?T("slow"):er.message||T("err2"))}
  finally{holdFlame(-1)}}
 async function liveRefresh(){if(liveBusy||document.hidden||document.body.dataset.s!=="res"||!DESC)return;liveBusy=true;
- try{const v=await gapi("GET","/api/e/"+TOKEN+"/rev");if(v.rev===lastRev)return;const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:DESC});lastRev=r.rev||v.rev;
+ try{const v=await gapi("GET","/api/e/"+TOKEN+"/rev",undefined,{silent:true});if(v.rev===lastRev)return;const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:DESC},{silent:true});lastRev=r.rev||v.rev;
   const have=new Set(photos.map(p=>p.id)),add=(r.photos||[]).filter(x=>!have.has(x.id));photos.forEach(p=>p.isNew=false);
   if(r.k)TICKET=r.k;if(add.length){add.forEach(x=>photos.push({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,isNew:true}));grid();upd();toast(T("newp",{n:add.length}));confetti()}}
  catch(e){/* try again next time */}finally{liveBusy=false}}
@@ -468,6 +517,9 @@ const esc = s => String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;'
 async function bootLive(){
   const forceDemo = new URLSearchParams(location.search).get("demo") === "1";
   if(location.protocol==="file:" || forceDemo) return;
+  const bl = $("bootLoad"), br = $("bootRetry");
+  if(br) br.hidden = true;
+  const blTimer = setTimeout(() => { if(bl) bl.hidden = false; }, 200);
   try{
     const hz = await gapi("GET","/api/health").catch(()=>null);
     if(!hz || hz.dbOk===false){
@@ -475,6 +527,7 @@ async function bootLive(){
       $("ev").textContent = "BlueFlame";
       $("dt").textContent = L==="ta" ? "சேவை கிடைக்கவில்லை" : "Service unavailable";
       $("closed").hidden = false;
+      if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
       if(cl) cl.textContent = (hz && hz.dbError)
         ? (L==="ta" ? "தரவுத்தள இணைப்பில் சிக்கல் உள்ளது. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்." : "Database connection issue (" + hz.dbError + "). Please check DATABASE_URL on the server.")
@@ -500,6 +553,7 @@ async function bootLive(){
       $("ev").textContent = "BlueFlame";
       $("dt").textContent = L==="ta" ? "நிகழ்வு நேரலையில் இல்லை" : "No live event";
       $("closed").hidden = false;
+      if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
       if(cl) cl.textContent = L==="ta" ? "தற்போது எந்த நிகழ்வும் நேரலையில் இல்லை. புகைப்படக் கலைஞர் நிகழ்வை இயக்கிய பிறகு மீண்டும் திறக்கவும்." : "No active live event right now. Please check back when your photographer goes live.";
       $("selfie").disabled = true;
@@ -516,6 +570,7 @@ async function bootLive(){
     Object.assign(CONTACT,e.contact||{});
     document.body.classList.add("live");
     $("closed").hidden = true;
+    if(br) br.hidden = true;
     $("selfie").disabled = !$("ok").checked;
     $("ok").disabled = false;
     $("gal").disabled = false;
@@ -523,7 +578,7 @@ async function bootLive(){
 
     if(window.ACTIVE_EVENTS && window.ACTIVE_EVENTS.length > 1){
       const opts = window.ACTIVE_EVENTS.map(x => `<option value="${x.token}" ${x.token===TOKEN?'selected':''}>${esc(x.name)}</option>`).join("");
-      $("dt").innerHTML = `<select id="ev_picker" style="font-family:inherit;font-weight:600;font-size:13px;background:none;border:0;color:inherit;cursor:pointer;outline:none">${opts}</select>`;
+      $("dt").innerHTML = `<select id="ev_picker" aria-label="Select live event">${opts}</select>`;
       $("ev_picker").onchange = ev => { TOKEN = ev.target.value; bootLive(); };
     }
 
@@ -532,12 +587,36 @@ async function bootLive(){
   catch(er){
     console.error("bootLive error:", er);
     $("closed").hidden=false;
+    if(br){ br.hidden = false; br.onclick = bootLive; }
     $("selfie").disabled=true;
     $("ok").disabled=true;
     $("gal").disabled=true;
     $("gal").style.opacity=.5;
   }
+  finally{
+    clearTimeout(blTimer);
+    if(bl) bl.hidden = true;
+  }
 }
+
+/* ===== cookie consent + analytics ===== */
+const CONSENT_KEY="bf_cookie_consent_v1";
+const getConsent=()=>{try{return JSON.parse(localStorage.getItem(CONSENT_KEY)||"null")}catch(e){return null}};
+function gTrack(evName){
+ const c=getConsent();if(!c||c.level!=="all")return;
+ fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:evName,path:location.pathname}),keepalive:true}).catch(()=>{});
+}
+function showGuestConsent(force){
+ if(!force&&getConsent()){if(getConsent().level==="all")gTrack("guest_view");return}
+ if($("bf_consent_banner"))return;
+ const d=document.createElement("aside");d.id="bf_consent_banner";d.className="bf-consent";d.setAttribute("role","dialog");d.setAttribute("aria-label","Cookie Preferences");
+ d.innerHTML=`<p><strong>Privacy &amp; Cookies:</strong> BlueFlame stores only your language preference locally. Optional analytics are off unless accepted. <a href="/privacy" style="text-decoration:underline">Privacy Policy</a></p><div class="bf-consent-act"><button type="button" class="gb sm" id="gc_ess">Essential only</button><button type="button" class="gb sm pr" id="gc_all">Accept analytics</button></div>`;
+ document.body.appendChild(d);
+ const saveC=lv=>{try{localStorage.setItem(CONSENT_KEY,JSON.stringify({level:lv,ts:Date.now()}))}catch(e){}d.remove();if(lv==="all")gTrack("guest_view")};
+ $("gc_ess").onclick=()=>saveC("essential");$("gc_all").onclick=()=>saveC("all");
+}
+if($("g_cookie_btn"))$("g_cookie_btn").onclick=()=>showGuestConsent(true);
+showGuestConsent(false);
 
 
 /* ===== history navigation: back button / swipe goes one step at a time ===== */

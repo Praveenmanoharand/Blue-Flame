@@ -155,6 +155,43 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     assert.equal(JSON.parse(meRes.body.toString('utf8')).email, 'studio@blueflame.test');
     console.log('  ok  Stateless HMAC admin cookie survives serverless cold restart');
 
+    // 2b. Test /pricing, /privacy, /terms, /og-image.png, custom 404, /api/leads & /api/analytics
+    const prRes = await callHandler(handler, { url: '/pricing' });
+    assert.equal(prRes.status, 200);
+    assert.match(prRes.body.toString('utf8'), /Pricing &amp; Subscription Plans/);
+    const pvRes = await callHandler(handler, { url: '/privacy' });
+    assert.equal(pvRes.status, 200);
+    assert.match(pvRes.body.toString('utf8'), /Privacy Policy \| BlueFlame/);
+    const tmRes = await callHandler(handler, { url: '/terms' });
+    assert.equal(tmRes.status, 200);
+    assert.match(tmRes.body.toString('utf8'), /Terms of Service \| BlueFlame/);
+    const ogRes = await callHandler(handler, { url: '/og-image.png' });
+    assert.equal(ogRes.status, 200);
+    assert.equal(ogRes.headers['content-type'], 'image/png');
+    assert.equal(ogRes.body.subarray(0, 4).toString('hex'), '89504e47');
+    const nfRes = await callHandler(handler, { url: '/does-not-exist' });
+    assert.equal(nfRes.status, 404);
+    assert.match(nfRes.body.toString('utf8'), /Page Not Found \(404\)/);
+    const badLead = await callHandler(handler, {
+      method: 'POST', url: '/api/leads',
+      headers: { 'content-type': 'application/json', 'x-requested-with': 'blueflame' },
+      body: JSON.stringify({ plan: 'Pro', name: 'A', email: 'bad' })
+    });
+    assert.equal(badLead.status, 400);
+    const okLead = await callHandler(handler, {
+      method: 'POST', url: '/api/leads',
+      headers: { 'content-type': 'application/json', 'x-requested-with': 'blueflame' },
+      body: JSON.stringify({ plan: 'Pro', cycle: 'annual', name: 'Lumina Studio', email: 'lumina@example.com' })
+    });
+    assert.equal(okLead.status, 200);
+    const anaRes = await callHandler(handler, {
+      method: 'POST', url: '/api/analytics',
+      headers: { 'content-type': 'application/json', 'x-requested-with': 'blueflame' },
+      body: JSON.stringify({ event: 'pageview', path: '/pricing' })
+    });
+    assert.equal(anaRes.status, 200);
+    console.log('  ok  Pricing, Privacy, Terms, OG image, custom 404, leads & analytics routes work');
+
     // 3. Test APP_MODE=guest isolation
     process.env.APP_MODE = 'guest';
     delete require.cache[require.resolve('../server')];

@@ -23,7 +23,7 @@ try { fs.mkdirSync(PH, { recursive: true }); } catch (e) { /* ignore if read-onl
 const now = () => Date.now(), rid = n => crypto.randomBytes(n).toString('hex');
 
 /* ---------- storage: local db.json + faces.bin, or PostgreSQL (pgkv) + S3/R2 (s3) ---------- */
-let db = { secret: '', admin: null, events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {} };
+let db = { secret: '', admin: null, events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {}, leads: [], analytics: {} };
 const DBF = path.join(DATA, 'db.json'), FBIN = path.join(DATA, 'faces.bin'), REC = 560; /* record = 32 pid + 16 event + 128 float32 */
 let FACES = [], saveT = null, saveF = null, wDb = false, wFa = false, qDb = false, qFa = false;
 let kvStore = null, kvInitP = null, dbLoadedTs = 0, facesLoadedTs = 0, kvLoadedOnce = false;
@@ -540,7 +540,9 @@ route('GET', '/api/health', {}, c => send(c.res, 200, {
   pgConnected: !!kvStore,
   dbOk: !c.kvErr,
   dbError: c.kvErr ? (c.kvErr.message || 'database unavailable') : null,
-  s3: !!s3Store
+  s3: !!s3Store,
+  analytics: true,
+  contactEmail: process.env.CONTACT_EMAIL || 'praveenmanoharan.dev@gmail.com'
 }));
 
 function isSecureReq(req) {
@@ -1077,6 +1079,40 @@ route('POST', '/api/events/:id/flow-ping', { adminOnly: 1 }, c => {
   send(c.res, 200, { ok: true, name });
 });
 
+route('POST', '/api/leads', {}, async c => {
+  if (!rl('leads:' + ip(c.req), 12, 600e3)) throw new HE(429, 'too many requests');
+  const b = await jbody(c.req, 8e3);
+  const name = clean(b.name, 80);
+  const email = clean(b.email, 120).toLowerCase();
+  const plan = ['Free', 'Pro', 'Studio', 'Enterprise'].includes(b.plan) ? b.plan : 'Pro';
+  const cycle = b.cycle === 'annual' ? 'annual' : 'monthly';
+  if (name.length < 2) throw new HE(400, 'Please enter your studio or full name');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid email address');
+  await mutateDb(() => {
+    if (!Array.isArray(db.leads)) db.leads = [];
+    db.leads.push({ id: 'ld_' + rid(6), plan, cycle, name, email, created: now() });
+    if (db.leads.length > 500) db.leads = db.leads.slice(-500);
+  });
+  send(c.res, 200, { ok: true, plan, cycle });
+});
+
+route('POST', '/api/analytics', {}, async c => {
+  if (!rl('ana:' + ip(c.req), 120, 60e3)) return send(c.res, 200, { ok: true });
+  const b = await jbody(c.req, 4e3).catch(() => ({}));
+  const evName = clean(b.event || 'pageview', 60);
+  const pth = clean(b.path || '/', 120);
+  const day = new Date().toISOString().slice(0, 10);
+  await mutateDb(() => {
+    if (!db.analytics || typeof db.analytics !== 'object') db.analytics = {};
+    if (!db.analytics[day]) db.analytics[day] = {};
+    const key = evName + ':' + pth;
+    db.analytics[day][key] = (db.analytics[day][key] || 0) + 1;
+    const days = Object.keys(db.analytics).sort();
+    while (days.length > 30) delete db.analytics[days.shift()];
+  }).catch(() => {});
+  send(c.res, 200, { ok: true });
+});
+
 /* ---------- camera connect wizard API ---------- */
 const CONNECT_CLIENTS = new Map();
 const genPairCode = () => {
@@ -1605,22 +1641,46 @@ function resolveStaticFile(pn) {
     if (APP_MODE === 'admin') return null;
     return 'proof.html';
   }
+  if (p === '/pricing' || p === '/pricing.html') return 'pricing.html';
+  if (p === '/privacy' || p === '/privacy.html') return 'privacy.html';
+  if (p === '/terms' || p === '/terms.html') return 'terms.html';
+  if (p === '/404' || p === '/404.html') return '404.html';
   return pn.slice(1);
+}
+
+function send404(req, res, pn) {
+  const cleanPn = String(pn || '').split('?')[0];
+  const ext = path.extname(cleanPn);
+  const wantsHtml = (!ext || ext === '.html') && !cleanPn.includes('..') && !cleanPn.startsWith('/data');
+  const p404 = path.join(PUB, '404.html');
+  if (wantsHtml && fs.existsSync(p404)) {
+    const raw = fs.readFileSync(p404);
+    res.writeHead(404, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': raw.length,
+      'Cache-Control': 'no-cache',
+      'Content-Security-Policy': CSP,
+      ...SEC
+    });
+    return res.end(raw);
+  }
+  res.writeHead(404, SEC);
+  return res.end('Not found');
 }
 
 function serveStatic(req, res, pn) {
   let f = resolveStaticFile(pn);
-  if (!f) { res.writeHead(404, SEC); return res.end('Not found'); }
+  if (!f) return send404(req, res, pn);
   try { f = decodeURIComponent(f); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
   const fp = path.join(PUB, path.normalize(f)); let st;
   try { st = fs.statSync(fp); } catch (e) { st = null; }
-  if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) { res.writeHead(404, SEC); return res.end('Not found'); }
+  if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) return send404(req, res, pn);
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
   if (ext === '.html') h['Content-Security-Policy'] = CSP;
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
-  if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); return fs.createReadStream(fp).pipe(res); }
+  if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
   let c = SC.get(fp); if (!c || c.etag !== etag) { const raw = fs.readFileSync(fp); c = { etag, raw, gz: null, br: null }; SC.set(fp, c); }
   const ae = String(req.headers['accept-encoding'] || ''); let bodyBuf = c.raw; h.Vary = 'Accept-Encoding';
   if (/\bbr\b/.test(ae)) { c.br = c.br || zlib.brotliCompressSync(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
