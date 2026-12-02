@@ -646,7 +646,14 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="pg" id="p_login"><div class="lgn"><div class="lg soft lc" id="lf"><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a><div><h2 style="font-size:28px;font-weight:600">Admin sign in</h2><p id="l_hint" style="margin:6px 0 0;color:var(--ink2);font-size:14px">Sign in with your BlueFlame admin account.</p></div>
 <label class="f">Email<input class="in" id="l_e" type="email" autocomplete="username" aria-describedby="l_m" required></label>
 <label class="f">Password<span style="position:relative;display:block"><input class="in" id="l_p" type="password" autocomplete="current-password" aria-describedby="l_m" required><button type="button" class="gb sm" id="l_s" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
-<div class="err" id="l_m" role="alert" aria-live="polite"></div><button type="button" class="lg tinted pill big press" id="l_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Sign in</button><button type="button" class="gb" id="l_demo" hidden>Use demo login</button></div></div></div>
+<div class="err" id="l_m" role="alert" aria-live="polite"></div><button type="button" class="lg tinted pill big press" id="l_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Sign in</button><button type="button" class="gb" id="l_demo" hidden>Use demo login</button><p style="margin:10px 0 0;color:var(--ink2);font-size:13px;text-align:center">New to BlueFlame? <button type="button" class="gb" id="l_signup" style="margin-left:6px;text-decoration:underline;background:transparent;color:inherit;cursor:pointer">Create account</button></p></div></div></div>
+
+<!-- SIGNUP -->
+<div class="pg" id="p_signup"><div class="lgn"><div class="lg soft lc" id="sf"><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a><div><h2 style="font-size:28px;font-weight:600">Create your studio account</h2><p style="margin:6px 0 0;color:var(--ink2);font-size:14px">Sign up to get your own permanent QR and guest page.</p></div>
+<label class="f">Full name<input class="in" id="s_n" type="text" autocomplete="name" required></label>
+<label class="f">Email<input class="in" id="s_e" type="email" autocomplete="email" aria-describedby="s_m" required></label>
+<label class="f">Password<span style="position:relative;display:block"><input class="in" id="s_p" type="password" autocomplete="new-password" required><button type="button" class="gb sm" id="s_s" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
+<div class="err" id="s_m" role="alert" aria-live="polite"></div><button type="button" class="lg tinted pill big press" id="s_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Create account</button><p style="margin:10px 0 0;color:var(--ink2);font-size:13px;text-align:center">Already have an account? <button type="button" class="gb" id="s_login" style="margin-left:6px;text-decoration:underline;background:transparent;color:inherit;cursor:pointer">Sign in</button></p></div></div></div>
 
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
@@ -1302,15 +1309,17 @@ const VT={overview:"Overview",events:"Events",proofing:"Album Proofing",photos:"
 const RMETA={
  home:["BlueFlame — AI Event Photo Delivery & Client Proofing","Deliver private AI-matched event photos in seconds. Live camera tethering, QR selfie galleries, and client album proofing."],
  pricing:["Pricing & Subscription Plans | BlueFlame","Start free or subscribe to Pro and Studio monthly or annual plans for live event AI photo delivery and proofing."],
- login:["Admin Sign In | BlueFlame","Sign in to your BlueFlame studio dashboard to manage events, live camera tethering, QR codes, and album proofing."]
+ login:["Admin Sign In | BlueFlame","Sign in to your BlueFlame studio dashboard to manage events, live camera tethering, QR codes, and album proofing."],
+signup:["Create Studio Account | BlueFlame","Sign up for your own BlueFlame studio account. Get a unique permanent QR and private guest page."]
 };
 let cur=location.hash.slice(1)||"/";
 function setMeta(t,d){document.title=t;const m=document.querySelector('meta[name="description"]');if(m&&d)m.setAttribute("content",d)}
 function nav(p){cur=p;try{history.pushState(null,"","#"+p)}catch(e){}route()}
 function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"overview";
- if(!["home","pricing","login","app"].includes(r))r="home";
+ if(!["home","pricing","login","signup","app"].includes(r))r="home";
  if(r==="app"&&!authed){nav("/login");return}
  if(r==="login"&&authed){nav("/app/overview");return}
+ if(r==="signup"&&authed){nav("/app/overview");return}
  if(!VT[v])v="overview";
  document.body.dataset.r=r;["home","pricing","login","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
  if(r==="app"){
@@ -1327,6 +1336,8 @@ document.addEventListener("click",e=>{const s=e.target.closest("[data-s]");if(s)
  const an=e.target.closest('a[href^="#/"]');if(an){e.preventDefault();nav(an.getAttribute("href").slice(1));return}
  const g=e.target.closest("[data-go]");if(g)nav("/app/"+g.dataset.go)});
 document.querySelectorAll(".sb").forEach(b=>b.onclick=()=>nav("/app/"+b.dataset.v));
+$("l_signup")&&($("l_signup").onclick=()=>nav("/signup"));
+$("s_login")&&($("s_login").onclick=()=>nav("/login"));
 
 /* ===== loading helpers + consent + analytics ===== */
 /* bfTrack() can run during initial routing, so these must be declared before it. */
@@ -1588,7 +1599,21 @@ function doLogin(){
  if(v.em===DEMO_ADMIN.email&&v.pw.trim()===DEMO_ADMIN.password){authed=true;fails=0;m.textContent="";$("l_p").value="";nav("/app/overview")}
  else{fails++;m.textContent="Email or password is incorrect.";if(fails>=3){lock=Date.now()+20000;fails=0;m.textContent="Too many attempts. Wait 20 seconds."}}
 }
+function validateSignupFields(){
+ const nEl=$("s_n"),eEl=$("s_e"),pEl=$("s_p"),m=$("s_m"),nm=nEl.value.trim(),em=eEl.value.trim().toLowerCase(),pw=pEl.value;
+ nEl.removeAttribute("aria-invalid");eEl.removeAttribute("aria-invalid");pEl.removeAttribute("aria-invalid");m.textContent="";
+ if(!nm){nEl.setAttribute("aria-invalid","true");m.textContent="Enter your full name.";nEl.focus();return null}
+ if(!em||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){eEl.setAttribute("aria-invalid","true");m.textContent="Enter a valid email address.";eEl.focus();return null}
+ if(!pw||pw.length<10||pw.length>200){pEl.setAttribute("aria-invalid","true");m.textContent="Password must be 10 to 200 characters.";pEl.focus();return null}
+ return {name:nm,email:em,password:pw};
+}
+function doSignup(){
+ const v=validateSignupFields();if(!v)return;
+ const m=$("s_m");if(!isOfflineDemo()||BACK){bSignup();return}
+ m.textContent="Signup requires a backend connection. Please connect to a server.";$("s_p").focus();
+}
 $("l_go").onclick=doLogin;["l_e","l_p"].forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter")doLogin()}));
+$("s_go").onclick=doSignup;["s_n","s_e","s_p"].forEach(i=>$(i).addEventListener("keydown",e=>{if(e.key==="Enter")doSignup()}));
 $("l_demo").onclick=()=>{$("l_e").value=DEMO_ADMIN.email;$("l_p").value=DEMO_ADMIN.password;doLogin()};
 $("lo").onclick=()=>{if(BACK)return withBusy($("lo"),"Signing out…",bLogout);authed=false;toast("Signed out");nav("/")};
 
@@ -1601,7 +1626,7 @@ function permLiveUrl(){
     if(!o&&location.protocol!=="file:")o=location.origin;
     if(!o&&typeof GUEST_BASE==="string")o=new URL(GUEST_BASE).origin;
   }catch(e){}
-  return (o||"").replace(/\/+$/,"")+"/live";
+  return (o||"").replace(/\/+$/,"")+"/live/"+(CURRENT_UID||"");
 }
 function qrMatrix(text){
   if(!window.QRCode)throw new Error("QR library not loaded");
@@ -1964,7 +1989,7 @@ const po=new IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle("p
 document.querySelectorAll("#p_home>section,#p_home>footer,#p_pricing section").forEach(e=>po.observe(e));
 
 /* ===== Backend mode: active when this page is served by server.js ===== */
-let GUEST_ORIGIN=location.origin,SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
+let GUEST_ORIGIN=location.origin,CURRENT_UID='',SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
 const FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 const fmtB=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e3?Math.round(n/1e3)+" KB":n+" B";
 async function api(m,p,b,raw,opts){
@@ -1983,7 +2008,7 @@ async function api(m,p,b,raw,opts){
   throw err;
  }finally{if(timer)clearTimeout(timer);if(!silent)netEnd()}
 }
-async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;events=r.events;ST.set("vl_events_cache",events)}
+async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;ST.set("vl_events_cache",events)}
 async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})])}
 async function bLogin(){
  const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
@@ -2001,6 +2026,25 @@ async function bLogin(){
    nav("/app/overview");
   }catch(er){
    if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Signed in, but browser did not keep the session cookie (check cookie/privacy settings)."}
+   else nav("/app/overview");
+  }
+ });
+}
+async function bSignup(){
+ const m=$("s_m");m.textContent="";const nm=$("s_n").value.trim(),em=$("s_e").value.trim().toLowerCase(),pw=$("s_p").value;
+ return withBusy($("s_go"),"Creating account…",async()=>{
+  try{
+   await api("POST","/api/auth/signup",{name:nm,email:em,password:pw});
+  }catch(er){
+   const msg=er.status===429?"Too many attempts. Wait a moment and try again.":er.status===409?"An account with this email already exists.":er.status===400?(er.message||"Invalid signup."):(er.message||"Could not reach the server.");
+   m.textContent=msg;toast(msg);return;
+  }
+  try{
+   BACK=true;applyBackUI();authed=true;ST.set("vl_authed",true);$("s_p").value="";
+   await afterLogin();
+   nav("/app/overview");
+  }catch(er){
+   if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Account created, but session cookie was not kept."}
    else nav("/app/overview");
   }
  });

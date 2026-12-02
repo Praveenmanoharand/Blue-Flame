@@ -24,7 +24,7 @@ try { fs.mkdirSync(PH, { recursive: true }); } catch (e) { /* ignore if read-onl
 const now = () => Date.now(), rid = n => crypto.randomBytes(n).toString('hex');
 
 /* ---------- storage: local db.json + faces.bin, or PostgreSQL (pgkv) + S3/R2 (s3) ---------- */
-let db = { secret: '', admin: null, events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {}, leads: [], analytics: {}, billing: billing.ensureBillingState({}) };
+let db = { secret: '', admin: null, users: [], events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {}, leads: [], analytics: {}, billing: billing.ensureBillingState({}) };
 const DBF = path.join(DATA, 'db.json'), FBIN = path.join(DATA, 'faces.bin'), REC = 560; /* record = 32 pid + 16 event + 128 float32 */
 let FACES = [], saveT = null, saveF = null, wDb = false, wFa = false, qDb = false, qFa = false;
 let kvStore = null, kvInitP = null, dbLoadedTs = 0, facesLoadedTs = 0, kvLoadedOnce = false;
@@ -185,14 +185,67 @@ function ensureAdminAndSecret() {
   let dirty = false;
   if (!db.secret) { db.secret = process.env.SESSION_SECRET || rid(32); dirty = true; }
   if (!db.connectSessions || typeof db.connectSessions !== 'object') { db.connectSessions = {}; dirty = true; }
-  if (ENV_ADMIN_EMAIL && ENV_ADMIN_PW) {
-    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL || (!db.admin.customPw && !checkPw(ENV_ADMIN_PW, db.admin.pw)) || db.admin.envSig !== ENV_ADMIN_SIG) {
-      db.admin = { email: ENV_ADMIN_EMAIL, pw: hashPw(ENV_ADMIN_PW), sv: (db.admin && db.admin.sv) || 1, customPw: false, envSig: ENV_ADMIN_SIG };
+  if (!Array.isArray(db.users)) db.users = [];
+
+  /* Backward-compat: promote the legacy single admin into the first user account
+     so existing deployments keep working without forcing a password reset. */
+  if (db.users.length === 0 && db.admin) {
+    const existing = db.users.find(u => u.email === db.admin.email);
+    if (!existing) {
+      db.users.push({
+        id: 'u_' + rid(6),
+        email: db.admin.email,
+        pw: db.admin.pw,
+        name: db.admin.name || 'Studio Owner',
+        role: 'owner',
+        sv: (db.admin && db.admin.sv) || 1,
+        created: db.admin.created || now(),
+        settings: { base: (db.settings && db.settings.base) || '', warn: true },
+        billing: db.billing || billing.ensureBillingState({})
+      });
       dirty = true;
     }
-  } else if (!db.admin) {
+  }
+
+  if (ENV_ADMIN_EMAIL && ENV_ADMIN_PW) {
+    const envUser = db.users.find(u => u.email === ENV_ADMIN_EMAIL);
+    if (!envUser) {
+      db.users.push({
+        id: 'u_' + rid(6),
+        email: ENV_ADMIN_EMAIL,
+        pw: hashPw(ENV_ADMIN_PW),
+        name: 'Studio Owner',
+        role: 'owner',
+        sv: 1,
+        created: now(),
+        settings: { base: (db.settings && db.settings.base) || '', warn: true },
+        billing: billing.ensureBillingState({})
+      });
+      dirty = true;
+    } else if (!envUser.customPw && !checkPw(ENV_ADMIN_PW, envUser.pw) && ENV_ADMIN_PW) {
+      envUser.pw = hashPw(ENV_ADMIN_PW);
+      envUser.customPw = false;
+      dirty = true;
+    }
+    /* Keep db.admin in sync for any legacy references */
+    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL) {
+      db.admin = { email: ENV_ADMIN_EMAIL, pw: envUser ? envUser.pw : hashPw(ENV_ADMIN_PW), sv: (db.admin && db.admin.sv) || 1, customPw: !!envUser && !!envUser.customPw, envSig: ENV_ADMIN_SIG };
+      dirty = true;
+    }
+  } else if (db.users.length === 0) {
     const devPw = rid(8);
     const em = ENV_ADMIN_EMAIL || 'admin@blueflame.local';
+    db.users.push({
+      id: 'u_' + rid(6),
+      email: em,
+      pw: hashPw(devPw),
+      name: 'Studio Owner',
+      role: 'owner',
+      sv: 1,
+      created: now(),
+      settings: { base: (db.settings && db.settings.base) || '', warn: true },
+      billing: billing.ensureBillingState({})
+    });
     db.admin = { email: em, pw: hashPw(devPw), sv: 1, customPw: false };
     dirty = true;
     console.log(`\n  ================================================`);
@@ -202,6 +255,30 @@ function ensureAdminAndSecret() {
     console.log(`  (Set ADMIN_EMAIL & ADMIN_PASSWORD env vars to customize)`);
     console.log(`  ================================================\n`);
   }
+
+  /* Migrate legacy data: backfill ownerId on events/photos/tokens so existing
+     studios keep working under the first user account. */
+  const firstUser = db.users[0];
+  if (firstUser) {
+    const uid = firstUser.id;
+    let migrated = false;
+    for (const e of (db.events || [])) { if (!(e.ownerId || '')) { e.ownerId = uid; migrated = true; } }
+    for (const p of (db.photos || [])) { if (!(p.ownerId || '')) { p.ownerId = uid; migrated = true; } }
+    for (const t of (db.tokens || [])) { if (!(t.uid || '')) { t.uid = uid; t.email = firstUser.email; migrated = true; } }
+    for (const u of (db.users || [])) { if (!(u.sv || 0)) { u.sv = 1; migrated = true; } }
+    if (migrated) dirty = true;
+  }
+
+  /* Ensure db.admin mirrors the first user account so legacy session checks work
+     when ADMIN_EMAIL/ADMIN_PASSWORD env vars are not configured. */
+  if (!db.admin || !db.users.find(u => u.email === db.admin.email)) {
+    const u = db.users[0];
+    if (u) {
+      db.admin = { email: u.email, pw: u.pw, sv: u.sv || 1, customPw: !!u.customPw, envSig: ENV_ADMIN_SIG };
+      dirty = true;
+    }
+  }
+
   return dirty;
 }
 if (ensureAdminAndSecret() && !process.env.DATABASE_URL) save();
@@ -217,7 +294,7 @@ async function syncFromKv(force = false) {
     const row = await kvStore.getWithTs('db');
     if (row && row.v) {
       try {
-        db = Object.assign({ secret: '', admin: null, events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {} }, JSON.parse(row.v.toString('utf8')));
+        db = Object.assign({ secret: '', admin: null, users: [], events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {} }, JSON.parse(row.v.toString('utf8')));
         if (!db.connectSessions || typeof db.connectSessions !== 'object') db.connectSessions = {};
         billing.ensureBillingState(db);
         dbLoadedTs = row.ts;
@@ -409,21 +486,23 @@ const bearerOf = req => {
   const h = sha(m[1]), t = (db.tokens || []).find(x => x.h === h);
   if (!t) return null;
   if (!t.used || now() - t.used > 60e3) { t.used = now(); save(); }
-  return { scope: 'upload', email: (db.admin && db.admin.email) || '', tid: t.id };
+  return { scope: 'upload', email: (t.email || (db.admin && db.admin.email) || ''), uid: t.uid || '', tid: t.id };
 };
 
 const adminOf = req => {
   const key = req.headers['x-admin-key'];
   if (key && ((ENV_ADMIN_PW && key === ENV_ADMIN_PW) || (process.env.ADMIN_KEY && key === process.env.ADMIN_KEY))) {
-    return { email: (db.admin && db.admin.email) || ENV_ADMIN_EMAIL || 'admin', scope: 'all' };
+    const u = db.users.find(x => x.email === ((db.admin && db.admin.email) || ENV_ADMIN_EMAIL || 'admin'));
+    return { email: (db.admin && db.admin.email) || ENV_ADMIN_EMAIL || 'admin', uid: u ? u.id : '', scope: 'all' };
   }
   const cks = (req.headers.cookie || '').split(/;\s*/);
   for (const c of cks) {
     if (c.startsWith('vl_sid=') || c.startsWith('bf_sid=')) {
       const val = decodeURIComponent(c.slice(c.indexOf('=') + 1));
       const p = verifyTok(val);
-      if (p && db.admin && p.em === db.admin.email && p.sv === (db.admin.sv || 1)) {
-        return { email: p.em, scope: 'all', exp: p.exp };
+      if (p) {
+        const u = db.users.find(x => x.email === p.em && x.sv === (p.sv || 1));
+        if (u) return { email: p.em, uid: u.id, scope: 'all', exp: p.exp };
       }
     }
   }
@@ -488,6 +567,11 @@ const evPub = (e, baseUrl) => {
 const touch = eid => { const e = db.events.find(x => x.id === eid); if (e) e.rev = (e.rev || 0) + 1; };
 const getEv = id => db.events.find(e => e.id === id) || null;
 const getPh = id => db.photos.find(p => p.id === id) || null;
+const getUser = uid => db.users.find(u => u.id === uid) || null;
+const getUserSettings = (uid) => {
+  const u = getUser(uid);
+  return (u && u.settings) || { base: '', warn: true };
+};
 const pp = p => ({ id: p.id, eid: p.eid, src: p.src || '', name: p.name, size: p.size, priv: p.priv, blocked: p.blocked, faces: p.faces, thumb: p.t, web: p.w, created: p.created });
 function mimeOf(b) {
   if (b.length > 12) {
@@ -580,31 +664,74 @@ route('POST', '/api/auth/login', { adminOnly: 1 }, async c => {
   const rawPw = typeof b.password === 'string' ? b.password : '';
   const pw = rawPw.trim();
 
-  if (!db.admin || em !== db.admin.email) {
-    throw new HE(403, 'access denied');
-  }
+  const u = db.users.find(x => x.email === em);
+  if (!u) throw new HE(403, 'access denied');
 
-  const isPwValid = checkPw(rawPw, db.admin.pw) || checkPw(pw, db.admin.pw) || (ENV_ADMIN_PW && !db.admin.customPw && (rawPw === ENV_ADMIN_PW || pw === ENV_ADMIN_PW));
+  const isPwValid = checkPw(rawPw, u.pw) || checkPw(pw, u.pw) || (ENV_ADMIN_PW && !u.customPw && (rawPw === ENV_ADMIN_PW || pw === ENV_ADMIN_PW));
   if (!isPwValid) throw new HE(401, 'invalid credentials');
 
   const exp = now() + 8 * 3600e3;
-  const tok = signTok({ em: db.admin.email, sv: db.admin.sv || 1, exp });
-  send(c.res, 200, { ok: true, email: db.admin.email }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
+  const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp });
+  /* Keep legacy db.admin in sync for any legacy code paths */
+  if (!db.admin || db.admin.email !== u.email) {
+    db.admin = { email: u.email, pw: u.pw, sv: u.sv || 1, customPw: !!u.customPw, envSig: ENV_ADMIN_SIG };
+  }
+  send(c.res, 200, { ok: true, email: u.email, uid: u.id, name: u.name || '' }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
 });
 
-route('GET', '/api/auth/me', { adminOnly: 1 }, c => send(c.res, 200, c.s ? { email: c.s.email } : {}));
+route('POST', '/api/auth/signup', { adminOnly: 1 }, async c => {
+  if (!rl('signup:' + ip(c.req), 10, 600e3)) throw new HE(429, 'too many attempts');
+  const b = await jbody(c.req, 1e4);
+  const em = clean(b.email, 120).toLowerCase();
+  const name = clean(b.name, 80) || '';
+  const rawPw = typeof b.password === 'string' ? b.password : '';
+  const pw = rawPw.trim();
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new HE(400, 'Please enter a valid email address');
+  if (pw.length < 10 || pw.length > 200) throw new HE(400, 'Password must be 10 to 200 characters');
+  if (db.users.find(x => x.email === em)) throw new HE(409, 'An account with this email already exists');
+
+  const u = await mutateDb(() => {
+    const rec = {
+      id: 'u_' + rid(6),
+      email: em,
+      pw: hashPw(pw),
+      name: name || em.split('@')[0],
+      role: 'owner',
+      sv: 1,
+      created: now(),
+      customPw: true,
+      settings: { base: '', warn: true },
+      billing: billing.ensureBillingState({})
+    };
+    db.users.push(rec);
+    if (!db.admin) db.admin = { email: rec.email, pw: rec.pw, sv: 1, customPw: true };
+    return rec;
+  });
+  const exp = now() + 8 * 3600e3;
+  const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp });
+  send(c.res, 201, { ok: true, email: u.email, uid: u.id, name: u.name }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
+});
+
+route('GET', '/api/auth/me', { adminOnly: 1 }, c => {
+  const u = c.s && c.s.uid ? db.users.find(x => x.id === c.s.uid) : null;
+  send(c.res, 200, c.s ? { email: c.s.email, uid: c.s.uid, name: u ? u.name : '', role: u ? u.role : 'owner' } : {});
+});
 route('POST', '/api/auth/logout', { adminOnly: 1 }, c => {
   send(c.res, 200, { ok: true }, { 'Set-Cookie': makeSessionCookies('', c.req, 0) });
 });
 route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
   if (!rl('pw:' + ip(c.req), 6, 600e3)) throw new HE(429, 'too many attempts');
   const b = await jbody(c.req, 1e4);
-  if (typeof b.old !== 'string' || !checkPw(b.old, db.admin.pw)) throw new HE(401, 'current password is wrong');
+  const u = db.users.find(x => x.id === c.s.uid);
+  if (!u) throw new HE(404, 'account not found');
+  if (typeof b.old !== 'string' || !checkPw(b.old, u.pw)) throw new HE(401, 'current password is wrong');
   if (typeof b.new !== 'string' || b.new.length < 10 || b.new.length > 200) throw new HE(400, 'new password must be 10 to 200 characters');
   await mutateDb(() => {
-    db.admin.pw = hashPw(b.new);
-    db.admin.customPw = true;
-    if (ENV_ADMIN_SIG) db.admin.envSig = ENV_ADMIN_SIG;
+    u.pw = hashPw(b.new);
+    u.customPw = true;
+    if (db.admin && db.admin.email === u.email) db.admin.pw = u.pw;
+    if (ENV_ADMIN_SIG && db.admin && db.admin.email === u.email) db.admin.envSig = ENV_ADMIN_SIG;
   });
   send(c.res, 200, { ok: true });
 });
@@ -612,11 +739,14 @@ route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
 /* events */
 for (const p of ['/api/events', '/api/admin/events']) {
   route('GET', p, { auth: 'u', adminOnly: 1 }, c => {
+    const uid = c.s.uid || '';
     const baseUrl = getBaseUrl(c.req);
+    const owned = db.events.filter(e => (e.ownerId || '') === uid);
     send(c.res, 200, {
-      permanent_url: `${baseUrl}/live`,
+      permanent_url: `${baseUrl}/live/${uid}`,
       guest_base_url: baseUrl,
-      events: (c.s && c.s.scope === 'upload') ? db.events.map(e => ({ id: e.id, name: e.name, status: e.status, date: e.date })) : db.events.map(e => evPub(e, baseUrl))
+      studioId: uid,
+      events: (c.s && c.s.scope === 'upload') ? owned.map(e => ({ id: e.id, name: e.name, status: e.status, date: e.date })) : owned.map(e => evPub(e, baseUrl))
     });
   });
 }
@@ -635,6 +765,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
       }
       const ev = {
         id: 'e_' + rid(5),
+        ownerId: c.s.uid || '',
         name,
         cat: clean(b.cat, 30) || 'Wedding',
         date: clean(b.date, 20),
@@ -661,6 +792,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
     const e = await mutateDb(() => {
       const ev = getEv(c.p.id);
       if (!ev) throw new HE(404, 'no such event');
+      if ((ev.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       if (b.status !== undefined) {
         if (!['Draft', 'Live', 'Paused', 'Ended'].includes(b.status)) throw new HE(400, 'bad status');
         /* Free plans may only hold one non-ended event. Enforce on every move back into an
@@ -685,6 +817,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
     await mutateDb(() => {
       const e = getEv(c.p.id);
       if (!e) throw new HE(404, 'no such event');
+      if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       db.photos.filter(p => p.eid === e.id).forEach(p => rmFiles(p.id));
       db.photos = db.photos.filter(p => p.eid !== e.id);
       FACES = FACES.filter(f => f.eid !== e.id);
@@ -702,6 +835,7 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
     const e = await mutateDb(() => {
       const evTarget = getEv(c.p.id);
       if (!evTarget) throw new HE(404, 'no such event');
+      if ((evTarget.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       if (evTarget.status !== 'Live') {
         const ent = getPlanEnt();
         const othersActive = db.events.filter(x => x.id !== evTarget.id && x.status !== 'Ended' && !(exclusive && x.status === 'Live')).length;
@@ -727,6 +861,7 @@ for (const p of ['/api/events/:id/end', '/api/admin/events/:id/end']) {
     const e = await mutateDb(() => {
       const ev = getEv(c.p.id);
       if (!ev) throw new HE(404, 'no such event');
+      if ((ev.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       ev.status = 'Ended';
       return ev;
     });
@@ -738,6 +873,7 @@ for (const p of ['/api/events/:id/feedback', '/api/admin/events/:id/feedback']) 
   route('GET', p, { auth: 1, adminOnly: 1 }, c => {
     const e = getEv(c.p.id);
     if (!e) throw new HE(404, 'no such event');
+    if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const items = (e.feedback || []).slice();
     const count = items.length;
     const avg = count ? +(items.reduce((s, x) => s + (x.rating || 0), 0) / count).toFixed(2) : null;
@@ -750,9 +886,10 @@ for (const p of ['/api/events/:id/feedback', '/api/admin/events/:id/feedback']) 
   });
 }
 for (const p of ['/api/qr/permanent.svg', '/api/admin/qr/permanent.svg']) {
-  route('GET', p, { adminOnly: 1 }, c => {
+  route('GET', p, { auth: 1, adminOnly: 1 }, c => {
+    const uid = (c.s && c.s.uid) || '';
     const baseUrl = getBaseUrl(c.req);
-    const svg = makeQrSvg(`${baseUrl}/live`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
+    const svg = makeQrSvg(`${baseUrl}/live/${uid}`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
     const buf = Buffer.from(svg, 'utf8');
     const dl = c.q.get('download') === '1';
     const hd = { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': buf.length, ...SEC };
@@ -765,6 +902,7 @@ for (const p of ['/api/events/:id/qr.svg', '/api/admin/events/:id/qr.svg']) {
   route('GET', p, { adminOnly: 1 }, c => {
     const e = getEv(c.p.id) || db.events.find(x => x.token === c.p.id);
     if (!e) throw new HE(404, 'no such event');
+    if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const baseUrl = getBaseUrl(c.req);
     const svg = makeQrSvg(`${baseUrl}/e/${e.token}`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
     const buf = Buffer.from(svg, 'utf8');
@@ -780,6 +918,7 @@ route('POST', '/api/events/:id/revoke', { auth: 1, adminOnly: 1 }, async c => {
   const e = await mutateDb(() => {
     const ev = getEv(c.p.id);
     if (!ev) throw new HE(404, 'no such event');
+    if ((ev.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     ev.revoked = true;
     return ev;
   });
@@ -789,6 +928,7 @@ route('POST', '/api/events/:id/regen-token', { auth: 1, adminOnly: 1 }, async c 
   const e = await mutateDb(() => {
     const ev = getEv(c.p.id);
     if (!ev) throw new HE(404, 'no such event');
+    if ((ev.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     ev.token = rid(12);
     ev.revoked = false;
     return ev;
@@ -800,6 +940,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
   const e = await mutateDb(() => {
     const target = getEv(c.p.id);
     if (!target) throw new HE(404, 'no such event');
+    if ((target.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const ent = getPlanEnt();
     if (ev.watermark === true && !ent.features.watermark) {
       throw planErr('Custom studio watermark requires the Pro or Studio plan.', 'pro', ent.plan);
@@ -825,12 +966,15 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
 
 /* photos (admin). Original bytes + client-made thumb/web copies + face codes */
 route('GET', '/api/events/:id/photos', { auth: 1, adminOnly: 1 }, c => {
-  if (!getEv(c.p.id)) throw new HE(404, 'no such event');
+  const e = getEv(c.p.id);
+  if (!e) throw new HE(404, 'no such event');
+  if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   send(c.res, 200, { photos: db.photos.filter(p => p.eid === c.p.id).map(pp) });
 });
 route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
+  if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   const ent = getPlanEnt();
   if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
     throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached. Upgrade your plan for more.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
@@ -862,6 +1006,7 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
   const out = await mutateDb(() => {
     const e = getEv(c.p.id);
     if (!e) throw new HE(404, 'no such event');
+    if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const ent = getPlanEnt();
     if (!ent.features.r2FullRes && s3Store) throw planErr('Cloudflare R2 / S3 full-res storage requires the Studio plan.', 'studio', ent.plan);
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
@@ -880,6 +1025,7 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
 route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
+  if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   const ent0 = getPlanEnt();
   if (ent0.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent0.features.maxPhotosPerEvent) {
     throw planErr(`Photo limit (${ent0.features.maxPhotosPerEvent} per event on ${ent0.spec.name}) reached. Upgrade your plan for more.`, ent0.plan === 'free' ? 'pro' : 'studio', ent0.plan);
@@ -916,39 +1062,53 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   send(c.res, 201, { photo: pp(out.p) });
 });
 route('GET', '/api/events/:id/pending', { auth: 1, adminOnly: 1 }, c => {
-  if (!getEv(c.p.id)) throw new HE(404, 'no such event');
+  const e = getEv(c.p.id);
+  if (!e) throw new HE(404, 'no such event');
+  if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   send(c.res, 200, { photos: db.photos.filter(p => p.eid === c.p.id && (p.faces === null || !p.t || !p.w)).slice(0, 40).map(p => ({ id: p.id, f: p.faces === null, t: !p.t, w: !p.w })) });
 });
-route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { tokens: (db.tokens || []).map(t => ({ id: t.id, label: t.label, created: t.created, used: t.used || 0 })) }));
+route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, c => {
+  const uid = c.s.uid || '';
+  send(c.res, 200, { tokens: (db.tokens || []).filter(t => (t.uid || '') === uid).map(t => ({ id: t.id, label: t.label, created: t.created, used: t.used || 0 })) });
+});
 route('POST', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e3), tok = 'vlu_' + rid(20);
+  const uid = c.s.uid || '';
   const t = await mutateDb(() => {
     const ent = getPlanEnt();
     db.tokens = db.tokens || [];
-    if (db.tokens.length >= ent.features.maxUploaderTokens) {
+    if (db.tokens.filter(x => (x.uid || '') === uid).length >= ent.features.maxUploaderTokens) {
       const reqPlan = ent.plan === 'free' ? 'pro' : 'studio';
       throw planErr(`${ent.spec.name} plan allows ${ent.features.maxUploaderTokens} camera token${ent.features.maxUploaderTokens === 1 ? '' : 's'}. Upgrade to ${reqPlan === 'pro' ? 'Pro' : 'Studio'} for more team tokens.`, reqPlan, ent.plan);
     }
-    const rec = { id: 't_' + rid(4), label: clean(b.label, 40) || 'Camera laptop', h: sha(tok), created: now(), used: 0 };
+    const rec = { id: 't_' + rid(4), label: clean(b.label, 40) || 'Camera laptop', h: sha(tok), created: now(), used: 0, uid, email: c.s.email || '' };
     db.tokens.push(rec);
     return rec;
   });
   send(c.res, 201, { token: tok, id: t.id });
 });
 route('DELETE', '/api/auth/tokens/:id', { auth: 1, adminOnly: 1 }, async c => {
+  const uid = c.s.uid || '';
+  const t = (db.tokens || []).find(x => x.id === c.p.id);
+  if (!t) throw new HE(404, 'no such token');
+  if ((t.uid || '') !== uid) throw new HE(403, 'you do not own this token');
   await mutateDb(() => {
-    db.tokens = (db.tokens || []).filter(t => t.id !== c.p.id);
+    db.tokens = (db.tokens || []).filter(x => x.id !== c.p.id);
   });
   send(c.res, 200, { ok: true });
 });
 route('POST', '/api/events/:id/has', { auth: 'u', adminOnly: 1 }, async c => {
-  if (!getEv(c.p.id)) throw new HE(404, 'no such event');
+  const e = getEv(c.p.id);
+  if (!e) throw new HE(404, 'no such event');
+  if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   const b = await jbody(c.req, 2e5), have = new Set(db.photos.filter(p => p.eid === c.p.id).map(p => p.hash));
   send(c.res, 200, { have: (Array.isArray(b.hashes) ? b.hashes : []).filter(h => have.has(h)) });
 });
 for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, async c => {
   const p0 = getPh(c.p.pid);
   if (!p0) throw new HE(404, 'no such photo');
+  const ev0 = getEv(p0.eid);
+  if (!ev0 || (ev0.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
   const buf = await body(c.req, k === 'thumb' ? 1e6 : 8e6);
   if (mimeOf(buf) !== 'image/jpeg') throw new HE(415, 'JPEG only');
   const suf = (k === 'thumb' ? '.t' : '.w');
@@ -965,6 +1125,8 @@ for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth:
 route('POST', '/api/photos/:pid/faces', { auth: 1, adminOnly: 1 }, async c => {
   const p0 = getPh(c.p.pid);
   if (!p0) throw new HE(404, 'no such photo');
+  const ev0 = getEv(p0.eid);
+  if (!ev0 || (ev0.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
   const b = await jbody(c.req, 3e6), arr = Array.isArray(b.faces) ? b.faces.slice(0, 60) : [], out = [];
   for (const f of arr) {
     if (!f || !Array.isArray(f.d) || f.d.length !== 128 || !f.d.every(Number.isFinite)) throw new HE(400, 'bad face code');
@@ -987,6 +1149,8 @@ route('PATCH', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
   const p = await mutateDb(() => {
     const target = getPh(c.p.pid);
     if (!target) throw new HE(404, 'no such photo');
+    const evT = getEv(target.eid);
+    if (!evT || (evT.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
     if (b.priv !== undefined) { target.priv = !!b.priv; touch(target.eid); }
     return target;
   });
@@ -996,6 +1160,8 @@ route('DELETE', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
   await mutateDb(() => {
     const p = getPh(c.p.pid);
     if (!p) throw new HE(404, 'no such photo');
+    const evD = getEv(p.eid);
+    if (!evD || (evD.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
     rmFiles(p.id);
     touch(p.eid);
     db.photos = db.photos.filter(x => x !== p);
@@ -1048,32 +1214,46 @@ async function servePhoto(c, p, k, name, dl, quality) {
   }
   throw new HE(404, 'file missing');
 }
-for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, c => servePhoto(c, getPh(c.p.pid), k));
+for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, c => {
+  const p = getPh(c.p.pid);
+  if (!p) throw new HE(404, 'no such photo');
+  const evP = getEv(p.eid);
+  if (!evP || (evP.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
+  servePhoto(c, p, k);
+});
 
 /* stats, moderation, settings */
 route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, c => {
+  const uid = c.s.uid || '';
+  const evs = db.events.filter(e => (e.ownerId || '') === uid);
+  const phs = db.photos.filter(p => { const e = getEv(p.eid); return e && (e.ownerId || '') === uid; });
   const dl = { single: 0, zip: 0 }; let searches = 0, matches = 0;
-  for (const e of db.events) { dl.single += e.stats.single; dl.zip += e.stats.zip; searches += e.stats.searches; matches += e.stats.matches; }
+  for (const e of evs) { dl.single += e.stats.single; dl.zip += e.stats.zip; searches += e.stats.searches; matches += e.stats.matches; }
   send(c.res, 200, {
-    events: db.events.length,
-    live: db.events.filter(e => e.status === 'Live' && !e.revoked).length,
-    photos: db.photos.length,
-    faces: FACES.length,
-    indexed: db.photos.filter(p => p.faces !== null).length,
-    bytes: db.photos.reduce((a, p) => a + p.size, 0),
+    events: evs.length,
+    live: evs.filter(e => e.status === 'Live' && !e.revoked).length,
+    photos: phs.length,
+    faces: FACES.filter(f => { const e = getEv(f.eid); return e && (e.ownerId || '') === uid; }).length,
+    indexed: phs.filter(p => p.faces !== null).length,
+    bytes: phs.reduce((a, p) => a + p.size, 0),
     dl, searches, matches,
-    reportsOpen: db.reports.filter(r => r.status === 'Open').length,
-    recent: db.photos.slice(-6).reverse().map(p => p.id),
-    perEvent: db.events.map(e => ({ id: e.id, name: e.name, status: e.status, photos: db.photos.filter(p => p.eid === e.id).length, ...e.stats }))
+    reportsOpen: db.reports.filter(r => { const e = getEv(r.eid); return e && (e.ownerId || '') === uid && r.status === 'Open'; }).length,
+    recent: phs.slice(-6).reverse().map(p => p.id),
+    perEvent: evs.map(e => ({ id: e.id, name: e.name, status: e.status, photos: phs.filter(p => p.eid === e.id).length, ...e.stats }))
   });
 });
-route('GET', '/api/reports', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { reports: db.reports.slice().reverse().map(r => ({ ...r, event: (getEv(r.eid) || {}).name || '' })) }));
+route('GET', '/api/reports', { auth: 1, adminOnly: 1 }, c => {
+  const uid = c.s.uid || '';
+  send(c.res, 200, { reports: db.reports.slice().reverse().filter(r => { const e = getEv(r.eid); return e && (e.ownerId || '') === uid; }).map(r => ({ ...r, event: (getEv(r.eid) || {}).name || '' })) });
+});
 route('POST', '/api/reports/:id/resolve', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   if (!['block', 'reject'].includes(b.action)) throw new HE(400, 'bad action');
   const r = await mutateDb(() => {
     const rep = db.reports.find(x => x.id === c.p.id);
     if (!rep) throw new HE(404, 'no such report');
+    const e = getEv(rep.eid);
+    if (!e || (e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this report');
     rep.status = b.action === 'block' ? 'Blocked' : 'Rejected';
     rep.at = now();
     if (b.action === 'block') {
@@ -1085,19 +1265,23 @@ route('POST', '/api/reports/:id/resolve', { auth: 1, adminOnly: 1 }, async c => 
   send(c.res, 200, { report: r });
 });
 const SKEYS = ['base', 'name', 'orig', 'ref', 'zip', 'warn', 'whiteLabel'];
-route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: db.settings }));
+route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: getUserSettings(c.s.uid || '') }));
 route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
+  const uid = c.s.uid || '';
   await mutateDb(() => {
     const ent = getPlanEnt();
     if (b.whiteLabel === true && !ent.features.whiteLabel) {
       throw planErr('White-label guest portal requires the Studio plan.', 'studio', ent.plan);
     }
+    const u = getUser(uid);
+    if (!u) throw new HE(404, 'account not found');
+    if (!u.settings) u.settings = { base: '', warn: true };
     for (const k of SKEYS) {
-      if (b[k] !== undefined) db.settings[k] = (k === 'warn' || k === 'whiteLabel') ? !!b[k] : clean(b[k], 200);
+      if (b[k] !== undefined) u.settings[k] = (k === 'warn' || k === 'whiteLabel') ? !!b[k] : clean(b[k], 200);
     }
   });
-  send(c.res, 200, { settings: db.settings });
+  send(c.res, 200, { settings: getUserSettings(c.s.uid || '') });
 });
 
 /* ---------- live workflow event stream ---------- */
@@ -1208,8 +1392,8 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   const tier = String(b.plan || '').toLowerCase();
   const cycle = b.cycle === 'annual' ? 'annual' : 'monthly';
   if (!['pro', 'studio'].includes(tier)) throw new HE(400, 'Please choose Pro or Studio plan');
-  const name = clean(b.name || (db.settings && db.settings.name) || 'BlueFlame Studio', 80) || 'BlueFlame Studio';
-  const email = clean(b.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
+  const name = clean(b.name || (getUserSettings(c.s.uid || '').name) || 'BlueFlame Studio', 80) || 'BlueFlame Studio';
+  const email = clean(b.email || c.s.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid work email address');
 
   const envPlanKey = `RAZORPAY_PLAN_${tier.toUpperCase()}_${cycle.toUpperCase()}`;
@@ -1456,11 +1640,13 @@ function pruneConnectSessions() {
 route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const id = 'cs_' + rid(6);
+  const uid = c.s.uid || '';
   const host = (c.req.headers.host || 'send.vowlens.local').split(':')[0];
   const sess = await mutateDb(() => {
     pruneConnectSessions();
     const s = {
       id,
+      uid,
       pairCode: genPairCode(),
       address: host,
       name: 'blueflame',
@@ -1478,13 +1664,15 @@ route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   send(c.res, 201, sess);
 });
 route('GET', '/api/connect/sessions/:id', { auth: 1, adminOnly: 1 }, c => {
+  const uid = c.s.uid || '';
   const s = db.connectSessions && db.connectSessions[c.p.id];
-  if (!s) throw new HE(404, 'no such session');
+  if (!s || (s.uid || '') !== uid) throw new HE(404, 'no such session');
   send(c.res, 200, { id: s.id, state: s.state, photoUrl: s.photoUrl });
 });
 route('GET', '/api/connect/sessions/:id/stream', { auth: 1, adminOnly: 1 }, c => {
+  const uid = c.s.uid || '';
   const s = db.connectSessions && db.connectSessions[c.p.id];
-  if (!s) throw new HE(404, 'no such session');
+  if (!s || (s.uid || '') !== uid) throw new HE(404, 'no such session');
   c.res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -1507,9 +1695,10 @@ function pushConnectClients(sid, payloadObj) {
   }
 }
 route('POST', '/api/connect/sessions/:id/simulate', { auth: 1, adminOnly: 1 }, async c => {
+  const uid = c.s.uid || '';
   const s = await mutateDb(() => {
     const sess = db.connectSessions && db.connectSessions[c.p.id];
-    if (!sess) throw new HE(404, 'no such session');
+    if (!sess || (sess.uid || '') !== uid) throw new HE(404, 'no such session');
     const recent = db.photos.slice().reverse().find(p => p.t);
     sess.state = 'photo_received';
     sess.photoUrl = recent ? `/api/photos/${recent.id}/thumb` : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="%232b274c"/><text x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" fill="%23b6abf5" font-family="sans-serif" font-size="20">Test Photo Received %E2%9C%93</text></svg>';
@@ -1519,7 +1708,8 @@ route('POST', '/api/connect/sessions/:id/simulate', { auth: 1, adminOnly: 1 }, a
   send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl });
 });
 route('POST', '/api/connect/sessions/:id/photo', { adminOnly: 1 }, async c => {
-  if (!db.connectSessions || !db.connectSessions[c.p.id]) throw new HE(404, 'no such session');
+  const uid = c.s.uid || '';
+  if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid) throw new HE(404, 'no such session');
   const buf = await body(c.req, 25e6);
   const mt = mimeOf(buf);
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
@@ -1538,6 +1728,8 @@ route('POST', '/api/connect/sessions/:id/photo', { adminOnly: 1 }, async c => {
   send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl });
 });
 route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async c => {
+  const uid = c.s.uid || '';
+  if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid) throw new HE(404, 'no such session');
   const fname = 'test_' + c.p.id + '.jpg';
   const fp = path.join(PH, fname);
   if (fs.existsSync(fp)) {
@@ -1577,13 +1769,15 @@ route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
   const ent = getPlanEnt();
   const rawCt = (e.guest && e.guest.contact) || {};
   const contact = ent.features.socialContactCard ? rawCt : { name: rawCt.name || '', phone: rawCt.phone || '', email: rawCt.email || '', whatsapp: '', instagram: '', website: '' };
+  const ownerU = getUser((e.ownerId || ''));
+  const ownerSettings = ownerU ? ownerU.settings : {};
   send(c.res, 200, {
     name: e.guest.name || e.name,
     date: e.guest.date,
     contact,
     watermark: !!(e.guest.watermark && ent.features.watermark),
-    whiteLabel: !!(ent.features.whiteLabel && (e.guest.whiteLabel || (db.settings && db.settings.whiteLabel))),
-    studioName: rawCt.name || (db.settings && db.settings.name) || ''
+    whiteLabel: !!(ent.features.whiteLabel && (e.guest.whiteLabel || !!(ownerSettings && ownerSettings.whiteLabel))),
+    studioName: rawCt.name || (ownerSettings && ownerSettings.name) || ''
   });
 });
 route('GET', '/api/e/:t/rev', { guestOnly: 1 }, c => {
@@ -1723,13 +1917,15 @@ route('POST', '/api/e/:t/feedback', { guestOnly: 1 }, async c => {
 
 /* active live events list (public) */
 route('GET', '/api/events/active', { guestOnly: 1 }, c => {
-  const active = db.events.filter(e => e.status === 'Live' && !e.revoked);
+  const studio = c.q.get('studio') || '';
+  const active = db.events.filter(e => e.status === 'Live' && !e.revoked && (!studio || (e.ownerId || '') === studio));
   send(c.res, 200, {
     events: active.map(e => ({
       token: e.token,
       name: e.guest.name || e.name,
       date: e.guest.date || e.date,
-      photos: db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked).length
+      photos: db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked).length,
+      ownerId: e.ownerId || ''
     }))
   });
 });
@@ -1846,8 +2042,10 @@ route('GET', '/api/proof/:token', { guestOnly: 1 }, c => {
   const ent = getPlanEnt();
   const pf = getProofing(e);
   if (!pf.enabled) throw new HE(403, 'proofing gallery is currently disabled');
-  const whiteLabel = !!(ent.features.whiteLabel && ((e.guest && e.guest.whiteLabel) || (db.settings && db.settings.whiteLabel)));
-  const studioName = (e.guest && e.guest.contact && e.guest.contact.name) || (db.settings && db.settings.name) || '';
+  const ownerU = getUser((e.ownerId || ''));
+  const ownerSettings = ownerU ? ownerU.settings : {};
+  const whiteLabel = !!(ent.features.whiteLabel && ((e.guest && e.guest.whiteLabel) || !!(ownerSettings && ownerSettings.whiteLabel)));
+  const studioName = (e.guest && e.guest.contact && e.guest.contact.name) || (ownerSettings && ownerSettings.name) || '';
   if (pf.pin) {
     const pin = c.q.get('pin');
     if (!pin || pin !== pf.pin) {
@@ -1988,7 +2186,7 @@ function resolveStaticFile(pn) {
     if (APP_MODE === 'guest') return null;
     return adminHtml;
   }
-  if (p === '/live' || p === '/guest' || p === '/blueflame' || p === '/vowlens' || /^\/e\/[\w-]+$/.test(p)) {
+  if (p === '/live' || p === '/guest' || p === '/blueflame' || p === '/vowlens' || /^\/e\/[\w-]+$/.test(p) || /^\/live\/[\w-]+$/.test(p)) {
     if (APP_MODE === 'admin') return null;
     return guestHtml;
   }

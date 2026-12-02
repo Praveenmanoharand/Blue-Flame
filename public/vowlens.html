@@ -471,6 +471,7 @@ document.addEventListener("keydown",e=>{if(!$("lb").classList.contains("on"))ret
 /* ===== Live mode: opened from /e/<token> on a BlueFlame server ===== */
 let LIVE=false,TICKET="",FP=null,HEALTH={},DESC=null,liveT=null,lastRev=0,liveBusy=false;window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
 function tamilFont(){if(document.getElementById("tf"))return;const l=document.createElement("link");l.id="tf";l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&display=swap";document.head.appendChild(l)}let TOKEN=(location.pathname.match(/^\/e\/([\w-]{8,64})\/?$/)||[])[1]||new URLSearchParams(location.search).get("e")||"";
+const STUDIO_ID=(location.pathname.match(/^\/live\/([\w-]+)$/)||[])[1]||"";
 const XH={"X-Requested-With":"blueflame"},FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 Object.assign(I.en,{newp:"New photos of you: {n}",noface:"We couldn't see a clear face. Try again in good light, facing the camera.",multi:"More than one face found. Please take a selfie of just you.",model:"The face model could not load. Check your internet and try again.",slow:"Please wait a little before trying again.",err2:"Something went wrong. Please try again.",exp:"Your session expired. Please scan your face again.",rep2:"Thanks, the event team will review this photo.",cl1:"This event link isn't active",cl2:"The event may have ended, or the link was changed. Please ask the event team for the current QR."});
 Object.assign(I.ta,{newp:"உங்களுடைய புதிய புகைப்படங்கள்: {n}",noface:"தெளிவான முகம் தெரியவில்லை. நல்ல வெளிச்சத்தில் கேமராவை நேராகப் பாருங்கள்.",multi:"ஒன்றுக்கு மேற்பட்ட முகங்கள் உள்ளன. உங்கள் முகம் மட்டும் வரும்படி செல்ஃபி எடுங்கள்.",model:"முக மாதிரி ஏற்றப்படவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலுங்கள்.",slow:"சற்று காத்திருந்து மீண்டும் முயலுங்கள்.",err2:"ஏதோ தவறு நடந்தது. மீண்டும் முயலுங்கள்.",exp:"உங்கள் அமர்வு காலாவதியானது. மீண்டும் ஸ்கேன் செய்யுங்கள்.",rep2:"நன்றி, நிகழ்வுக் குழு இந்த புகைப்படத்தைப் பரிசீலிக்கும்.",cl1:"இந்த நிகழ்வு இணைப்பு செயலில் இல்லை",cl2:"நிகழ்வு முடிந்திருக்கலாம் அல்லது இணைப்பு மாற்றப்பட்டிருக்கலாம். தற்போதைய QR-ஐ நிகழ்வுக் குழுவிடம் கேளுங்கள்."});
@@ -559,20 +560,22 @@ async function bootLive(){
     document.body.classList.add("live");
 
     if(!TOKEN){
-      const act = await gapi("GET","/api/events/active").catch(()=>({events:[]}));
-      if(act && act.events && act.events.length > 0){
-        TOKEN = act.events[0].token;
-        window.ACTIVE_EVENTS = act.events;
+      if(STUDIO_ID){
+        const act = await gapi("GET","/api/events/active?studio="+encodeURIComponent(STUDIO_ID)).catch(()=>({events:[]}));
+        if(act && act.events && act.events.length > 0){
+          TOKEN = act.events[0].token;
+          window.ACTIVE_EVENTS = act.events;
+        }
       }
     }
 
     if(!TOKEN){
       $("ev").textContent = "BlueFlame";
-      $("dt").textContent = L==="ta" ? "நிகழ்வு நேரலையில் இல்லை" : "No live event";
+      $("dt").textContent = L==="ta" ? "நிகழ்வு நேரலையில் இல்லை" : (STUDIO_ID?"No live event for this studio":"Scan your studio's QR code to open its guest page.");
       $("closed").hidden = false;
       if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
-      if(cl) cl.textContent = L==="ta" ? "தற்போது எந்த நிகழ்வும் நேரலையில் இல்லை. புகைப்படக் கலைஞர் நிகழ்வை இயக்கிய பிறகு மீண்டும் திறக்கவும்." : "No active live event right now. Please check back when your photographer goes live.";
+      if(cl) cl.textContent = L==="ta" ? (STUDIO_ID?"இந்த ஸ்டுடியோவிற்கு ஏதும் நிகழ்வு நேரலையில் இல்லை. புகைப்படக் கலைஞர் நிகழ்வை இயக்கிய பிறகு மீண்டும் திறக்கவும்.":"உங்கள் ஸ்டுடியோ QR-ஐ ஸ்கேன் செய்யுங்கள்.") : (STUDIO_ID?"No active live event for this studio right now. Please check back when the studio goes live.":"No studio specified. Please scan your studio's permanent QR code to open its guest page.");
       $("selfie").disabled = true;
       $("ok").disabled = true;
       $("gal").disabled = true;
