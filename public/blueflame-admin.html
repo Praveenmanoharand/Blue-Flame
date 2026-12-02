@@ -140,7 +140,9 @@ select.in option{background:var(--bg);color:var(--ink)}
 }
 .f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row.r{justify-content:flex-end}
-.err{color:#b3402f;font-size:13px;font-weight:600;min-height:18px}
+.err{color:#b3402f;font-size:13px;font-weight:600;min-height:18px;line-height:1.4}
+.err:not(:empty){padding:10px 12px;border-radius:14px;background:rgba(179,64,47,.12);border:1px solid rgba(179,64,47,.28)}
+@media(prefers-color-scheme:dark){.err{color:#ff8a80}.err:not(:empty){background:rgba(255,107,107,.14);border-color:rgba(255,107,107,.35)}}
 .lgn{min-height:100vh;display:grid;place-items:center;padding:100px 20px 40px}
 .lc{width:min(430px,100%);padding:36px 30px;display:flex;flex-direction:column;gap:16px}
 /* app */
@@ -1963,7 +1965,8 @@ async function bLogin(){
   try{
    await api("POST","/api/auth/login",{email:em,password:pw});
   }catch(er){
-   m.textContent=er.status===429?"Too many attempts. Try again in a few minutes.":er.status===403?"Access denied: Email does not match configured ADMIN_EMAIL.":er.status===401?"Incorrect password for "+em+". Check ADMIN_PASSWORD in Vercel Env Vars or Settings.":(er.message||"Could not reach the server.");
+   const msg=er.status===429?"Too many attempts. Wait 10 minutes and try again.":er.status===403?"Access denied: Email does not match configured ADMIN_EMAIL.":er.status===401?"Incorrect password for "+em+". Update ADMIN_PASSWORD in Vercel Env Vars & redeploy if needed.":(er.message||"Could not reach the server.");
+   m.textContent=msg;toast(msg);
    return;
   }
   try{
