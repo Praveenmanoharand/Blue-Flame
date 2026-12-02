@@ -278,7 +278,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 </svg>
 <div class="aur"></div><canvas id="flame" aria-hidden="true"></canvas><div class="grain"></div>
 
-<header class="lg pill top"><span class="ttl" id="ev"></span><span class="bdg" title="Sample data, no real AI yet">DEMO</span><button class="gb" id="lang" aria-label="Language">à®¤à®®à®¿à®´à¯</button></header>
+<header class="lg pill top"><span class="ttl" id="ev"></span><span class="bdg" title="Sample data, no real AI yet">DEMO</span><button class="gb" id="lang" aria-label="Language">EN</button></header>
 
 <!-- HOME -->
 <main class="scr on" id="s_home"><div class="wrap">
@@ -292,7 +292,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
   <div class="lg soft step rv" style="--d:5"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></div><div><b data-i="s3t"></b><span data-i="s3d"></span></div></div>
   <label class="lg soft cons rv" style="--d:6"><input type="checkbox" id="ok"><span data-i="consent"></span></label>
   <button class="lg tinted big press hov rv" style="--d:7" id="selfie" disabled><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span data-i="take"></span></button>
-  <button class="lnk" id="gal" data-i="gal"></button>
+  <button class="lnk" id="gal" data-i="gal">Choose from gallery</button>
   <input type="file" id="file" accept="image/*" hidden>
   <div class="lg soft ctc" id="c1"></div>
   <!-- Keep this wording in sync with the real retention policy before launch. -->
@@ -308,8 +308,8 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 <section class="scr" id="s_cam">
   <video id="vid" playsinline muted></video>
   <div class="lg pill hint" id="hint"></div>
-  <div class="lg soft deny" id="deny" hidden><h3 data-i="dt1"></h3><p data-i="dt2"></p><button class="gb pr" id="dg" data-i="gal2"></button></div>
-  <div class="cc"><button class="gb" id="cb" data-i="back"></button><button class="shut" id="shut" aria-label="Capture"><i></i></button><span style="flex:1;max-width:120px"></span></div>
+  <div class="lg soft deny" id="deny" hidden><h3 data-i="dt1"></h3><p data-i="dt2"></p><button class="gb pr" id="dg" data-i="gal2">Photos</button></div>
+  <div class="cc"><button class="gb" id="cb" data-i="back">Back</button><button class="shut" id="shut" aria-label="Capture"><i></i></button><span style="flex:1;max-width:120px"></span></div>
 </section>
 
 <!-- SCAN -->
@@ -322,8 +322,8 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 
 <!-- RESULTS -->
 <section class="scr" id="s_res"><div class="wrap">
-  <div class="lg soft rh"><h2 id="found"></h2><div class="rr"><button class="gb sm" id="openFbBtn" style="background:rgba(255,193,7,0.15);color:#ffb300;border:1px solid rgba(255,193,7,0.3);font-weight:600">â˜… Rate</button><button class="gb" id="selB"></button><button class="gb" id="rst" data-i="start"></button></div></div>
-  <div class="lg soft none" id="none" hidden><h3 data-i="nt"></h3><p data-i="nb"></p><div class="cb"><button class="gb pr" id="retry" data-i="retry"></button></div></div>
+  <div class="lg soft rh"><h2 id="found"></h2><div class="rr"><button class="gb sm" id="openFbBtn" style="background:rgba(255,193,7,0.15);color:#ffb300;border:1px solid rgba(255,193,7,0.3);font-weight:600">â˜… Rate</button><button class="gb" id="selB"></button><button class="gb" id="rst" data-i="start">Start over</button></div></div>
+  <div class="lg soft none" id="none" hidden><h3 data-i="nt"></h3><p data-i="nb"></p><div class="cb"><button class="gb pr" id="retry" data-i="retry">Try again</button></div></div>
   <div class="grid" id="grid"></div>
   <div class="lg soft ctc" id="c2"></div>
 </div></section>
@@ -332,10 +332,10 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 
 <!-- LIGHTBOX -->
 <div class="lb" id="lb" aria-modal="true" role="dialog">
-  <div class="lbt"><button class="gb" id="lbX" data-i="close"></button><span id="lbN" style="font-weight:600"></span></div>
+  <div class="lbt"><button class="gb" id="lbX" data-i="close">Close</button><span id="lbN" style="font-weight:600"></span></div>
   <div class="lbi" id="lbi"><img id="lbImg" alt=""></div>
   <button class="lg gb nv l" id="pv" aria-label="Previous">â€¹</button><button class="lg gb nv r" id="nx" aria-label="Next">â€º</button>
-  <div class="lg pill lbb"><button class="gb" id="lbF"></button><button class="gb" id="lbR" data-i="notme"></button><button class="gb pr" id="lbD"></button></div>
+  <div class="lg pill lbb"><button class="gb" id="lbF"></button><button class="gb" id="lbR" data-i="notme">This isn't me</button><button class="gb pr" id="lbD"></button></div>
 </div>
 <div class="fbw" id="fbw"><div class="fbk" id="fbk"></div>
 <div class="lg fb" id="fb" role="dialog" aria-modal="true" aria-labelledby="fbt">
@@ -346,14 +346,14 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
       <div class="stars" id="stars" role="radiogroup" aria-label="Rating"></div>
       <div class="rl" id="rl" aria-live="polite"></div>
       <div class="xt" id="xt"><div><div class="tgs" id="fbtg"></div><textarea class="fbc" id="fbc" maxlength="300" rows="3"></textarea></div></div>
-      <button class="gb pr fbb" id="fbsb" disabled data-i="fbsend"></button>
-      <button class="lnk" id="fbsk" data-i="fbskip"></button>
+      <button class="gb pr fbb" id="fbsb" disabled data-i="fbsend">Submit Feedback</button>
+      <button class="lnk" id="fbsk" data-i="fbskip">Maybe later</button>
     </div>
     <div class="ty" id="fb2" hidden>
       <svg class="tk" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l8 8 14-16"/></svg>
       <h3 id="tyt"></h3>
       <div class="ctk" id="fbct"></div>
-      <button class="gb fbb" id="fbdn" data-i="fbdone"></button>
+      <button class="gb fbb" id="fbdn" data-i="fbdone">Back to my photos</button>
     </div>
   </div>
 </div></div>
@@ -370,7 +370,7 @@ const DEMO_MATCHES=14; // DEMO: set 0 to preview the "no match" state
 /* ============ i18n ============ */
 const I={en:{h1:"Find your photos in seconds.",sub:"Only photos you appear in. Nothing else is shown.",s1t:"Take a selfie",s1d:"Face the camera in good light.",s2t:"We scan your face",s2d:"AI looks for you in this event's photos.",s3t:"Preview & download",s3d:"Pick your favourites and save them.",consent:"I agree to use my photo to find my photos.",take:"Take Selfie",gal:"or choose a photo from gallery",pt:"Your privacy, clearly.",p1:"We do not store your selfie or any photo you take or choose here.",p2:"Your selfie stays on your phone. Only a numeric face code is sent to find your matches, and it is not saved.",p3:"You will see only your own photos, never the full gallery.",p4:"Face matching may not be 100% perfect.",ct:"Need anything else? Contact the event team.",thx:"Thank you for being part of {e}.",call:"Call",wa:"WhatsApp",mail:"Email",ig:"Instagram",web:"Website",foot:"Powered by BlueFlame",back:"Back",h0:"Place your face in the oval",h1b:"Move a little closer",h2b:"Remove sunglasses / mask",h3b:"Hold still",hd:"Too dark, find more light",dt1:"Camera access needed",dt2:"Allow camera in your browser settings (Android: lock icon > Permissions. iPhone: Settings > Safari > Camera), or choose a photo from your gallery.",gal2:"Choose from gallery",sc1:"Detecting your faceâ€¦",sc2:"Mapping your featuresâ€¦",sc3:"Searching event photosâ€¦",found:"We found {n} photos of you",sel:"Select",done:"Done",start:"Start over",dS:"Download ({n})",dA:"Download all (ZIP)",prep:"Preparingâ€¦ {p}%",saved:"Download complete",notme:"This isn't me",rep:"Reported, thank you (demo)",fav:"â™¥ Favourite",unfav:"â™¡ Favourite",dl:"Download",nt:"We couldn't find you yet",nb:"Try another selfie, or the photographer may still be uploading.",retry:"Try again",close:"Close",big:"Photo",err:"Please choose an image under 15 MB"},
 ta:{h1:"à®‰à®™à¯à®•à®³à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ˆ à®¨à¯Šà®Ÿà®¿à®•à®³à®¿à®²à¯ à®•à®£à¯à®Ÿà®±à®¿à®¯à¯à®™à¯à®•à®³à¯.",sub:"à®¨à¯€à®™à¯à®•à®³à¯ à®‡à®°à¯à®•à¯à®•à¯à®®à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ à®®à®Ÿà¯à®Ÿà¯à®®à¯‡ à®•à®¾à®Ÿà¯à®Ÿà®ªà¯à®ªà®Ÿà¯à®®à¯. à®µà¯‡à®±à¯ à®Žà®¤à¯à®µà¯à®®à¯ à®‡à®²à¯à®²à¯ˆ.",s1t:"à®šà¯†à®²à¯à®ƒà®ªà®¿ à®Žà®Ÿà¯à®™à¯à®•à®³à¯",s1d:"à®¨à®²à¯à®² à®µà¯†à®³à®¿à®šà¯à®šà®¤à¯à®¤à®¿à®²à¯ à®•à¯‡à®®à®°à®¾à®µà¯ˆ à®¨à¯‡à®°à®¾à®•à®ªà¯ à®ªà®¾à®°à¯à®™à¯à®•à®³à¯.",s2t:"à®‰à®™à¯à®•à®³à¯ à®®à¯à®•à®¤à¯à®¤à¯ˆ à®¸à¯à®•à¯‡à®©à¯ à®šà¯†à®¯à¯à®µà¯‹à®®à¯",s2d:"à®‡à®¨à¯à®¤ à®¨à®¿à®•à®´à¯à®µà®¿à®©à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à®¿à®²à¯ AI à®‰à®™à¯à®•à®³à¯ˆà®¤à¯ à®¤à¯‡à®Ÿà¯à®®à¯.",s3t:"à®ªà®¾à®°à¯à®¤à¯à®¤à¯ à®ªà®¤à®¿à®µà®¿à®±à®•à¯à®•à¯à®™à¯à®•à®³à¯",s3d:"à®ªà®¿à®Ÿà®¿à®¤à¯à®¤à®µà®±à¯à®±à¯ˆà®¤à¯ à®¤à¯‡à®°à¯à®¨à¯à®¤à¯†à®Ÿà¯à®¤à¯à®¤à¯ à®šà¯‡à®®à®¿à®¯à¯à®™à¯à®•à®³à¯.",consent:"à®Žà®©à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ˆà®•à¯ à®•à®£à¯à®Ÿà®±à®¿à®¯, à®Žà®©à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®¤à¯à®¤à¯ˆà®ªà¯ à®ªà®¯à®©à¯à®ªà®Ÿà¯à®¤à¯à®¤ à®’à®ªà¯à®ªà¯à®•à¯à®•à¯Šà®³à¯à®•à®¿à®±à¯‡à®©à¯.",take:"à®šà¯†à®²à¯à®ƒà®ªà®¿ à®Žà®Ÿà¯à®•à¯à®•",gal:"à®…à®²à¯à®²à®¤à¯ à®•à¯‡à®²à®°à®¿à®¯à®¿à®²à®¿à®°à¯à®¨à¯à®¤à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®®à¯ à®¤à¯‡à®°à¯à®µà¯ à®šà¯†à®¯à¯à®¯à¯à®™à¯à®•à®³à¯",pt:"à®‰à®™à¯à®•à®³à¯ à®¤à®©à®¿à®¯à¯à®°à®¿à®®à¯ˆ, à®¤à¯†à®³à®¿à®µà®¾à®•.",p1:"à®¨à¯€à®™à¯à®•à®³à¯ à®Žà®Ÿà¯à®•à¯à®•à¯à®®à¯ à®…à®²à¯à®²à®¤à¯ à®¤à¯‡à®°à¯à®¨à¯à®¤à¯†à®Ÿà¯à®•à¯à®•à¯à®®à¯ à®šà¯†à®²à¯à®ƒà®ªà®¿ / à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®¤à¯à®¤à¯ˆ à®¨à®¾à®™à¯à®•à®³à¯ à®šà¯‡à®®à®¿à®•à¯à®• à®®à®¾à®Ÿà¯à®Ÿà¯‹à®®à¯.",p2:"à®‰à®™à¯à®•à®³à¯ à®šà¯†à®²à¯à®ƒà®ªà®¿ à®‰à®™à¯à®•à®³à¯ à®ªà¯‹à®©à®¿à®²à¯‡à®¯à¯‡ à®‡à®°à¯à®•à¯à®•à¯à®®à¯. à®‰à®™à¯à®•à®³à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ˆà®•à¯ à®•à®£à¯à®Ÿà®±à®¿à®¯ à®Žà®£à¯ à®µà®Ÿà®¿à®µ à®®à¯à®•à®•à¯ à®•à¯à®±à®¿à®¯à¯€à®Ÿà¯ à®®à®Ÿà¯à®Ÿà¯à®®à¯‡ à®…à®©à¯à®ªà¯à®ªà®ªà¯à®ªà®Ÿà¯à®®à¯, à®…à®¤à¯ à®šà¯‡à®®à®¿à®•à¯à®•à®ªà¯à®ªà®Ÿà®¾à®¤à¯.",p3:"à®‰à®™à¯à®•à®³à¯ à®šà¯Šà®¨à¯à®¤ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ à®®à®Ÿà¯à®Ÿà¯à®®à¯‡ à®•à®¾à®Ÿà¯à®Ÿà®ªà¯à®ªà®Ÿà¯à®®à¯; à®®à¯à®´à¯ à®•à¯‡à®²à®°à®¿ à®…à®²à¯à®².",p4:"à®®à¯à®• à®…à®Ÿà¯ˆà®¯à®¾à®³à®®à¯ à®•à®¾à®£à¯à®¤à®²à¯ 100% à®šà®°à®¿à®¯à®¾à®• à®‡à®°à¯à®•à¯à®•à®¾à®¤à¯.",ct:"à®µà¯‡à®±à¯ à®à®¤à®¾à®µà®¤à¯ à®¤à¯‡à®µà¯ˆà®¯à®¾? à®¨à®¿à®•à®´à¯à®µà¯à®•à¯ à®•à¯à®´à¯à®µà¯ˆà®¤à¯ à®¤à¯Šà®Ÿà®°à¯à®ªà¯ à®•à¯Šà®³à¯à®³à¯à®™à¯à®•à®³à¯.",thx:"{e} à®¨à®¿à®•à®´à¯à®µà®¿à®²à¯ à®ªà®™à¯à®•à¯‡à®±à¯à®±à®¤à®±à¯à®•à¯ à®¨à®©à¯à®±à®¿.",call:"à®…à®´à¯ˆà®•à¯à®•",wa:"WhatsApp",mail:"à®®à®¿à®©à¯à®©à®žà¯à®šà®²à¯",ig:"Instagram",web:"à®‡à®£à¯ˆà®¯à®¤à®³à®®à¯",foot:"BlueFlame à®µà®´à®™à¯à®•à¯à®•à®¿à®±à®¤à¯",back:"à®ªà®¿à®©à¯",h0:"à®®à¯à®•à®¤à¯à®¤à¯ˆ à®“à®µà®²à¯à®•à¯à®•à¯à®³à¯ à®µà¯ˆà®¯à¯à®™à¯à®•à®³à¯",h1b:"à®šà®±à¯à®±à¯ à®…à®°à¯à®•à®¿à®²à¯ à®µà®¾à®°à¯à®™à¯à®•à®³à¯",h2b:"à®•à®£à¯à®£à®¾à®Ÿà®¿ / à®®à®¾à®¸à¯à®•à¯ à®¨à¯€à®•à¯à®•à¯à®™à¯à®•à®³à¯",h3b:"à®…à®šà¯ˆà®¯à®¾à®®à®²à¯ à®‡à®°à¯à®™à¯à®•à®³à¯",hd:"à®µà¯†à®³à®¿à®šà¯à®šà®®à¯ à®•à¯à®±à¯ˆà®µà¯, à®µà¯†à®³à®¿à®šà¯à®šà®®à®¾à®© à®‡à®Ÿà®¤à¯à®¤à®¿à®±à¯à®•à¯ à®šà¯†à®²à¯à®²à¯à®™à¯à®•à®³à¯",dt1:"à®•à¯‡à®®à®°à®¾ à®…à®©à¯à®®à®¤à®¿ à®¤à¯‡à®µà¯ˆ",dt2:"à®‰à®²à®¾à®µà®¿ à®…à®®à¯ˆà®ªà¯à®ªà¯à®•à®³à®¿à®²à¯ à®•à¯‡à®®à®°à®¾à®µà¯ˆ à®…à®©à¯à®®à®¤à®¿à®•à¯à®•à®µà¯à®®à¯ (Android: à®ªà¯‚à®Ÿà¯à®Ÿà¯ à®à®•à®¾à®©à¯ > à®…à®©à¯à®®à®¤à®¿à®•à®³à¯. iPhone: Settings > Safari > Camera) à®…à®²à¯à®²à®¤à¯ à®•à¯‡à®²à®°à®¿à®¯à®¿à®²à®¿à®°à¯à®¨à¯à®¤à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®®à¯ à®¤à¯‡à®°à¯à®µà¯ à®šà¯†à®¯à¯à®¯à¯à®™à¯à®•à®³à¯.",gal2:"à®•à¯‡à®²à®°à®¿à®¯à®¿à®²à®¿à®°à¯à®¨à¯à®¤à¯ à®¤à¯‡à®°à¯à®µà¯",sc1:"à®‰à®™à¯à®•à®³à¯ à®®à¯à®•à®¤à¯à®¤à¯ˆà®•à¯ à®•à®£à¯à®Ÿà®±à®¿à®•à®¿à®±à¯‹à®®à¯â€¦",sc2:"à®®à¯à®• à®…à®®à¯à®šà®™à¯à®•à®³à¯ˆà®ªà¯ à®ªà®¤à®¿à®µà¯ à®šà¯†à®¯à¯à®•à®¿à®±à¯‹à®®à¯â€¦",sc3:"à®¨à®¿à®•à®´à¯à®µà¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à®¿à®²à¯ à®¤à¯‡à®Ÿà¯à®•à®¿à®±à¯‹à®®à¯â€¦",found:"à®‰à®™à¯à®•à®³à¯à®Ÿà¯ˆà®¯ {n} à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ à®•à®¿à®Ÿà¯ˆà®¤à¯à®¤à®©",sel:"à®¤à¯‡à®°à¯à®µà¯",done:"à®®à¯à®Ÿà®¿à®¨à¯à®¤à®¤à¯",start:"à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®¤à¯Šà®Ÿà®™à¯à®•à¯",dS:"à®ªà®¤à®¿à®µà®¿à®±à®•à¯à®•à¯ ({n})",dA:"à®…à®©à¯ˆà®¤à¯à®¤à¯à®®à¯ (ZIP)",prep:"à®¤à®¯à®¾à®°à®¾à®•à®¿à®±à®¤à¯â€¦ {p}%",saved:"à®ªà®¤à®¿à®µà®¿à®±à®•à¯à®•à®®à¯ à®®à¯à®Ÿà®¿à®¨à¯à®¤à®¤à¯",notme:"à®‡à®¤à¯ à®¨à®¾à®©à¯ à®…à®²à¯à®²",rep:"à®ªà¯à®•à®¾à®°à®³à®¿à®•à¯à®•à®ªà¯à®ªà®Ÿà¯à®Ÿà®¤à¯, à®¨à®©à¯à®±à®¿ (à®Ÿà¯†à®®à¯‹)",fav:"â™¥ à®ªà®¿à®Ÿà®¿à®¤à¯à®¤à®¤à¯",unfav:"â™¡ à®ªà®¿à®Ÿà®¿à®¤à¯à®¤à®¤à¯",dl:"à®ªà®¤à®¿à®µà®¿à®±à®•à¯à®•à¯",nt:"à®‡à®©à¯à®©à¯à®®à¯ à®‰à®™à¯à®•à®³à¯ˆà®•à¯ à®•à®£à¯à®Ÿà¯à®ªà®¿à®Ÿà®¿à®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ",nb:"à®µà¯‡à®±à¯ à®šà¯†à®²à¯à®ƒà®ªà®¿ à®®à¯à®¯à®±à¯à®šà®¿à®•à¯à®•à®µà¯à®®à¯; à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®•à¯ à®•à®²à¯ˆà®žà®°à¯ à®‡à®©à¯à®©à¯à®®à¯ à®ªà®¤à®¿à®µà¯‡à®±à¯à®±à®¿à®•à¯ à®•à¯Šà®£à¯à®Ÿà®¿à®°à¯à®•à¯à®•à®²à®¾à®®à¯.",retry:"à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®²à¯à®•",close:"à®®à¯‚à®Ÿà¯",big:"à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®®à¯",err:"15 MB-à®•à¯à®•à¯ à®•à¯à®±à¯ˆà®µà®¾à®© à®ªà®Ÿà®¤à¯à®¤à¯ˆà®¤à¯ à®¤à¯‡à®°à¯à®µà¯ à®šà¯†à®¯à¯à®¯à¯à®™à¯à®•à®³à¯"}};
-let L="en";try{L=localStorage.getItem("vl")||(navigator.language||"").startsWith("ta")?"ta":"en";if(localStorage.getItem("vl"))L=localStorage.getItem("vl")}catch(e){}
+let L="en";
 const $=id=>document.getElementById(id);
 const T=(k,v={})=>(I[L][k]||I.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
 
@@ -408,7 +408,7 @@ function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.lengt
  $("dA").disabled=busy;$("dA").innerHTML=busy&&pct==null?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dA"))}</span>`:esc(pct!=null?T("prep",{p:pct}):T("dA"));
  $("lbD").disabled=busy;$("lbD").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dl"))}</span>`:esc(T("dl"));
  $("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
-function apply(){document.documentElement.lang=L;if(L==="ta")tamilFont();document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("lang").textContent=L==="en"?"à®¤à®®à®¿à®´à¯":"EN";$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" â€” Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | BlueFlame");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
+function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("lang").textContent="EN";$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" â€” Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | BlueFlame");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
 function wmLabel(){return "Â© "+(CONTACT.name||EVENT.studioName||EVENT.name||"BlueFlame")}
 function grid(){const g=$("grid");g.innerHTML="";photos.forEach((p,i)=>{const b=document.createElement("button");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="lazy" decoding="async"><span class="k">âœ“</span><span class="hr">â™¥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;g.appendChild(b)});$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false}
 function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",sel.has(i));e.classList.toggle("fv",fav.has(i))}}
@@ -416,7 +416,7 @@ function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",se
 /* ============ camera ============ */
 function stopCam(){clearInterval(hT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("vid").srcObject=null}
 Object.assign(I.en,{h0:"Face the camera in good light"});
-Object.assign(I.ta,{h0:"à®¨à®²à¯à®² à®µà¯†à®³à®¿à®šà¯à®šà®¤à¯à®¤à®¿à®²à¯ à®•à¯‡à®®à®°à®¾à®µà¯ˆ à®¨à¯‡à®°à®¾à®•à®ªà¯ à®ªà®¾à®°à¯à®™à¯à®•à®³à¯"});
+
 function updHint(k){$("hint").textContent=T(k||"h0")}
 async function openCam(){go("cam");$("deny").hidden=true;$("hint").hidden=false;
  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false});const v=$("vid");v.srcObject=stream;await v.play();updHint("h0");const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
@@ -452,7 +452,7 @@ $("selfie").onclick=()=>{if($("ok").checked)openCam()};
 $("gal").onclick=$("dg").onclick=()=>{if(!$("ok").checked){toast(T("consent"));$("ok").focus();go("home");return}$("file").click()};
 $("file").onchange=e=>{pickFile(e.target.files[0]);e.target.value=""};
 $("cb").onclick=()=>go("home");$("shut").onclick=capture;
-$("lang").onclick=()=>{L=L==="en"?"ta":"en";try{localStorage.setItem("vl",L)}catch(e){}apply()};
+
 if($("openFbBtn"))$("openFbBtn").onclick=()=>openFb();
 $("selB").onclick=()=>{selMode=!selMode;$("s_res").classList.toggle("sm",selMode);if(!selMode){sel.clear();grid()}upd()};
 $("rst").onclick=()=>{clearInterval(liveT);DESC=null;photos=[];sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");$("grid").innerHTML="";go("home");upd()}; // keeps contact card once downloaded
@@ -470,11 +470,11 @@ $("lb").addEventListener("touchend",e=>{if($("lbi").classList.contains("z"))retu
 document.addEventListener("keydown",e=>{if(!$("lb").classList.contains("on"))return;if(e.key==="Escape")closeLb();if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)});
 /* ===== Live mode: opened from /e/<token> on a BlueFlame server ===== */
 let LIVE=false,TICKET="",FP=null,HEALTH={},DESC=null,liveT=null,lastRev=0,liveBusy=false;window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
-function tamilFont(){if(document.getElementById("tf"))return;const l=document.createElement("link");l.id="tf";l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family=Noto+Sans+Tamil:wght@400;600;700&display=swap";document.head.appendChild(l)}let TOKEN=(location.pathname.match(/^\/e\/([\w-]{8,64})\/?$/)||[])[1]||new URLSearchParams(location.search).get("e")||"";
+let TOKEN=(location.pathname.match(/^\/e\/([\w-]{8,64})\/?$/)||[])[1]||new URLSearchParams(location.search).get("e")||"";
 const STUDIO_ID=(location.pathname.match(/^\/live\/([\w-]+)$/)||[])[1]||"";
 const XH={"X-Requested-With":"blueflame"},FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 Object.assign(I.en,{newp:"New photos of you: {n}",noface:"We couldn't see a clear face. Try again in good light, facing the camera.",multi:"More than one face found. Please take a selfie of just you.",model:"The face model could not load. Check your internet and try again.",slow:"Please wait a little before trying again.",err2:"Something went wrong. Please try again.",exp:"Your session expired. Please scan your face again.",rep2:"Thanks, the event team will review this photo.",cl1:"This event link isn't active",cl2:"The event may have ended, or the link was changed. Please ask the event team for the current QR."});
-Object.assign(I.ta,{newp:"à®‰à®™à¯à®•à®³à¯à®Ÿà¯ˆà®¯ à®ªà¯à®¤à®¿à®¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯: {n}",noface:"à®¤à¯†à®³à®¿à®µà®¾à®© à®®à¯à®•à®®à¯ à®¤à¯†à®°à®¿à®¯à®µà®¿à®²à¯à®²à¯ˆ. à®¨à®²à¯à®² à®µà¯†à®³à®¿à®šà¯à®šà®¤à¯à®¤à®¿à®²à¯ à®•à¯‡à®®à®°à®¾à®µà¯ˆ à®¨à¯‡à®°à®¾à®•à®ªà¯ à®ªà®¾à®°à¯à®™à¯à®•à®³à¯.",multi:"à®’à®©à¯à®±à¯à®•à¯à®•à¯ à®®à¯‡à®±à¯à®ªà®Ÿà¯à®Ÿ à®®à¯à®•à®™à¯à®•à®³à¯ à®‰à®³à¯à®³à®©. à®‰à®™à¯à®•à®³à¯ à®®à¯à®•à®®à¯ à®®à®Ÿà¯à®Ÿà¯à®®à¯ à®µà®°à¯à®®à¯à®ªà®Ÿà®¿ à®šà¯†à®²à¯à®ƒà®ªà®¿ à®Žà®Ÿà¯à®™à¯à®•à®³à¯.",model:"à®®à¯à®• à®®à®¾à®¤à®¿à®°à®¿ à®à®±à¯à®±à®ªà¯à®ªà®Ÿà®µà®¿à®²à¯à®²à¯ˆ. à®‡à®£à¯ˆà®¯à®¤à¯à®¤à¯ˆà®šà¯ à®šà®°à®¿à®ªà®¾à®°à¯à®¤à¯à®¤à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®²à¯à®™à¯à®•à®³à¯.",slow:"à®šà®±à¯à®±à¯ à®•à®¾à®¤à¯à®¤à®¿à®°à¯à®¨à¯à®¤à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®²à¯à®™à¯à®•à®³à¯.",err2:"à®à®¤à¯‹ à®¤à®µà®±à¯ à®¨à®Ÿà®¨à¯à®¤à®¤à¯. à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®²à¯à®™à¯à®•à®³à¯.",exp:"à®‰à®™à¯à®•à®³à¯ à®…à®®à®°à¯à®µà¯ à®•à®¾à®²à®¾à®µà®¤à®¿à®¯à®¾à®©à®¤à¯. à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®¸à¯à®•à¯‡à®©à¯ à®šà¯†à®¯à¯à®¯à¯à®™à¯à®•à®³à¯.",rep2:"à®¨à®©à¯à®±à®¿, à®¨à®¿à®•à®´à¯à®µà¯à®•à¯ à®•à¯à®´à¯ à®‡à®¨à¯à®¤ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®¤à¯à®¤à¯ˆà®ªà¯ à®ªà®°à®¿à®šà¯€à®²à®¿à®•à¯à®•à¯à®®à¯.",cl1:"à®‡à®¨à¯à®¤ à®¨à®¿à®•à®´à¯à®µà¯ à®‡à®£à¯ˆà®ªà¯à®ªà¯ à®šà¯†à®¯à®²à®¿à®²à¯ à®‡à®²à¯à®²à¯ˆ",cl2:"à®¨à®¿à®•à®´à¯à®µà¯ à®®à¯à®Ÿà®¿à®¨à¯à®¤à®¿à®°à¯à®•à¯à®•à®²à®¾à®®à¯ à®…à®²à¯à®²à®¤à¯ à®‡à®£à¯ˆà®ªà¯à®ªà¯ à®®à®¾à®±à¯à®±à®ªà¯à®ªà®Ÿà¯à®Ÿà®¿à®°à¯à®•à¯à®•à®²à®¾à®®à¯. à®¤à®±à¯à®ªà¯‹à®¤à¯ˆà®¯ QR-à® à®¨à®¿à®•à®´à¯à®µà¯à®•à¯ à®•à¯à®´à¯à®µà®¿à®Ÿà®®à¯ à®•à¯‡à®³à¯à®™à¯à®•à®³à¯."});
+
 let gNetCnt=0,gNetT=null;
 function gNetStart(){gNetCnt++;if(gNetCnt===1&&!gNetT)gNetT=setTimeout(()=>{if(gNetCnt>0)$("bf_netbar").classList.add("on")},180)}
 function gNetEnd(){gNetCnt=Math.max(0,gNetCnt-1);if(gNetCnt===0){clearTimeout(gNetT);gNetT=null;$("bf_netbar").classList.remove("on")}}
@@ -489,7 +489,7 @@ async function gapi(m,p,b,opts){
   if(!r.ok){const er=new Error((j&&j.error)||"HTTP "+r.status);er.status=r.status;throw er}
   return j;
  }catch(err){
-  if(err&&err.name==="AbortError")throw new Error(L==="ta"?"à®‡à®£à¯ˆà®ªà¯à®ªà¯ à®¨à¯‡à®°à®®à¯ à®®à¯à®Ÿà®¿à®¨à¯à®¤à®¤à¯. à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®²à¯à®™à¯à®•à®³à¯.":"Request timed out. Please try again.");
+  if(err&&err.name==="AbortError")throw new Error(false?"à®‡à®£à¯ˆà®ªà¯à®ªà¯ à®¨à¯‡à®°à®®à¯ à®®à¯à®Ÿà®¿à®¨à¯à®¤à®¤à¯. à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®²à¯à®™à¯à®•à®³à¯.":"Request timed out. Please try again.");
   throw err;
  }finally{if(timer)clearTimeout(timer);if(!silent)gNetEnd()}
 }
@@ -543,13 +543,13 @@ async function bootLive(){
     if(!hz || hz.dbOk===false){
       document.body.classList.add("live");
       $("ev").textContent = "BlueFlame";
-      $("dt").textContent = L==="ta" ? "à®šà¯‡à®µà¯ˆ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ" : "Service unavailable";
+      $("dt").textContent = false ? "à®šà¯‡à®µà¯ˆ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ" : "Service unavailable";
       $("closed").hidden = false;
       if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
       if(cl) cl.textContent = (hz && hz.dbError)
-        ? (L==="ta" ? "à®¤à®°à®µà¯à®¤à¯à®¤à®³ à®‡à®£à¯ˆà®ªà¯à®ªà®¿à®²à¯ à®šà®¿à®•à¯à®•à®²à¯ à®‰à®³à¯à®³à®¤à¯. à®šà®¿à®±à®¿à®¤à¯ à®¨à¯‡à®°à®®à¯ à®•à®´à®¿à®¤à¯à®¤à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®±à¯à®šà®¿à®•à¯à®•à®µà¯à®®à¯." : "Database connection issue (" + hz.dbError + "). Please check DATABASE_URL on the server.")
-        : (L==="ta" ? "à®šà®°à¯à®µà®°à¯ à®‡à®£à¯ˆà®ªà¯à®ªà¯ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ. à®šà®¿à®±à®¿à®¤à¯ à®¨à¯‡à®°à®®à¯ à®•à®´à®¿à®¤à¯à®¤à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®±à¯à®šà®¿à®•à¯à®•à®µà¯à®®à¯." : "Unable to reach the BlueFlame server right now. Please try again shortly.");
+        ? (false ? "à®¤à®°à®µà¯à®¤à¯à®¤à®³ à®‡à®£à¯ˆà®ªà¯à®ªà®¿à®²à¯ à®šà®¿à®•à¯à®•à®²à¯ à®‰à®³à¯à®³à®¤à¯. à®šà®¿à®±à®¿à®¤à¯ à®¨à¯‡à®°à®®à¯ à®•à®´à®¿à®¤à¯à®¤à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®±à¯à®šà®¿à®•à¯à®•à®µà¯à®®à¯." : "Database connection issue (" + hz.dbError + "). Please check DATABASE_URL on the server.")
+        : (false ? "à®šà®°à¯à®µà®°à¯ à®‡à®£à¯ˆà®ªà¯à®ªà¯ à®•à®¿à®Ÿà¯ˆà®•à¯à®•à®µà®¿à®²à¯à®²à¯ˆ. à®šà®¿à®±à®¿à®¤à¯ à®¨à¯‡à®°à®®à¯ à®•à®´à®¿à®¤à¯à®¤à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®®à¯à®¯à®±à¯à®šà®¿à®•à¯à®•à®µà¯à®®à¯." : "Unable to reach the BlueFlame server right now. Please try again shortly.");
       $("selfie").disabled = true;
       $("ok").disabled = true;
       $("gal").disabled = true;
@@ -571,11 +571,11 @@ async function bootLive(){
 
     if(!TOKEN){
       $("ev").textContent = "BlueFlame";
-      $("dt").textContent = L==="ta" ? "à®¨à®¿à®•à®´à¯à®µà¯ à®¨à¯‡à®°à®²à¯ˆà®¯à®¿à®²à¯ à®‡à®²à¯à®²à¯ˆ" : (STUDIO_ID?"No live event for this studio":"Scan your studio's QR code to open its guest page.");
+      $("dt").textContent = false ? "à®¨à®¿à®•à®´à¯à®µà¯ à®¨à¯‡à®°à®²à¯ˆà®¯à®¿à®²à¯ à®‡à®²à¯à®²à¯ˆ" : (STUDIO_ID?"No live event for this studio":"Scan your studio's QR code to open its guest page.");
       $("closed").hidden = false;
       if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
-      if(cl) cl.textContent = L==="ta" ? (STUDIO_ID?"à®‡à®¨à¯à®¤ à®¸à¯à®Ÿà¯à®Ÿà®¿à®¯à¯‹à®µà®¿à®±à¯à®•à¯ à®à®¤à¯à®®à¯ à®¨à®¿à®•à®´à¯à®µà¯ à®¨à¯‡à®°à®²à¯ˆà®¯à®¿à®²à¯ à®‡à®²à¯à®²à¯ˆ. à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®•à¯ à®•à®²à¯ˆà®žà®°à¯ à®¨à®¿à®•à®´à¯à®µà¯ˆ à®‡à®¯à®•à¯à®•à®¿à®¯ à®ªà®¿à®±à®•à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®¤à®¿à®±à®•à¯à®•à®µà¯à®®à¯.":"à®‰à®™à¯à®•à®³à¯ à®¸à¯à®Ÿà¯à®Ÿà®¿à®¯à¯‹ QR-à® à®¸à¯à®•à¯‡à®©à¯ à®šà¯†à®¯à¯à®¯à¯à®™à¯à®•à®³à¯.") : (STUDIO_ID?"No active live event for this studio right now. Please check back when the studio goes live.":"No studio specified. Please scan your studio's permanent QR code to open its guest page.");
+      if(cl) cl.textContent = false ? (STUDIO_ID?"à®‡à®¨à¯à®¤ à®¸à¯à®Ÿà¯à®Ÿà®¿à®¯à¯‹à®µà®¿à®±à¯à®•à¯ à®à®¤à¯à®®à¯ à®¨à®¿à®•à®´à¯à®µà¯ à®¨à¯‡à®°à®²à¯ˆà®¯à®¿à®²à¯ à®‡à®²à¯à®²à¯ˆ. à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®•à¯ à®•à®²à¯ˆà®žà®°à¯ à®¨à®¿à®•à®´à¯à®µà¯ˆ à®‡à®¯à®•à¯à®•à®¿à®¯ à®ªà®¿à®±à®•à¯ à®®à¯€à®£à¯à®Ÿà¯à®®à¯ à®¤à®¿à®±à®•à¯à®•à®µà¯à®®à¯.":"à®‰à®™à¯à®•à®³à¯ à®¸à¯à®Ÿà¯à®Ÿà®¿à®¯à¯‹ QR-à® à®¸à¯à®•à¯‡à®©à¯ à®šà¯†à®¯à¯à®¯à¯à®™à¯à®•à®³à¯.") : (STUDIO_ID?"No active live event for this studio right now. Please check back when the studio goes live.":"No studio specified. Please scan your studio's permanent QR code to open its guest page.");
       $("selfie").disabled = true;
       $("ok").disabled = true;
       $("gal").disabled = true;
@@ -660,7 +660,7 @@ addEventListener("popstate",e=>{const st=e.state||{v:"home",d:0},cs=document.bod
 
 /* ===== feedback sheet ===== */
 Object.assign(I.en,{fbt:"How was your photo delivery experience?",fbs:"Tap a star to rate {e}",r1:"Not great",r2:"Could be better",r3:"Good",r4:"Great!",r5:"Loved it!",t1:"Fast matching",t2:"Great photos",t3:"Super easy",t4:"High quality",fbp1:"Share a comment or thank-you (optional)",fbp2:"What could be better? (optional)",fbsend:"Submit Feedback",fbskip:"Maybe later",ty1:"Thank you! Glad you enjoyed {e}.",ty2:"Thanks for telling us. We'll use it to do better.",fbcp:"Planning your own event? Say hi to the team.",igdm:"Instagram DM",wam:"Hi! I was a guest at {e} and loved the photos. I'd like to know more about your services.",fbdone:"Back to my photos",wait:"Please wait, finding your photosâ€¦"});
-Object.assign(I.ta,{fbt:"à®‰à®™à¯à®•à®³à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿ à®…à®©à¯à®ªà®µà®®à¯ à®Žà®ªà¯à®ªà®Ÿà®¿ à®‡à®°à¯à®¨à¯à®¤à®¤à¯?",fbs:"{e} à®¨à®¿à®•à®´à¯à®µà®¿à®©à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿ à®…à®©à¯à®ªà®µà®¤à¯à®¤à¯ˆ à®®à®¤à®¿à®ªà¯à®ªà®¿à®Ÿà¯à®™à¯à®•à®³à¯",r1:"à®šà®°à®¿à®¯à®¿à®²à¯à®²à¯ˆ",r2:"à®‡à®©à¯à®©à¯à®®à¯ à®šà®¿à®±à®ªà¯à®ªà®¾à®• à®‡à®°à¯à®•à¯à®•à®²à®¾à®®à¯",r3:"à®¨à®©à¯à®±à®¾à®• à®‡à®°à¯à®¨à¯à®¤à®¤à¯",r4:"à®…à®°à¯à®®à¯ˆ!",r5:"à®®à®¿à®•à®µà¯à®®à¯ à®ªà®¿à®Ÿà®¿à®¤à¯à®¤à®¤à¯!",t1:"à®µà¯‡à®•à®®à®¾à®© à®ªà¯Šà®°à¯à®¤à¯à®¤à®®à¯",t2:"à®šà®¿à®±à®¨à¯à®¤ à®ªà®Ÿà®™à¯à®•à®³à¯",t3:"à®®à®¿à®• à®Žà®³à®¿à®¤à¯",t4:"à®‰à®¯à®°à¯à®¤à®°à®®à¯",fbp1:"à®’à®°à¯ à®•à®°à¯à®¤à¯à®¤à¯ à®…à®²à¯à®²à®¤à¯ à®¨à®©à¯à®±à®¿ à®ªà®•à®¿à®°à¯à®™à¯à®•à®³à¯ (à®µà®¿à®°à¯à®ªà¯à®ªà®®à¯)",fbp2:"à®Žà®¤à¯ˆ à®®à¯‡à®®à¯à®ªà®Ÿà¯à®¤à¯à®¤à®²à®¾à®®à¯? (à®µà®¿à®°à¯à®ªà¯à®ªà®®à¯)",fbsend:"à®•à®°à¯à®¤à¯à®¤à¯ˆ à®…à®©à¯à®ªà¯à®ªà¯",fbskip:"à®ªà®¿à®±à®•à¯ à®ªà®¾à®°à¯à®•à¯à®•à®²à®¾à®®à¯",ty1:"à®¨à®©à¯à®±à®¿! {e} à®‰à®™à¯à®•à®³à¯à®•à¯à®•à¯à®ªà¯ à®ªà®¿à®Ÿà®¿à®¤à¯à®¤à®¤à¯ à®®à®•à®¿à®´à¯à®šà¯à®šà®¿.",ty2:"à®šà¯Šà®©à¯à®©à®¤à®±à¯à®•à¯ à®¨à®©à¯à®±à®¿. à®‡à®©à¯à®©à¯à®®à¯ à®šà®¿à®±à®ªà¯à®ªà®¾à®•à®šà¯ à®šà¯†à®¯à¯à®µà¯‹à®®à¯.",fbcp:"à®‰à®™à¯à®•à®³à¯ à®¨à®¿à®•à®´à¯à®µà¯à®•à¯à®•à¯ à®¤à®¿à®Ÿà¯à®Ÿà®®à®¿à®Ÿà¯à®•à®¿à®±à¯€à®°à¯à®•à®³à®¾? à®•à¯à®´à¯à®µà®¿à®Ÿà®®à¯ à®ªà¯‡à®šà¯à®™à¯à®•à®³à¯.",igdm:"Instagram DM",wam:"à®µà®£à®•à¯à®•à®®à¯! à®¨à®¾à®©à¯ {e} à®¨à®¿à®•à®´à¯à®µà®¿à®²à¯ à®µà®¿à®°à¯à®¨à¯à®¤à®¿à®©à®°à¯. à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ à®®à®¿à®•à®µà¯à®®à¯ à®ªà®¿à®Ÿà®¿à®¤à¯à®¤à®©. à®‰à®™à¯à®•à®³à¯ à®šà¯‡à®µà¯ˆà®•à®³à¯ à®ªà®±à¯à®±à®¿ à®¤à¯†à®°à®¿à®¨à¯à®¤à¯à®•à¯Šà®³à¯à®³ à®µà®¿à®°à¯à®®à¯à®ªà¯à®•à®¿à®±à¯‡à®©à¯.",fbdone:"à®Žà®©à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯à®•à¯à®•à¯",wait:"à®šà®±à¯à®±à¯ à®•à®¾à®¤à¯à®¤à®¿à®°à¯à®™à¯à®•à®³à¯, à®‰à®™à¯à®•à®³à¯ à®ªà¯à®•à¯ˆà®ªà¯à®ªà®Ÿà®™à¯à®•à®³à¯ˆà®¤à¯ à®¤à¯‡à®Ÿà¯à®•à®¿à®±à¯‹à®®à¯â€¦"});
+
 $("stars").innerHTML=[1,2,3,4,5].map(n=>`<button class="st" role="radio" aria-checked="false" aria-label="${n}" data-n="${n}"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.7l-5.9 3.1 1.2-6.5L2.5 9.7l6.6-.9z"/></svg></button>`).join("");
 $("fbtg").innerHTML=["fast","photos","easy","quality"].map((k,i)=>`<button class="tg" data-k="${k}" data-i="t${i+1}"></button>`).join("");
 function fbTxt(){const x=$("fbc");if(!x)return;x.placeholder=T(fbR>=4?"fbp1":"fbp2");$("fbsub").textContent=T("fbs",{e:EVENT.name});$("rl").textContent=fbR?T("r"+fbR):""}
@@ -740,6 +740,51 @@ void main(){
 }
 
 initFlame(.8);
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
+
+document.querySelectorAll('[data-i]').forEach(el => {
+  const k = el.getAttribute('data-i');
+  el.textContent = T(k);
+});
 </script>
 </body>
 </html>
