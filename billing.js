@@ -19,7 +19,7 @@ const PLANS = Object.freeze({
       lightroomExport: false,
       proofingPin: false,
       whiteLabel: false,
-      r2FullRes: false,
+      r2FullRes: true,
       priorityZip: false
     }
   },
@@ -40,7 +40,7 @@ const PLANS = Object.freeze({
       lightroomExport: true,
       proofingPin: false,
       whiteLabel: false,
-      r2FullRes: false,
+      r2FullRes: true,
       priorityZip: true
     }
   },

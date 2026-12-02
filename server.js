@@ -989,7 +989,7 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return send(c.res, 409, { error: 'duplicate', id: dup.id });
   }
-  if (!s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2StudioOnly: !!s3Store && !ent.features.r2FullRes });
+  if (!s3Store) return send(c.res, 200, { direct: false });
   const photoId = 'p_' + rid(8);
   const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
   send(c.res, 200, { direct: true, photoId, uploadUrl });
@@ -1008,7 +1008,7 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
     if (!e) throw new HE(404, 'no such event');
     if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const ent = getPlanEnt();
-    if (!ent.features.r2FullRes && s3Store) throw planErr('Cloudflare R2 / S3 full-res storage requires the Studio plan.', 'studio', ent.plan);
+    /* R2/S3 full-res storage available to all plans when s3Store is configured */
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return { dup };
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
@@ -1264,7 +1264,7 @@ route('POST', '/api/reports/:id/resolve', { auth: 1, adminOnly: 1 }, async c => 
   });
   send(c.res, 200, { report: r });
 });
-const SKEYS = ['base', 'name', 'orig', 'ref', 'zip', 'warn', 'whiteLabel'];
+const SKEYS = ['base', 'name', 'orig', 'ref', 'zip', 'warn', 'whiteLabel', 's3'];
 route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: getUserSettings(c.s.uid || '') }));
 route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
