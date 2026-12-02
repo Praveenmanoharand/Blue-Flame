@@ -1321,7 +1321,7 @@ function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"o
  if(r==="login"&&authed){nav("/app/overview");return}
  if(r==="signup"&&authed){nav("/app/overview");return}
  if(!VT[v])v="overview";
- document.body.dataset.r=r;["home","pricing","login","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
+ document.body.dataset.r=r;["home","pricing","login","signup","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
  if(r==="app"){
   document.querySelectorAll(".vw").forEach(e=>e.classList.toggle("on",e.id==="v_"+v));
   document.querySelectorAll(".sb").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
