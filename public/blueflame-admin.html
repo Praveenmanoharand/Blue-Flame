@@ -2313,7 +2313,7 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
   await pool(L.map((f,i)=>i),3,async i=>{const f=L[i],st=rows[i];if(have.has(hs[i])){dup++;st("Duplicate, skipped");return}
    try{st("Preparing…");const pr=await prepare(f);st("Uploading and indexing…");
     const upl=(async()=>{
-     if(HEALTH.s3&&hs[i]){
+     if(HEALTH.s3&&planFeat("r2FullRes")&&hs[i]){
       const pre=await api("POST","/api/events/"+ev.id+"/photos/presign",{name:f.name,size:f.size,mime:f.type,hash:hs[i]}).catch(er=>{if(er.status===409)return{dup:true};throw er});
       if(pre.dup)return null;
       if(pre.direct&&pre.uploadUrl){
@@ -2323,7 +2323,7 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
        return comp?comp.photo.id:null;
       }
      }
-      const payload = (!HEALTH.s3 && HEALTH.vercel && f.size > (HEALTH.maxDirectUpload || 4e6)) ? pr.web : f;
+      const payload = (HEALTH.vercel && (!HEALTH.s3 || !planFeat("r2FullRes")) && f.size > (HEALTH.maxDirectUpload || 4e6)) ? pr.web : f;
       const r=await fetch("/api/events/"+ev.id+"/photos",{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(f.name)},body:payload});if(r.status===409)return null;if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"upload failed")}return(await r.json()).photo.id;
     })();
     const [pid,fc]=await Promise.all([upl,lockDet(()=>detectFaces(pr.canvas)).catch(()=>null)]);

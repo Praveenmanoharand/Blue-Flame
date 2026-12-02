@@ -842,8 +842,7 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return send(c.res, 409, { error: 'duplicate', id: dup.id });
   }
-  if (!s3Store) return send(c.res, 200, { direct: false });
-  if (!ent.features.r2FullRes) throw planErr('Cloudflare R2 / S3 full-res storage requires the Studio plan.', 'studio', ent.plan);
+  if (!s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2StudioOnly: !!s3Store && !ent.features.r2FullRes });
   const photoId = 'p_' + rid(8);
   const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
   send(c.res, 200, { direct: true, photoId, uploadUrl });

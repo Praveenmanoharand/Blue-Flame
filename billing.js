@@ -126,7 +126,8 @@ function getEntitlements(db, opts = {}) {
   const tier = getEffectiveTier(db, opts.nowMs);
   const spec = PLANS[tier] || PLANS.free;
   const f = { ...spec.features };
-  const vercelDirectCap = (opts.isVercel && !opts.hasS3) ? 4200000 : f.maxUploadBytes;
+  const canDirectPresign = !!(opts.hasS3 && f.r2FullRes);
+  const vercelDirectCap = (opts.isVercel && !canDirectPresign) ? 4200000 : f.maxUploadBytes;
   return {
     plan: tier,
     spec,
