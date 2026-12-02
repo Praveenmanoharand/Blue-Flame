@@ -24,8 +24,8 @@
 @media(prefers-color-scheme:dark){:root{--ink:#f1efea;--ink2:#a8a49b;--tint:rgba(255,255,255,.07);--tx:#fff;--ac:#8a7be6;--bg:#11100e;--card:rgba(255,255,255,.09);--in:rgba(255,255,255,.1);--hl:.5}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html{scroll-behavior:smooth}
-body{margin:0;font-family:Inter,-apple-system,"SF Pro Display",system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow-x:hidden;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{margin:0;font-family:Inter,-apple-system,"SF Pro Display",system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,h3,.pf{font-family:"Outfit",system-ui,sans-serif;margin:0}
 a{color:inherit}button{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--ac);outline-offset:2px}
@@ -53,7 +53,7 @@ section.s{padding:84px 0;scroll-margin-top:84px}
 .sh h2{font-size:clamp(30px,5vw,46px);line-height:1.1;letter-spacing:-.01em;font-weight:600}
 .sh p{color:var(--ink2);font-size:17px;line-height:1.55;margin:14px 0 0}
 .chip{display:inline-block;padding:7px 16px;border-radius:99px;background:var(--card);box-shadow:inset 1px 1px 1px rgba(255,255,255,var(--hl));font-size:13px;font-weight:600;margin-bottom:18px}
-.rv{opacity:0;transform:translateY(26px);transition:opacity .8s,transform .9s var(--sp);transition-delay:calc(var(--d,0)*90ms)}.rv.vis,.hero .rv{opacity:1;transform:none}
+.rv{opacity:1;transform:none;transition:opacity .5s,transform .6s var(--sp)}.rv.vis,.hero .rv{opacity:1;transform:none}
 .pg{display:none}.pg.on{display:block;animation:pgi .5s}
 @keyframes pgi{from{opacity:0}}
 /* nav */
