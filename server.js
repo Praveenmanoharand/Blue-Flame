@@ -2231,6 +2231,8 @@ function resolveStaticFile(pn) {
   if (p === '/pricing' || p === '/pricing.html') return 'pricing.html';
   if (p === '/privacy' || p === '/privacy.html') return 'privacy.html';
   if (p === '/terms' || p === '/terms.html') return 'terms.html';
+  if (p === '/support' || p === '/support.html') return 'support.html';
+  if (p === '/cookies' || p === '/cookies.html') return 'cookies.html';
   if (p === '/404' || p === '/404.html') return '404.html';
   return pn.slice(1);
 }

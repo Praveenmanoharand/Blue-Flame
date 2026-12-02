@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e7e4df">
+<title>Cookies | BlueFlame</title>
+<meta name="description" content="BlueFlame Cookie Policy: what cookies we use, why, and how to manage your cookie preferences on guest and admin pages.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BlueFlame">
+<meta property="og:title" content="Cookies | BlueFlame">
+<meta property="og:description" content="Learn about cookies used by BlueFlame guest photo matching and admin dashboard.">
+<meta property="og:image" content="/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Cookies | BlueFlame">
+<meta name="twitter:description" content="BlueFlame Cookie Policy and cookie preference management.">
+<meta name="twitter:image" content="/og-image.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="/site-common.css">
+<style>
+  .doc{max-width:860px;margin:28px auto 0;padding:34px}
+  .doc h2{font-size:22px;margin:26px 0 8px}
+  .doc h2:first-of-type{margin-top:8px}
+  .doc p,.doc li{color:var(--ink2);font-size:15px;line-height:1.7}
+  .doc ul{padding-left:20px;margin:8px 0 14px}
+  .doc strong{color:var(--ink)}
+  .card{background:var(--card);border-radius:16px;padding:24px;margin:16px 0}
+  .card h3{font-size:17px;margin:0 0 12px;color:var(--ink)}
+  .tbl{width:100%;border-collapse:collapse;margin:12px 0}
+  .tbl th,.tbl td{border-bottom:1px solid var(--bd);padding:10px 8px;text-align:left;font-size:14px;color:var(--ink2)}
+  .tbl th{color:var(--ink);font-weight:600}
+  @media(max-width:640px){.doc{padding:22px}}
+</style>
+</head>
+<body class="has-mob-cta">
+<a class="skip-link" href="#main">Skip to cookie policy</a>
+<div class="aur" aria-hidden="true"></div>
+
+<header class="lg soft pill nav">
+  <a class="brand" href="/admin"><span class="lgo" aria-hidden="true"></span>BlueFlame</a>
+  <nav class="links" aria-label="Main navigation">
+    <a href="/admin">Home</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+    <a href="/support">Support</a>
+    <a class="keep" href="/cookies" aria-current="page">Cookies</a>
+  </nav>
+  <a class="gb pr sm" href="/live">Guest Finder</a>
+</header>
+
+<main id="main" class="w">
+  <section class="hero" style="padding-bottom:12px">
+    <div class="chip">Cookie Policy</div>
+    <h1>Cookies <em>&amp; Similar Technologies</em></h1>
+    <p class="sub">Last updated: December 2, 2026. Learn what cookies BlueFlame uses and how to manage your preferences.</p>
+  </section>
+
+  <article class="lg soft doc">
+    <h2>1. What Are Cookies</h2>
+    <p>Cookies are small text files stored on your device by your browser. BlueFlame uses cookies and similar local storage technologies to keep you signed in, remember your language, and optionally count page interactions for analytics — only if you accept.</p>
+
+    <h2>2. Cookies We Use</h2>
+    <table class="tbl">
+      <thead><tr><th>Cookie</th><th>Purpose</th><th>Type</th><th>Duration</th></tr></thead>
+      <tbody>
+        <tr><td><code>bf_sid</code></td><td>Admin session authentication (HTTP-only, SameSite=Lax)</td><td>Essential</td><td>8 hours</td></tr>
+        <tr><td><code>vl_sid</code></td><td>Admin session authentication (HTTP-only, SameSite=Lax)</td><td>Essential</td><td>8 hours</td></tr>
+        <tr><td><code>bf_cookie_consent_v1</code></td><td>Stores your cookie consent choice (essential / analytics)</td><td>Essential</td><td>90 days</td></tr>
+        <tr><td><code>vl_settings</code></td><td>Local storage: language, base URL, guest preferences</td><td>Functional</td><td>Persistent</td></tr>
+        <tr><td><code>vl_events_cache</code></td><td>Local storage: cached event list for offline viewing</td><td>Functional</td><td>Persistent</td></tr>
+        <tr><td><code>vl_authed</code></td><td>Local storage: remembers you are signed in</td><td>Functional</td><td>Persistent</td></tr>
+      </tbody>
+    </table>
+
+    <div class="card">
+      <h3>Essential Cookies (Always On)</h3>
+      <p><code>bf_sid</code> and <code>vl_sid</code> keep you signed into the Studio Admin Portal. Without them, you would need to sign in on every page reload. These cannot be disabled if you want to use the admin dashboard.</p>
+    </div>
+
+    <div class="card">
+      <h3>Optional Analytics Cookies</h3>
+      <p>Privacy-first pageview and button-interaction counters help us understand which features are used. These are <strong>disabled by default</strong> and only activated if you click <em>Accept analytics</em> in the Cookie Preferences banner. No third-party ad trackers, no Facebook/Meta pixels, no Google Analytics.</p>
+    </div>
+
+    <h2>3. Guest Pages</h2>
+    <p>On the Guest Photo Finder (/live and /e/&lt;token&gt;), no tracking cookies are set. Your selfie is processed locally in your browser and never uploaded as an image. Only a numeric face descriptor is sent temporarily for matching and discarded immediately after.</p>
+
+    <h2>4. Managing Your Preferences</h2>
+    <div class="btn-row">
+      <button type="button" class="gb pr sm" id="manage_cookies">Manage Cookie Preferences</button>
+      <a href="/privacy" class="gb sm">Privacy Policy</a>
+      <a href="/terms" class="gb sm">Terms of Service</a>
+    </div>
+    <p><small>Changes to cookie preferences take effect immediately. Essential cookies required for site operation cannot be opted out of.</small></p>
+  </article>
+</main>
+
+<footer class="ftd">
+  <div class="w">
+    <div class="fg">
+      <div><a class="brand" href="/admin" style="color:#fff"><span class="lgo" aria-hidden="true"></span>BlueFlame</a><p style="font-size:14px;color:#b2aec0;margin:10px 0 0">Every Moment. Every Face. Every Memory.</p></div>
+      <div><h4>Pages</h4><a href="/admin">Studio Home</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/support">Support</a><a href="/cookies">Cookies</a></div>
+      <div><h4>Contact</h4><a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a><button type="button" class="flk" id="open_consent">Cookie Preferences</button></div>
+    </div>
+    <div class="cp"><span>© 2026 BlueFlame Studio</span><span><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/support">Support</a> · <a href="/cookies">Cookies</a></span></div>
+  </div>
+</footer>
+
+<div class="mob-cta" aria-label="Quick navigation">
+  <a class="gb sm" href="/privacy" style="background:rgba(255,255,255,.14);color:#fff;box-shadow:none">Privacy</a>
+  <a class="gb sm pr" href="/live">Open Guest Finder →</a>
+</div>
+
+<script src="/site-common.js"></script>
+<script>
+  document.getElementById('manage_cookies').onclick =
+  document.getElementById('open_consent').onclick = () => BFCommon.showConsentBanner(true);
+</script>
+</body>
+</html>
