@@ -210,7 +210,8 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     const adminHandler = require('../api/index');
     assert.equal((await callHandler(adminHandler, { url: '/live' })).status, 404);
     const evList = JSON.parse((await callHandler(adminHandler, { url: '/api/events', headers: { cookie: sidCookie } })).body.toString('utf8'));
-    assert.equal(evList.permanent_url, 'https://guest.blueflame.app/live');
+    assert.ok(evList.permanent_url.startsWith('https://guest.blueflame.app/live/'), 'permanent URL uses PUBLIC_GUEST_URL');
+    assert.ok(evList.studioId && evList.permanent_url.endsWith('/live/' + evList.studioId), 'permanent URL contains the studio id');
     console.log('  ok  APP_MODE=admin isolates guest routes and uses PUBLIC_GUEST_URL');
 
     // 5. Test env password change overrides old customPw hash when ADMIN_PASSWORD changes
