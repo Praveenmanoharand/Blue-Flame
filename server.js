@@ -348,7 +348,20 @@ async function commitDbAndFaces({ dbChanged = true, facesChanged = false } = {})
 
 /* ---------- helpers ---------- */
 class HE extends Error { constructor(c, m, extra) { super(m); this.c = c; if (extra && typeof extra === 'object') Object.assign(this, extra); } }
-const getPlanEnt = () => billing.getEntitlements(db, { isVercel: IS_VERCEL, hasS3: !!s3Store });
+/* Entitlements are per studio when the account has a permanent plan grant.
+   Accounts without a grant keep using the deployment-wide subscription. */
+const getPlanEnt = uid => {
+  const u = uid ? (db.users || []).find(x => x.id === uid) : null;
+  const tier = u && (u.planOverride === 'pro' || u.planOverride === 'studio') ? u.planOverride : '';
+  if (tier) {
+    const grant = { billing: { plan: tier, status: 'active', cycle: 'monthly', currentEnd: 0, subscriptionId: 'admin_grant_' + tier, history: [], razorpayPlans: {}, pending: {} } };
+    const ent = billing.getEntitlements(grant, { isVercel: IS_VERCEL, hasS3: !!s3Store });
+    ent.planOverride = true;
+    if (ent.subscription) ent.subscription.planOverride = true;
+    return ent;
+  }
+  return billing.getEntitlements(db, { isVercel: IS_VERCEL, hasS3: !!s3Store });
+};
 const planErr = (msg, requiredPlan, currentPlan) => new HE(403, msg, { code: 'PLAN_UPGRADE_REQUIRED', requiredPlan, currentPlan });
 const rzpClient = () => billing.createRazorpayClient({
   keyId: process.env.RAZORPAY_KEY_ID || '',
@@ -634,7 +647,7 @@ const route = (m, p, o, f) => R.push({ m, o, f, re: new RegExp('^' + p.replace(/
 
 const has = f => fs.existsSync(path.join(PUB, f));
 route('GET', '/api/health', {}, c => {
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(c.s && c.s.uid);
   send(c.res, 200, {
     ok: true,
     v: 2,
@@ -769,7 +782,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
     if (!name) throw new HE(400, 'name required');
     const multi = !!b.multi;
     const e = await mutateDb(() => {
-      const ent = getPlanEnt();
+      const ent = getPlanEnt(c.s && c.s.uid);
       if (ent.features.maxActiveEvents !== null) {
         const activeCount = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.status !== 'Ended').length;
         if (activeCount >= ent.features.maxActiveEvents) {
@@ -811,7 +824,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
         /* Free plans may only hold one non-ended event. Enforce on every move back into an
            active state, including Draft -> Live (which would otherwise bypass go-live). */
         if (ev.status !== b.status && b.status !== 'Ended') {
-          const ent = getPlanEnt();
+          const ent = getPlanEnt(c.s && c.s.uid);
           const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== ev.id && x.status !== 'Ended').length;
           if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
             throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
@@ -850,7 +863,7 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
       if (!evTarget) throw new HE(404, 'no such event');
       if ((evTarget.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       if (evTarget.status !== 'Live') {
-        const ent = getPlanEnt();
+        const ent = getPlanEnt(c.s && c.s.uid);
         const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== evTarget.id && x.status !== 'Ended' && !(exclusive && x.status === 'Live')).length;
         if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
           throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
@@ -955,7 +968,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     const target = getEv(c.p.id);
     if (!target) throw new HE(404, 'no such event');
     if ((target.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-    const ent = getPlanEnt();
+    const ent = getPlanEnt(c.s && c.s.uid);
     if (ev.watermark === true && !ent.features.watermark) {
       throw planErr('Custom studio watermark requires the Pro or Studio plan.', 'pro', ent.plan);
     }
@@ -989,7 +1002,7 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(c.s && c.s.uid);
   if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
     throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached. Upgrade your plan for more.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
   }
@@ -1015,13 +1028,13 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
   const size = Number(b.size) || 0;
   const mt = /^image\/(jpeg|png|webp)$/.test(String(b.mime || '')) ? b.mime : 'image/jpeg';
   if (!/^p_[a-f0-9]{16}$/.test(id)) throw new HE(400, 'invalid photoId');
-  const entNow = getPlanEnt();
+  const entNow = getPlanEnt(c.s && c.s.uid);
   if (!hash || size <= 0 || size > entNow.features.maxUploadBytes) throw new HE(400, 'invalid metadata or size exceeds plan limit');
   const out = await mutateDb(() => {
     const e = getEv(c.p.id);
     if (!e) throw new HE(404, 'no such event');
     if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-    const ent = getPlanEnt();
+    const ent = getPlanEnt(c.s && c.s.uid);
     /* R2/S3 full-res storage is available only to Pro and Studio plans */
     if (!ent.features.r2FullRes && s3Store) throw planErr('Cloudflare R2 / S3 full-res storage requires the Pro or Studio plan.', 'pro', ent.plan);
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
@@ -1041,7 +1054,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-  const ent0 = getPlanEnt();
+  const ent0 = getPlanEnt(c.s && c.s.uid);
   if (ent0.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent0.features.maxPhotosPerEvent) {
     throw planErr(`Photo limit (${ent0.features.maxPhotosPerEvent} per event on ${ent0.spec.name}) reached. Upgrade your plan for more.`, ent0.plan === 'free' ? 'pro' : 'studio', ent0.plan);
   }
@@ -1059,7 +1072,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   const out = await mutateDb(() => {
     const evNow = getEv(c.p.id);
     if (!evNow) throw new HE(404, 'no such event');
-    const ent = getPlanEnt();
+    const ent = getPlanEnt(c.s && c.s.uid);
     const dup = db.photos.find(p => p.eid === evNow.id && p.hash === hash);
     if (dup) return { dup };
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === evNow.id).length >= ent.features.maxPhotosPerEvent) {
@@ -1090,7 +1103,7 @@ route('POST', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e3), tok = 'vlu_' + rid(20);
   const uid = c.s.uid || '';
   const t = await mutateDb(() => {
-    const ent = getPlanEnt();
+    const ent = getPlanEnt(c.s && c.s.uid);
     db.tokens = db.tokens || [];
     if (db.tokens.filter(x => (x.uid || '') === uid).length >= ent.features.maxUploaderTokens) {
       const reqPlan = ent.plan === 'free' ? 'pro' : 'studio';
@@ -1285,7 +1298,7 @@ route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const uid = c.s.uid || '';
   await mutateDb(() => {
-    const ent = getPlanEnt();
+    const ent = getPlanEnt(c.s && c.s.uid);
     if (b.whiteLabel === true && !ent.features.whiteLabel) {
       throw planErr('White-label guest portal requires the Studio plan.', 'studio', ent.plan);
     }
@@ -1400,24 +1413,28 @@ route('POST', '/api/leads', {}, async c => {
 route('GET', '/api/billing/status', {}, c => {
   /* Auto-expire check: downgrade to Free if subscription has lapsed */
   billing.checkAndExpireSubscription(db);
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(c.s && c.s.uid);
   const rzp = rzpClient();
   const isAdmin = !!(c.s && c.s.scope === 'all');
+  const uid = (c.s && c.s.uid) || '';
+  const myEvents = db.events.filter(x => (x.ownerId || '') === uid);
+  const myIds = new Set(myEvents.map(x => x.id));
   send(c.res, 200, {
     ok: true,
     isAdmin,
     razorpayEnabled: rzp.configured,
     keyId: rzp.configured ? rzp.keyId : '',
     plan: ent.plan,
+    planOverride: !!ent.planOverride,
     features: ent.features,
     effectiveMaxUploadBytes: ent.effectiveMaxUploadBytes,
     billing: isAdmin ? ent.subscription : { plan: ent.plan, cycle: ent.subscription.cycle, status: ent.subscription.status, currentEnd: ent.subscription.currentEnd, cancelAtCycleEnd: ent.subscription.cancelAtCycleEnd },
     plans: billing.PLANS,
     usage: {
-      activeEvents: db.events.filter(x => x.status !== 'Ended').length,
-      totalEvents: db.events.length,
-      tokens: (db.tokens || []).length,
-      photos: db.photos.length
+      activeEvents: myEvents.filter(x => x.status !== 'Ended').length,
+      totalEvents: myEvents.length,
+      tokens: (db.tokens || []).filter(x => (x.uid || '') === uid).length,
+      photos: db.photos.filter(p => myIds.has(p.eid)).length
     }
   });
 });
@@ -1430,6 +1447,10 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   const tier = String(b.plan || '').toLowerCase();
   const cycle = b.cycle === 'annual' ? 'annual' : 'monthly';
   if (!['pro', 'studio'].includes(tier)) throw new HE(400, 'Please choose Pro or Studio plan');
+  const me = getUser(c.s.uid || '');
+  if (me && (me.planOverride === 'pro' || me.planOverride === 'studio')) {
+    throw new HE(400, `This account already has a permanent ${me.planOverride === 'pro' ? 'Pro' : 'Studio'} plan.`);
+  }
   const name = clean(b.name || (getUserSettings(c.s.uid || '').name) || 'BlueFlame Studio', 80) || 'BlueFlame Studio';
   const email = clean(b.email || c.s.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid work email address');
@@ -1546,10 +1567,14 @@ route('POST', '/api/billing/verify', { auth: 1, adminOnly: 1 }, async c => {
     await rzp.cancelSubscription(oldSubToCancel, { atCycleEnd: false }).catch(() => {});
   }
 
-  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt() });
+  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
 });
 
 route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
+  const me = getUser(c.s.uid || '');
+  if (me && (me.planOverride === 'pro' || me.planOverride === 'studio')) {
+    throw new HE(400, 'This account has a permanent complimentary plan and does not use a paid subscription.');
+  }
   const b = await jbody(c.req, 1e4);
   const immediate = !!b.immediate;
   const st0 = billing.ensureBillingState(db);
@@ -1592,12 +1617,12 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
     return billing.publicBillingSummary(db);
   });
 
-  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt() });
+  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
 });
 
 route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
   const st0 = billing.ensureBillingState(db);
-  if (!st0.subscriptionId) return send(c.res, 200, { ok: true, billing: billing.publicBillingSummary(db), entitlements: getPlanEnt() });
+  if (!st0.subscriptionId) return send(c.res, 200, { ok: true, billing: billing.publicBillingSummary(db), entitlements: getPlanEnt(c.s && c.s.uid) });
   const rzp = rzpClient();
   if (!rzp.configured) throw new HE(503, 'Razorpay keys are not configured');
   const remoteSub = await rzp.fetchSubscription(st0.subscriptionId);
@@ -1607,7 +1632,7 @@ route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
     billing.applyRemoteSubscription(st, remoteSub, { tier: st.plan, cycle: st.cycle });
     return billing.publicBillingSummary(db);
   });
-  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt() });
+  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
 });
 
 route('POST', '/api/billing/webhook/?', {}, async c => {
@@ -1835,7 +1860,7 @@ function guestEv(c) {
 }
 route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
   const e = guestEv(c);
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(e.ownerId);
   const rawCt = (e.guest && e.guest.contact) || {};
   const contact = ent.features.socialContactCard ? rawCt : { name: rawCt.name || '', phone: rawCt.phone || '', email: rawCt.email || '', whatsapp: '', instagram: '', website: '' };
   const ownerU = getUser((e.ownerId || ''));
@@ -2013,7 +2038,7 @@ route('PUT', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 2e4);
   const pf = await mutateDb(() => {
     const e = ownedEv(c);
-    const ent = getPlanEnt();
+    const ent = getPlanEnt(c.s && c.s.uid);
     if (b.pin !== undefined && clean(b.pin, 10) !== '' && !ent.features.proofingPin) {
       throw planErr('PIN-protected client album proofing requires the Studio plan.', 'studio', ent.plan);
     }
@@ -2050,7 +2075,7 @@ route('POST', '/api/events/:id/proofing/reset', { auth: 1, adminOnly: 1 }, async
 
 route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => {
   const e = ownedEv(c);
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(c.s && c.s.uid);
   const pf = getProofing(e);
   const selSet = new Set(pf.selectedIds || []);
   const selPhotos = db.photos.filter(p => p.eid === e.id && selSet.has(p.id));
@@ -2081,7 +2106,7 @@ route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => 
 
 route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c => {
   const e = ownedEv(c);
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(c.s && c.s.uid);
   if (!ent.features.lightroomExport) {
     throw planErr('Album Proofing ZIP download requires the Pro or Studio plan.', 'pro', ent.plan);
   }
@@ -2110,7 +2135,7 @@ route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c 
 route('GET', '/api/proof/:token', { guestOnly: 1 }, c => {
   const e = getEvByProofToken(c.p.token);
   if (!e || e.revoked) throw new HE(404, 'proofing gallery not found');
-  const ent = getPlanEnt();
+  const ent = getPlanEnt(e.ownerId);
   const pf = getProofing(e);
   if (!pf.enabled) throw new HE(403, 'proofing gallery is currently disabled');
   const ownerU = getUser((e.ownerId || ''));
