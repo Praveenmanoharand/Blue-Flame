@@ -354,7 +354,7 @@ const getPlanEnt = uid => {
   const u = uid ? (db.users || []).find(x => x.id === uid) : null;
   const tier = u && (u.planOverride === 'pro' || u.planOverride === 'studio') ? u.planOverride : '';
   if (tier) {
-    const grant = { billing: { plan: tier, status: 'active', cycle: 'monthly', currentEnd: 0, subscriptionId: 'admin_grant_' + tier, history: [], razorpayPlans: {}, pending: {} } };
+    const grant = { billing: { plan: tier, status: 'active', cycle: 'monthly', currentEnd: 0, subscriptionId: '', history: [], razorpayPlans: {}, pending: {} } };
     const ent = billing.getEntitlements(grant, { isVercel: IS_VERCEL, hasS3: !!s3Store });
     ent.planOverride = true;
     if (ent.subscription) ent.subscription.planOverride = true;

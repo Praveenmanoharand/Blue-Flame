@@ -1545,13 +1545,13 @@ async function renderBilling(){
  const p=planKey(),f=(BILLING&&BILLING.features)||{maxActiveEvents:1,maxPhotosPerEvent:250,maxUploaderTokens:1,maxUploadBytes:4200000};
  const u=(BILLING&&BILLING.usage)||{activeEvents:events.filter(x=>x.status!=="Ended").length,tokens:0,photos:0};
  const endStr=b.currentEnd?new Date(b.currentEnd).toLocaleDateString():"—";
- const cancelBtn=(b.subscriptionId&&["active","authenticated","resumed"].includes(b.status)&&p!=="free")?`<button type="button" class="gb dg sm" id="bill_cancel_btn">Cancel at period end</button>`:"";
- const syncBtn=(BACK&&b.subscriptionId)?`<button type="button" class="gb sm" id="bill_sync_btn">Refresh status</button>`:"";
+ const cancelBtn=(!b.planOverride&&b.subscriptionId&&["active","authenticated","resumed"].includes(b.status)&&p!=="free")?`<button type="button" class="gb dg sm" id="bill_cancel_btn">Cancel at period end</button>`:"";
+ const syncBtn=(!b.planOverride&&BACK&&b.subscriptionId)?`<button type="button" class="gb sm" id="bill_sync_btn">Refresh status</button>`:"";
  sumEl.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px">
    <div><span class="tag ${p==="studio"?"ez":p==="pro"?"ok":""}">${p.toUpperCase()} · ${esc(String(b.status||"free").toUpperCase())}</span>
    <h3 class="pf" style="margin:8px 0 4px">Active Plan: ${p==="studio"?"Studio":p==="pro"?"Pro":"Free"}</h3>
    <p style="margin:0;font-size:13px;color:var(--ink2)">Active events: <b>${u.activeEvents}</b> / ${f.maxActiveEvents===null?"Unlimited":f.maxActiveEvents} · Photos/event cap: <b>${f.maxPhotosPerEvent===null?"Unlimited":f.maxPhotosPerEvent}</b> · Camera tokens: <b>${u.tokens}</b> / ${f.maxUploaderTokens} · Upload max: <b>${Math.round(((BILLING&&BILLING.effectiveMaxUploadBytes)||f.maxUploadBytes)/1e6*10)/10} MB</b></p>
-   ${b.subscriptionId?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Razorpay ID: <code>${esc(b.subscriptionId)}</code> · ${b.cancelAtCycleEnd?"Ends on":"Next billing"}: <b>${endStr}</b></p>`:""}</div>
+   ${b.planOverride?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Permanent admin grant · no renewal or cancellation required.</p>`:(b.subscriptionId?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Razorpay ID: <code>${esc(b.subscriptionId)}</code> · ${b.cancelAtCycleEnd?"Ends on":"Next billing"}: <b>${endStr}</b></p>`:"")}</div>
    <div class="row" style="gap:8px">${syncBtn}${cancelBtn}</div>
  </div>`;
  if($("bill_sync_btn"))$("bill_sync_btn").onclick=()=>withBusy($("bill_sync_btn"),"Syncing…",async()=>{try{await api("POST","/api/billing/sync");await renderBilling();toast("Billing status refreshed")}catch(er){toast(er.message)}});
@@ -1579,7 +1579,7 @@ async function renderBilling(){
  if($("ab_bm")&&$("ab_by")){$("ab_bm").onclick=()=>{abCycle="monthly";renderCards()};$("ab_by").onclick=()=>{abCycle="annual";renderCards()}}
  renderCards();
  const hist=b.history||[];
- histEl.innerHTML=hist.length?hist.map(h=>`<li><b>${esc(h.event)} · ${esc(String(h.plan||"").toUpperCase())} (${esc(h.cycle||"")})</b><span>${h.paymentId?esc(h.paymentId)+" · ":""}${new Date(h.at).toLocaleString()}</span></li>`).join(""):"<li>No subscription payments yet. Upgrade anytime with Razorpay.</li>";
+ histEl.innerHTML=b.planOverride?"<li>Permanent complimentary plan — no payments required.</li>":(hist.length?hist.map(h=>`<li><b>${esc(h.event)} · ${esc(String(h.plan||"").toUpperCase())} (${esc(h.cycle||"")})</b><span>${h.paymentId?esc(h.paymentId)+" · ":""}${new Date(h.at).toLocaleString()}</span></li>`).join(""):"<li>No subscription payments yet. Upgrade anytime with Razorpay.</li>");
 }
 
 /* ===== auth ===== */
