@@ -436,8 +436,13 @@ const cookie = (req, n) => {
   return m ? decodeURIComponent(m.slice(n.length + 1)) : '';
 };
 
-const getBaseUrl = req => {
+const getBaseUrl = (req, uid) => {
   if (GUEST_BASE) return GUEST_BASE;
+  /* Prefer the signed-in studio's own public base URL so one studio's custom
+     domain can never change another studio's QR links. */
+  const u = uid ? (db.users || []).find(x => x.id === uid) : null;
+  const ownBase = u && u.settings && u.settings.base;
+  if (ownBase) return String(ownBase).replace(/\/+$/, '');
   if (db.settings && db.settings.base) return db.settings.base.replace(/\/+$/, '');
   const proto = (req && (req.headers['x-forwarded-proto'] || (req.socket && req.socket.encrypted ? 'https' : 'http'))) || 'http';
   const host = (req && (req.headers['x-forwarded-host'] || req.headers.host)) || `localhost:${PORT}`;
@@ -566,6 +571,14 @@ const evPub = (e, baseUrl) => {
 };
 const touch = eid => { const e = db.events.find(x => x.id === eid); if (e) e.rev = (e.rev || 0) + 1; };
 const getEv = id => db.events.find(e => e.id === id) || null;
+/* Resolve an event from the URL and verify it belongs to the signed-in studio.
+   Every studio-scoped admin route must use this instead of raw getEv(). */
+const ownedEv = c => {
+  const e = getEv(c.p.id);
+  if (!e) throw new HE(404, 'no such event');
+  if ((e.ownerId || '') !== ((c.s && c.s.uid) || '')) throw new HE(403, 'you do not own this event');
+  return e;
+};
 const getPh = id => db.photos.find(p => p.id === id) || null;
 const getUser = uid => db.users.find(u => u.id === uid) || null;
 const getUserSettings = (uid) => {
@@ -627,7 +640,7 @@ route('GET', '/api/health', {}, c => {
     v: 2,
     mode: APP_MODE,
     vercel: IS_VERCEL,
-    guestBaseUrl: getBaseUrl(c.req),
+    guestBaseUrl: getBaseUrl(c.req, c.s && c.s.uid),
     maxDirectUpload: ent.effectiveMaxUploadBytes,
     lib: has('vendor/face-api.js'),
     models: has('models/face_recognition_model-weights_manifest.json'),
@@ -740,7 +753,7 @@ route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
 for (const p of ['/api/events', '/api/admin/events']) {
   route('GET', p, { auth: 'u', adminOnly: 1 }, c => {
     const uid = c.s.uid || '';
-    const baseUrl = getBaseUrl(c.req);
+    const baseUrl = getBaseUrl(c.req, c.s && c.s.uid);
     const owned = db.events.filter(e => (e.ownerId || '') === uid);
     send(c.res, 200, {
       permanent_url: `${baseUrl}/live/${uid}`,
@@ -758,7 +771,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
     const e = await mutateDb(() => {
       const ent = getPlanEnt();
       if (ent.features.maxActiveEvents !== null) {
-        const activeCount = db.events.filter(x => x.status !== 'Ended').length;
+        const activeCount = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.status !== 'Ended').length;
         if (activeCount >= ent.features.maxActiveEvents) {
           throw planErr(`Free plan allows ${ent.features.maxActiveEvents} active event at a time. End the current event or upgrade to Pro for unlimited events.`, 'pro', ent.plan);
         }
@@ -783,7 +796,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
       db.events.unshift(ev);
       return ev;
     });
-    send(c.res, 201, { event: evPub(e, getBaseUrl(c.req)) });
+    send(c.res, 201, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
@@ -799,7 +812,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
            active state, including Draft -> Live (which would otherwise bypass go-live). */
         if (ev.status !== b.status && b.status !== 'Ended') {
           const ent = getPlanEnt();
-          const othersActive = db.events.filter(x => x.id !== ev.id && x.status !== 'Ended').length;
+          const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== ev.id && x.status !== 'Ended').length;
           if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
             throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
           }
@@ -809,7 +822,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
       if (b.name !== undefined) ev.name = clean(b.name, 80) || ev.name;
       return ev;
     });
-    send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+    send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
@@ -838,14 +851,15 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
       if ((evTarget.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       if (evTarget.status !== 'Live') {
         const ent = getPlanEnt();
-        const othersActive = db.events.filter(x => x.id !== evTarget.id && x.status !== 'Ended' && !(exclusive && x.status === 'Live')).length;
+        const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== evTarget.id && x.status !== 'Ended' && !(exclusive && x.status === 'Live')).length;
         if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
           throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
         }
       }
       if (exclusive) {
+        /* Go-live is exclusive only inside this studio. Other studios keep their live events. */
         for (const ev of db.events) {
-          if (ev.id !== evTarget.id && ev.status === 'Live') ev.status = 'Ended';
+          if ((ev.ownerId || '') === (c.s.uid || '') && ev.id !== evTarget.id && ev.status === 'Live') ev.status = 'Ended';
         }
       }
       evTarget.status = 'Live';
@@ -853,7 +867,7 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
       return evTarget;
     });
     broadcastFlow({ type: 'go_live', eid: e.id, message: `🚀 Event "${e.name}" is now LIVE!` });
-    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req)) });
+    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id/end', '/api/admin/events/:id/end']) {
@@ -866,7 +880,7 @@ for (const p of ['/api/events/:id/end', '/api/admin/events/:id/end']) {
       return ev;
     });
     broadcastFlow({ type: 'event_ended', eid: e.id, message: `Event "${e.name}" has ended.` });
-    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req)) });
+    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id/feedback', '/api/admin/events/:id/feedback']) {
@@ -888,7 +902,7 @@ for (const p of ['/api/events/:id/feedback', '/api/admin/events/:id/feedback']) 
 for (const p of ['/api/qr/permanent.svg', '/api/admin/qr/permanent.svg']) {
   route('GET', p, { auth: 1, adminOnly: 1 }, c => {
     const uid = (c.s && c.s.uid) || '';
-    const baseUrl = getBaseUrl(c.req);
+    const baseUrl = getBaseUrl(c.req, c.s && c.s.uid);
     const svg = makeQrSvg(`${baseUrl}/live/${uid}`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
     const buf = Buffer.from(svg, 'utf8');
     const dl = c.q.get('download') === '1';
@@ -903,7 +917,7 @@ for (const p of ['/api/events/:id/qr.svg', '/api/admin/events/:id/qr.svg']) {
     const e = getEv(c.p.id) || db.events.find(x => x.token === c.p.id);
     if (!e) throw new HE(404, 'no such event');
     if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-    const baseUrl = getBaseUrl(c.req);
+    const baseUrl = getBaseUrl(c.req, c.s && c.s.uid);
     const svg = makeQrSvg(`${baseUrl}/e/${e.token}`, { level: qrLib ? qrLib.CorrectLevel.H : undefined });
     const buf = Buffer.from(svg, 'utf8');
     const dl = c.q.get('download') === '1';
@@ -922,7 +936,7 @@ route('POST', '/api/events/:id/revoke', { auth: 1, adminOnly: 1 }, async c => {
     ev.revoked = true;
     return ev;
   });
-  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
 route('POST', '/api/events/:id/regen-token', { auth: 1, adminOnly: 1 }, async c => {
   const e = await mutateDb(() => {
@@ -933,7 +947,7 @@ route('POST', '/api/events/:id/regen-token', { auth: 1, adminOnly: 1 }, async c 
     ev.revoked = false;
     return ev;
   });
-  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
 route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 2e4), ev = b.event || {}, ct = b.contact || {};
@@ -961,7 +975,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     for (const k of ['name', 'phone', 'whatsapp', 'email', 'instagram', 'website']) if (ct[k] !== undefined) g.contact[k] = clean(ct[k], 120);
     return target;
   });
-  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req)) });
+  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
 
 /* photos (admin). Original bytes + client-made thumb/web copies + face codes */
@@ -1289,15 +1303,28 @@ route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
 const FLOW_CLIENTS = new Set();
 function broadcastFlow(evt) {
   const payload = `data: ${JSON.stringify(evt)}\n\n`;
+  const owner = (getEv(evt.eid) || {}).ownerId || '';
   for (const cl of FLOW_CLIENTS) {
-    if (!cl.eid || cl.eid === 'all' || cl.eid === evt.eid) {
+    /* A studio listening to "all" must only receive its own events. */
+    if (cl.eid === evt.eid || (cl.eid === 'all' && (cl.uid || '') === owner)) {
       try { cl.res.write(payload); } catch (_) { FLOW_CLIENTS.delete(cl); }
     }
   }
 }
 
-route('GET', '/api/events/:id/stream', { adminOnly: 1 }, c => {
-  const e = getEv(c.p.id) || (db.events.length ? db.events[0] : null);
+route('GET', '/api/events/:id/stream', { auth: 1, adminOnly: 1 }, c => {
+  const uid = (c.s && c.s.uid) || '';
+  const isAll = c.p.id === 'all';
+  let e = null;
+  if (isAll) {
+    e = db.events.find(x => (x.ownerId || '') === uid && x.status === 'Live') || db.events.find(x => (x.ownerId || '') === uid) || null;
+  } else {
+    e = getEv(c.p.id);
+    if (!e) throw new HE(404, 'no such event');
+    if ((e.ownerId || '') !== uid) throw new HE(403, 'you do not own this event');
+  }
+  const scope = isAll ? db.events.filter(x => (x.ownerId || '') === uid) : (e ? [e] : []);
+  const ids = new Set(scope.map(x => x.id));
   c.res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -1305,9 +1332,9 @@ route('GET', '/api/events/:id/stream', { adminOnly: 1 }, c => {
     'X-Accel-Buffering': 'no',
     ...SEC
   });
-  const eventPhotos = e ? db.photos.filter(p => p.eid === e.id) : db.photos;
+  const eventPhotos = db.photos.filter(p => ids.has(p.eid));
   const indexedPhotos = eventPhotos.filter(p => p.faces !== null);
-  const totalFaces = FACES.filter(f => !e || f.eid === e.id).length;
+  const totalFaces = FACES.filter(f => ids.has(f.eid)).length;
   const initMsg = {
     type: 'init',
     eid: e ? e.id : null,
@@ -1317,20 +1344,28 @@ route('GET', '/api/events/:id/stream', { adminOnly: 1 }, c => {
       cld: eventPhotos.length,
       ai: indexedPhotos.length,
       faces: totalFaces,
-      qr: e ? (e.stats.searches || 0) : 0,
-      mat: e ? (e.stats.matches || 0) : 0,
-      dl: e ? ((e.stats.single || 0) + (e.stats.zip || 0)) : 0
+      qr: scope.reduce((a, x) => a + (x.stats.searches || 0), 0),
+      mat: scope.reduce((a, x) => a + (x.stats.matches || 0), 0),
+      dl: scope.reduce((a, x) => a + (x.stats.single || 0) + (x.stats.zip || 0), 0)
     }
   };
   c.res.write(`data: ${JSON.stringify(initMsg)}\n\n`);
   if (IS_VERCEL) { c.res.end(); return; }
-  const client = { res: c.res, eid: c.p.id };
+  const client = { res: c.res, eid: isAll ? 'all' : e.id, uid };
   FLOW_CLIENTS.add(client);
   c.req.on('close', () => FLOW_CLIENTS.delete(client));
 });
 
-route('POST', '/api/events/:id/flow-ping', { adminOnly: 1 }, c => {
-  const e = getEv(c.p.id) || (db.events.length ? db.events[0] : null);
+route('POST', '/api/events/:id/flow-ping', { auth: 1, adminOnly: 1 }, c => {
+  const uid = (c.s && c.s.uid) || '';
+  let e = null;
+  if (c.p.id === 'all') {
+    e = db.events.find(x => (x.ownerId || '') === uid && x.status === 'Live') || db.events.find(x => (x.ownerId || '') === uid) || null;
+  } else {
+    e = getEv(c.p.id);
+    if (!e) throw new HE(404, 'no such event');
+    if ((e.ownerId || '') !== uid) throw new HE(403, 'you do not own this event');
+  }
   const eid = e ? e.id : 'demo';
   const num = Math.floor(100 + Math.random() * 900);
   const name = `LIVE_${num}.jpg`;
@@ -1952,7 +1987,9 @@ route('POST', '/api/e/:t/feedback', { guestOnly: 1 }, async c => {
 /* active live events list (public) */
 route('GET', '/api/events/active', { guestOnly: 1 }, c => {
   const studio = c.q.get('studio') || '';
-  const active = db.events.filter(e => e.status === 'Live' && !e.revoked && (!studio || (e.ownerId || '') === studio));
+  /* Never expose the global live-event list. A studio id is required so one
+     guest page can only ever see that studio's events. */
+  const active = studio ? db.events.filter(e => e.status === 'Live' && !e.revoked && (e.ownerId || '') === studio) : [];
   send(c.res, 200, {
     events: active.map(e => ({
       token: e.token,
@@ -1966,7 +2003,7 @@ route('GET', '/api/events/active', { guestOnly: 1 }, c => {
 
 /* ---------- album photo proofing & selection ---------- */
 route('GET', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, c => {
-  const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+  const e = ownedEv(c);
   const pf = getProofing(e);
   const evPhotos = db.photos.filter(p => p.eid === e.id && !p.blocked);
   send(c.res, 200, { proofing: pf, totalPhotos: evPhotos.length, selectedCount: (pf.selectedIds || []).length });
@@ -1975,7 +2012,7 @@ route('GET', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, c => {
 route('PUT', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 2e4);
   const pf = await mutateDb(() => {
-    const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+    const e = ownedEv(c);
     const ent = getPlanEnt();
     if (b.pin !== undefined && clean(b.pin, 10) !== '' && !ent.features.proofingPin) {
       throw planErr('PIN-protected client album proofing requires the Studio plan.', 'studio', ent.plan);
@@ -2000,7 +2037,7 @@ route('PUT', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, async c => {
 route('POST', '/api/events/:id/proofing/reset', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const { e, pf } = await mutateDb(() => {
-    const ev = getEv(c.p.id); if (!ev) throw new HE(404, 'no such event');
+    const ev = ownedEv(c);
     const target = getProofing(ev);
     if (b.clearSelection) { target.selectedIds = []; target.photoNotes = {}; }
     target.status = 'active';
@@ -2012,7 +2049,7 @@ route('POST', '/api/events/:id/proofing/reset', { auth: 1, adminOnly: 1 }, async
 });
 
 route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => {
-  const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+  const e = ownedEv(c);
   const ent = getPlanEnt();
   const pf = getProofing(e);
   const selSet = new Set(pf.selectedIds || []);
@@ -2043,7 +2080,7 @@ route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => 
 });
 
 route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c => {
-  const e = getEv(c.p.id); if (!e) throw new HE(404, 'no such event');
+  const e = ownedEv(c);
   const ent = getPlanEnt();
   if (!ent.features.lightroomExport) {
     throw planErr('Album Proofing ZIP download requires the Pro or Studio plan.', 'pro', ent.plan);
