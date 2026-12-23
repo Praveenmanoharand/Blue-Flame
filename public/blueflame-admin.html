@@ -662,8 +662,8 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
-<div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><button type="button" class="tag" id="plan_pill" data-go="billing" style="cursor:pointer;border:0">Free Plan</button><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
-<div class="vw" id="v_overview"><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
+<div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><button type="button" class="tag" id="plan_pill" data-go="billing" style="cursor:pointer;border:0">Free Plan</button><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="retention_bell" aria-label="Retention notifications">Notifications</button><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
+<div id="retention_notices" class="lg soft" hidden style="margin-bottom:14px;padding:16px"></div><div class="vw" id="v_overview"><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
 <div class="vw" id="v_events"><div class="row r" style="margin-bottom:18px"><button class="gb pr" id="ne">+ New event</button></div><div id="evl"></div></div>
 <div class="vw" id="v_proofing">
   <div class="row" style="margin-bottom:16px;justify-content:space-between;flex-wrap:wrap;gap:12px">
@@ -786,7 +786,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="vw" id="v_downloads"><div class="g g4" id="dlk" style="margin-bottom:18px"></div><div class="lg soft cd" style="margin-bottom:18px"><div class="row" style="justify-content:space-between;margin-bottom:18px"><h3 class="pf" id="dlh" style="margin:0">Downloads this week <span class="tag">DEMO</span></h3><div class="dllg" id="dllg"></div></div><div class="bars" id="bars"></div></div><div class="lg soft cd"><div class="row" style="justify-content:space-between;margin-bottom:14px"><h3 class="pf" style="margin:0">By event</h3><button class="gb sm" id="dcsv">Export CSV</button></div><ul class="lgl" id="dtb"></ul></div></div>
 <div class="vw" id="v_mod"><p style="color:var(--ink2);margin:0 0 18px;font-size:14px">Reports from guests ("This isn't me", "Remove my photo"). Sample reports below are DEMO.</p><div id="modl"></div><div class="lg soft cd" style="margin-top:8px"><h3 class="pf" style="margin:0 0 12px">Action log</h3><ul class="lgl" id="mlog"></ul></div></div>
 <div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com/e/"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% storage</label></div>
-<div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Retention <span class="tag">UI only</span></h3><label class="f">Originals<select class="in" id="s_orig"><option>30 days after event</option><option>90 days after event</option><option>1 year after event</option><option>Until I delete</option></select></label><label class="f">Guest selfies<select class="in" id="s_ref"><option>Delete right after matching</option><option>1 hour</option><option>24 hours</option></select></label><label class="f">ZIP files<select class="in" id="s_zip"><option>24 hours</option><option>7 days</option></select></label></div></div>
+<div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Event photo retention</h3><p>Free: 7 days. Pro: up to 15 days. Studio: up to 30 days. Set the retention period in Events. Expiry reminders appear in the Notifications bell and do not require email. Guest selfies are processed without storing the selfie; ZIP downloads are streamed.</p></div></div>
 <div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password (min 10 chars)" autocomplete="new-password"><div class="err" id="pw_err" role="alert" aria-live="polite"></div><button type="button" class="gb" id="sp">Update password</button></div>
 <div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><select class="in" id="tk_fn" style="max-width:220px" hidden title="Function for camera uploads"></select><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
 <div class="err" id="s_err" role="alert" aria-live="polite" style="margin-top:14px"></div>
@@ -807,7 +807,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="mod" id="mod" role="dialog" aria-modal="true" aria-labelledby="evf_t"><div class="lg mc" id="evf"><h3 id="evf_t">New event</h3>
 <label class="f">Event name<input class="in" id="e_n" required maxlength="80" aria-describedby="e_err"></label>
 <label class="f">Category<select class="in" id="e_c"><option>Wedding</option><option>Reception</option><option>Engagement</option><option>Birthday</option><option>College event</option><option>Corporate event</option><option>Family function</option><option>Photoshoot</option></select></label>
-<label class="f">Date<input class="in" type="date" id="e_d"></label><label class="f">Venue (optional)<input class="in" id="e_v" maxlength="80"></label>
+<label class="f">Date<input class="in" type="date" id="e_d"></label><label class="f">Venue (optional)<input class="in" id="e_v" maxlength="80"></label><label class="f">Photo retention<select class="in" id="e_retention"><option value="7">7 days</option></select><small>Starts at the first successful upload. Download your own backup before expiry.</small></label>
 <label class="f">Structure<select class="in" id="e_s"><option value="s">Single gallery</option><option value="m">Multiple function galleries</option></select></label>
 <label class="f" id="e_fw" hidden>Functions (comma separated)<input class="in" id="e_f" placeholder="Haldi, Mehendi, Reception" aria-describedby="e_err"></label>
 <div class="err" id="e_err" role="alert" aria-live="polite"></div>
@@ -3013,7 +3013,14 @@ async function overview(){
 
 /* ===== events ===== */
 const saveEv=()=>{if(!BACK)ST.set("vl_events",events)};
-function renderEvents(){const L=$("evl");if(!events.length){L.innerHTML=`<div class="lg soft empty"><h3 class="pf">No events yet</h3><p>Create your first event to get a private guest link.</p><button class="gb pr" onclick="openMod()">+ New event</button></div>`;return}
+function retentionChoices(){return [7,15,30].filter(d=>d<=({free:7,pro:15,studio:30}[planKey()]||7))}
+function retentionStatus(e,i){if(!BACK)return "";const r=e.retention||{state:"legacy"},ended=["expired","purged"].includes(r.state),opts=retentionChoices().filter(d=>!r.startedAt||d>=r.days);const label=r.state==="legacy"?"Existing event: set retention before new uploads":r.state==="purged"?"Managed photos deleted":r.state==="expired"?"Expired — cleanup pending":r.expiresAt? "Expires "+new Date(r.expiresAt).toLocaleString() : r.days+" days from first upload";return `<p style="margin:8px 0 4px;font-size:12px">${esc(label)}</p>${!ended&&opts.length?`<div class="row" style="gap:6px"><select class="in" id="retention_${i}" aria-label="Retention days" style="max-width:130px">${opts.map(d=>`<option value="${d}" ${d===r.days?"selected":""}>${d} days</option>`).join("")}</select><button class="gb sm" data-a="retention" data-i="${i}">${r.state==="legacy"?"Enable retention":"Set retention"}</button></div>`:""}`}
+let retentionNoticeOwner="",retentionSeen=new Set();
+async function refreshRetentionNotices(show=false){if(!BACK||!authed||!CURRENT_UID)return;const uid=CURRENT_UID;try{const r=await api("GET","/api/notifications/retention",undefined,null,{silent:true});if(uid!==CURRENT_UID||!authed)return;if(retentionNoticeOwner!==uid){retentionNoticeOwner=uid;retentionSeen=new Set()}const fresh=r.notifications.filter(n=>!n.readAt&&!retentionSeen.has(n.id));r.notifications.forEach(n=>retentionSeen.add(n.id));if(fresh.length&&!show)toast("Photo retention: "+fresh.length+" new notification"+(fresh.length===1?"":"s")+". Open Notifications.");$("retention_bell").textContent="Notifications"+(r.unread?" ("+r.unread+")":"");if(show||!$("retention_notices").hidden){$("retention_notices").hidden=false;$("retention_notices").innerHTML=`<div class="row" style="justify-content:space-between"><b>Retention notifications</b><button class="gb sm" id="retention_read">Mark all read</button></div>`+(r.notifications.length?r.notifications.map(n=>`<p>${n.readAt?"":"● "}<b>${esc(n.eventName)}</b> — ${esc(n.message)} · ${new Date(n.expiresAt).toLocaleString()}</p>`).join(""):"<p>No notifications yet.</p>");$("retention_read").onclick=async()=>{try{await api("POST","/api/notifications/retention/read",{all:true});refreshRetentionNotices(true)}catch(er){toast(er.message)}}}}catch(er){if(show)toast(er.message)}}
+$("retention_bell").onclick=()=>{if(!$("retention_notices").hidden)$("retention_notices").hidden=true;else refreshRetentionNotices(true)};
+setInterval(()=>refreshRetentionNotices(),60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshRetentionNotices()});
+function renderEvents(){if(BACK)refreshRetentionNotices();const L=$("evl");if(!events.length){L.innerHTML=`<div class="lg soft empty"><h3 class="pf">No events yet</h3><p>Create your first event to get a private guest link.</p><button class="gb pr" onclick="openMod()">+ New event</button></div>`;return}
  L.innerHTML=events.map((e,i)=>{
    const isLive=e.status==="Live"&&!e.revoked;
    const statusPill = isLive
@@ -3028,7 +3035,7 @@ function renderEvents(){const L=$("evl");if(!events.length){L.innerHTML=`<div cl
      ? `<button class="tag" data-a="fb" data-i="${i}" style="cursor:pointer;background:rgba(255,193,7,0.15);color:#ffb300;border:1px solid rgba(255,193,7,0.3);font-weight:600" title="View guest reviews">★ ${e.feedback_avg} (${e.feedback_count} ${e.feedback_count===1?'review':'reviews'})</button>`
      : `<button class="tag" data-a="fb" data-i="${i}" style="cursor:pointer;opacity:0.6" title="Guest reviews">★ Reviews</button>`;
 
-   const goLiveBtn = isLive
+   const goLiveBtn = ["expired","purged"].includes(e.retention?.state) ? "" : isLive
      ? `<button class="gb sm" data-a="e" data-i="${i}">End Event</button>`
      : `<button class="gb sm pr" data-a="golive" data-i="${i}">Go Live</button>`;
 
@@ -3036,6 +3043,7 @@ function renderEvents(){const L=$("evl");if(!events.length){L.innerHTML=`<div cl
      <div style="flex:1"><h3 class="pf" style="margin:0 0 4px">${esc(e.name)}</h3>
        <p style="margin:0 0 6px">${esc(e.cat)} · ${esc(e.date||"No date")}${e.venue?" · "+esc(e.venue):""} · ${e.multi?esc(e.fns.join(", ")||"Multiple functions"):"Single gallery"}</p>
        <div class="row" style="gap:6px">${statusPill} ${fbChip}</div>
+       ${retentionStatus(e,i)}
      </div>
      <div class="row" style="flex-wrap:wrap;gap:6px">
        <button class="gb sm" data-a="pf" data-i="${i}">Album Proofing</button>
@@ -3052,7 +3060,7 @@ $("evl").onclick=e=>{if(BACK)return bEvl(e);const b=e.target.closest("[data-a]")
  const done=()=>{logA(({t:"Changed status of",golive:"Went live with",e:"Ended",d:"Deleted"})[a]+" "+ev.name);saveEv();renderEvents()};
  if(a==="golive")ask(`Make "${ev.name}" Live?`,()=>{events.forEach(x=>{if(x.status==="Live")x.status="Paused"});ev.status="Live";done()});
  else if(a==="t"){ev.status=ev.status==="Live"?"Paused":"Live";done()}else if(a==="e")ask("End this event? Guests will no longer be able to search.",()=>{ev.status="Ended";done()});else ask("Delete this event? This cannot be undone.",()=>{events.splice(i,1);done()})};
-function openMod(){["e_n","e_d","e_v","e_f"].forEach(i=>{$(i).value="";$(i).removeAttribute("aria-invalid")});if($("e_err"))$("e_err").textContent="";$("e_c").selectedIndex=0;$("e_s").value="s";$("e_fw").hidden=true;$("mod").classList.add("on");setTimeout(()=>$("e_n").focus(),50)}
+function openMod(){const choices=retentionChoices();$("e_retention").innerHTML=choices.map(d=>`<option value="${d}">${d} days</option>`).join("");$("e_retention").value=String(choices[choices.length-1]);["e_n","e_d","e_v","e_f"].forEach(i=>{$(i).value="";$(i).removeAttribute("aria-invalid")});if($("e_err"))$("e_err").textContent="";$("e_c").selectedIndex=0;$("e_s").value="s";$("e_fw").hidden=true;$("mod").classList.add("on");setTimeout(()=>$("e_n").focus(),50)}
 $("ne").onclick=openMod;$("e_x").onclick=()=>$("mod").classList.remove("on");
 $("mod").onclick=e=>{if(e.target.id==="mod")$("mod").classList.remove("on")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("mod").classList.remove("on");$("cf").classList.remove("on");if($("mod_fb"))$("mod_fb").classList.remove("on");if($("mod_plan"))$("mod_plan").classList.remove("on");closeDrw()}});
@@ -3125,7 +3133,7 @@ function renderDl(){if(BACK)return bDl();$("bars").className="bars";$("dlk").inn
 $("dcsv").onclick=()=>{const r=(window.DLSTAT?[["event","status","photos","single_downloads","zip_downloads","searches"],...window.DLSTAT.map(e=>[e.name,e.status,e.photos,e.single,e.zip,e.searches])]:[["name","category","date","status"],...events.map(e=>[e.name,e.cat,e.date,e.status])]).map(x=>x.map(v=>'"'+String(v||"").replace(/"/g,'""')+'"').join(",")).join("\n");const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([r],{type:"text/csv"}));a.download=window.DLSTAT?"blueflame-downloads-by-event.csv":"blueflame-events.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 
 /* ===== Settings ===== */
-const SF=["s_name","s_orig","s_ref","s_zip"];
+const SF=["s_name"];
 function loadSet(){if(BACK)return bLoadSet();const s=ST.get("vl_settings",{});SF.forEach(k=>{if(s[k])$(k).value=s[k]});$("s_base").value=s.base||"";$("s_warn").checked=s.warn!==false}
 $("ss").onclick=()=>{if(BACK)return bSaveSet();const s={base:$("s_base").value.trim(),warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);ST.set("vl_settings",s);logA("Settings saved");toast("Settings saved")};
 $("sp").onclick=()=>{if(BACK)return bPass();$("p_o").value=$("p_n").value="";toast("Demo only: connect real authentication to change the password")};
@@ -3153,7 +3161,7 @@ async function api(m,p,b,raw,opts){
  if(!silent)netStart();
  try{
   const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
+  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;retentionNoticeOwner="";retentionSeen.clear();$("retention_notices").hidden=true;$("retention_notices").textContent="";$("retention_bell").textContent="Notifications";events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;er.retryAfter=Number(r.headers.get("retry-after"))||0;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
   return j;
  }catch(err){
   if(err&&err.name==="AbortError")throw new Error("Request timed out. Check your connection and try again.");
@@ -3161,7 +3169,7 @@ async function api(m,p,b,raw,opts){
  }finally{if(timer)clearTimeout(timer);if(!silent)netEnd()}
 }
 async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;switchCameraOwner(CURRENT_UID)}
-async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})])}
+async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})]);refreshRetentionNotices()}
 async function bLogin(){
  const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
  return withBusy($("l_go"),"Signing in…",async()=>{
@@ -3204,6 +3212,7 @@ async function bSignup(){
 async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){toast("Sign-out could not be confirmed. Retry when connected.");return}authed=false;events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
 /* events + QR */
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
+ if(a==="retention"){const days=Number($("retention_"+i).value);ask(ev.retention?.state==="legacy"?"Start a new retention period for existing managed photos? Download a backup first.":"Confirm this retention period? The first upload date will not change.",async()=>{try{await api("PUT","/api/events/"+ev.id+"/retention",{days,enrollLegacy:true});await loadEvents();renderEvents();toast("Retention updated")}catch(er){toast(er.message)}});return}
  if(a==="pf"){pfEvSel=i;nav("/app/proofing");return}
  if(a==="fb"){openFeedbackModal(ev);return}
  const run=(btn,lbl,f)=>withBusy(btn,lbl,async()=>{try{await f();await loadEvents();renderEvents()}catch(er){toast(er.message)}});
@@ -3222,7 +3231,7 @@ async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i
 async function bCreate(v){
  const d=v||validateEventForm();if(!d)return;
  return withBusy($("e_go"),"Creating…",async()=>{
-  try{await api("POST","/api/events",{name:d.n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:d.m,fns:d.fns});await loadEvents();$("mod").classList.remove("on");toast("Event created. Press Go live when ready.");logA("Created event "+d.n);renderEvents()}
+  try{await api("POST","/api/events",{name:d.n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:d.m,fns:d.fns,retentionDays:Number($("e_retention").value)});await loadEvents();$("mod").classList.remove("on");toast("Event created. Press Go live when ready.");logA("Created event "+d.n);renderEvents()}
   catch(er){if($("e_err"))$("e_err").textContent=er.message;if(er.code==="PLAN_UPGRADE_REQUIRED"){$("mod").classList.remove("on");handlePlanErr(er)}else toast(er.message)}
  });
 }
@@ -3538,6 +3547,7 @@ async function bPhg(e){const b=e.target.closest("[data-p]");if(!b)return;const p
 const lockDet=f=>{const q=DQ.then(f);DQ=q.catch(()=>{});return q};
 const pool=async(arr,n,f)=>{const out=new Array(arr.length);let i=0;await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{while(i<arr.length){const j=i++;out[j]=await f(arr[j],j)}}));return out};
 async function sha256(f){if(!(window.crypto&&crypto.subtle))return null;try{return[...new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
+async function completeCloudUpload(url,payload){for(let n=0;n<3;n++){try{return await api("POST",url,payload)}catch(e){if(e.status===409&&e.message==="duplicate")return null;if(n===2||![429,503].includes(e.status))throw e;await new Promise(r=>setTimeout(r,Math.min(10,Math.max(e.retryAfter||0,2**n))*1000+Math.random()*250))}}}
 async function bUpload(fs){if(!events.length){toast("Create an event first");return}const ev=events[pev],fnUp=(ev.multi&&$("up_fn")&&!$("up_fw").hidden)?$("up_fn").value:"",L=[...fs].filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=25e6);
  if(!L.length){toast("Choose JPEG, PNG or WebP images up to 25 MB");return}
  const ul=$("upq"),rows=L.map(f=>{const li=document.createElement("li");li.innerHTML=`<b>${esc(f.name)}</b><span>Waiting…</span>`;ul.prepend(li);return t=>{li.lastChild.textContent=t}});let n=0,dup=0,no=0,planShown=false;holdFlame(1);
@@ -3545,13 +3555,13 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
   await pool(L.map((f,i)=>i),3,async i=>{const f=L[i],st=rows[i];if(have.has(hs[i])){dup++;st("Duplicate, skipped");return}
    try{st("Preparing…");const pr=await prepare(f);st("Uploading and indexing…");
     const upl=(async()=>{
-     if(HEALTH.s3&&planFeat("r2FullRes")&&hs[i]){
+     if(HEALTH.s3&&HEALTH.photoStorage!=="postgres"&&planFeat("r2FullRes")&&hs[i]){
       const pre=await api("POST","/api/events/"+ev.id+"/photos/presign",{name:f.name,size:f.size,mime:f.type,hash:hs[i],fn:fnUp}).catch(er=>{if(er.status===409)return{dup:true};throw er});
       if(pre.dup)return null;
       if(pre.direct&&pre.uploadUrl){
        const upRes=await fetch(pre.uploadUrl,{method:"PUT",body:f});
        if(!upRes.ok)throw new Error("cloud upload failed ("+upRes.status+")");
-       const comp=await api("POST","/api/events/"+ev.id+"/photos/complete",{photoId:pre.photoId,uploadTicket:pre.uploadTicket,name:f.name,size:f.size,mime:f.type,hash:hs[i],fn:fnUp}).catch(er=>{if(er.status===409)return null;throw er});
+       const comp=await completeCloudUpload("/api/events/"+ev.id+"/photos/complete",{photoId:pre.photoId,uploadTicket:pre.uploadTicket,name:f.name,size:f.size,mime:f.type,hash:hs[i],fn:fnUp});
        return comp?comp.photo.id:null;
       }
      }
@@ -3578,15 +3588,14 @@ const setTag=t=>{const e=$("hdtag");if(e)e.textContent=t};
 async function ingestOne(p){holdFlame(1);try{setTag("Indexing…");const response=await fetch("/api/photos/"+p.id+"/file",{credentials:"same-origin",signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error("Photo download failed: "+response.status);const blob=await response.blob();
   let bm;try{bm=await createImageBitmap(blob,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(blob))}catch(e){throw new Error("Photo could not be decoded; will retry") }
   const web=fit(bm,1600),th=fit(bm,480);bm.close();let fc=null;
-  if(p.f){try{fc=await lockDet(()=>detectFaces(web))}catch(e){ingFail.set(p.id,Date.now()+60000);setTag("Face model unavailable");return}}
+  if(p.f){try{fc=await lockDet(()=>detectFaces(web))}catch(e){ingFail.set(p.id,Date.now()+60000);setTag("Face model unavailable");}}
   const jobs=[];if(p.t)jobs.push(tb(th,.8).then(b=>rawPost("/api/photos/"+p.id+"/thumb",b)));if(p.w)jobs.push(tb(web,.84).then(b=>rawPost("/api/photos/"+p.id+"/web",b)));await Promise.all(jobs);
   if(fc)await api("POST","/api/photos/"+p.id+"/faces",{faces:fc});FL.forEach(f=>f.act("Added 1 photo(s) from a camera"))}
  catch(e){ingFail.set(p.id,Date.now()+60000)}finally{holdFlame(-1)}}
 async function ingestTick(){if(!BACK||!authed||!LIVEI||ingBusy)return;ingBusy=true;let any=false;
- try{for(const ev of events){if(ev.status==="Ended")continue;const pend=(await api("GET","/api/events/"+ev.id+"/pending",undefined,null,{silent:true})).photos.filter(x=>!(ingFail.get(x.id)>Date.now()));
-   for(const p of pend.slice(0,6)){any=true;await ingestOne(p)}}}catch(e){}
+ try{for(const [id,until] of ingFail)if(until<=Date.now())ingFail.delete(id);const pend=(await api("GET","/api/ingest/pending",undefined,null,{silent:true})).photos.filter(x=>!(ingFail.get(x.id)>Date.now()));const jobs=pend.slice(0,12);any=jobs.length>0;await pool(jobs,2,ingestOne)}catch(e){}
  ingBusy=false;if(any||$("hdtag").textContent==="Indexing…")setTag(LIVEI?"Connected · Live ingest":"Connected");if(any&&document.body.dataset.r==="app"&&$("v_photos").classList.contains("on"))bPhotos()}
-function startIngest(){if(!ingTimer)ingTimer=setInterval(ingestTick,2500);setTag(LIVEI?"Connected · Live ingest":"Connected")}
+function startIngest(){if(!ingTimer)ingTimer=setInterval(ingestTick,2500+Math.floor(Math.random()*1500));setTag(LIVEI?"Connected · Live ingest":"Connected")}
 $("ph_live").checked=LIVEI;$("ph_live").onchange=e=>{LIVEI=e.target.checked;ST.set("vl_live",LIVEI);setTag(LIVEI?"Connected · Live ingest":"Connected");toast(LIVEI?"Live ingest on. Keep this tab open during the event.":"Live ingest off")};
 /* camera uploader tokens */
 async function bTokens(){$("tkc").hidden=false;let ts=[];try{ts=(await api("GET","/api/auth/tokens")).tokens}catch(e){}

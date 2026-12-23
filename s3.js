@@ -36,13 +36,29 @@ function createStore(c) {
   const base = c.endpoint.replace(/\/$/, '') + '/' + c.bucket + '/' + (c.prefix || '');
   const req = async (method, name, body, extra) => {
     const u = base + encodeURIComponent(name); const h = sign({ method, url: u, region: c.region || 'us-east-1', accessKey: c.accessKey, secretKey: c.secretKey, body: body || '', headers: extra || {} }); delete h.host;
-    return fetch(u, { method, headers: h, body: body || undefined });
+    return fetch(u, { method, headers: h, body: body || undefined, ...(method==='DELETE'?{signal:AbortSignal.timeout(3000)}:{}) });
   };
   return {
     kind: 's3',
     endpointOrigin: new URL(c.endpoint).origin,
     async put(n, b) { const r = await req('PUT', n, b, { 'content-type': 'application/octet-stream' }); if (!r.ok) throw new Error('S3 put ' + r.status + ' ' + (await r.text()).slice(0, 200)); },
-    async open(n) { const r = await req('GET', n); if (r.status === 404) return null; if (!r.ok) throw new Error('S3 get ' + r.status); return { stream: Readable.fromWeb(r.body), size: +r.headers.get('content-length') || 0 }; },
+    async open(n) { const r = await req('GET', n); if (r.status === 404) return null; if (!r.ok) throw new Error('S3 get ' + r.status); return { stream: Readable.fromWeb(r.body), size: +r.headers.get('content-length') || 0, etag:r.headers.get('etag') }; },
+    async stat(n) {
+      const r=await req('HEAD',n); if(r.status===404)return null;
+      if(!r.ok)throw new Error('S3 head '+r.status);
+      const size=Number(r.headers.get('content-length'));
+      if(!Number.isSafeInteger(size)||size<0||r.headers.get('content-length')===null)throw new Error('S3 object size unavailable');
+      return {size};
+    },
+    // Promote the exact verified staging version without forwarding full bytes
+    // through the function again. The client never gets a PUT URL for the final key.
+    async copyVerified(source, target, etag) {
+      if(!etag)throw new Error('S3 verification requires an ETag');
+      const sourcePath=new URL(base+encodeURIComponent(source)).pathname;
+      const r=await req('PUT',target,undefined,{'x-amz-copy-source':sourcePath,'x-amz-copy-source-if-match':etag});
+      const body=await r.text();
+      if(!r.ok||/<(?:\w+:)?Error(?:\s|>)/i.test(body))throw new Error('S3 verified copy '+r.status);
+    },
     async del(n) { const r = await req('DELETE', n); if (!r.ok && r.status !== 404) throw new Error('S3 delete ' + r.status); },
     presignGet(n, opts = {}) {
       const extraQuery = {};

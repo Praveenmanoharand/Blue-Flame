@@ -12,7 +12,9 @@
 1. **PostgreSQL (`DATABASE_URL`)**: Connected to your Supabase / Neon Postgres database (`vl_kv` for events/face codes and `vl_blobs` as built-in photo storage fallback).
 2. **Cloudflare R2 (Optional Upgrade for Full-Res >4.5 MB DSLR Originals)**:
    - Free-plan photos and previews stay on the photographer's laptop. PostgreSQL stores metadata and face codes, not new photo files. Vercel can find matches but cannot deliver laptop-only files. For temporary phone testing, run the local photographer dashboard and `powershell -NoProfile -ExecutionPolicy Bypass -File .\start-guest-tunnel.ps1` in a separate terminal. Set the dashboard's Guest page URL to the temporary HTTPS URL printed by cloudflared, then display a fresh QR. Keep both services running; the temporary link changes when restarted. Use only test photos on this development tunnel. For hosted delivery, paid users need configured shared storage and previously local photos must be migrated separately.
-   - To store unlimited 25 MB originals with zero egress fees, create an R2 bucket (e.g., `blueflame-photos`), create an R2 API Token (Object Read & Write), and add `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION=auto`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
+   - When ready to switch, create a **private** R2 bucket (e.g., `blueflame-photos`), create a bucket-scoped R2 API Token (Object Read & Write), and add `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION=auto`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. Keep `PHOTO_STORAGE=postgres` until you have verified the staging deployment; set `PHOTO_STORAGE=auto` on both servers to enable plan-based R2 routing. Plan-specific original limits remain unchanged (Pro 10 MB, Studio 25 MB). R2 storage and API operations may cost money.
+   - Scalability V2 issues signed PUT URLs only for a temporary `upload_p_...` object key, verifies the SHA-256 and MIME, and conditionally copies the verified ETag to the final private key. Set an R2 lifecycle expiration rule for staging objects with the `S3_PREFIX` + `upload_` prefix (e.g. `events/upload_`), not for the final gallery keys. In-flight upload receipts from before the upgrade must be restarted. Existing PostgreSQL photos remain readable; changing the storage mode does not migrate them.
+   - Optional `R2_DIRECT_PREVIEWS=1` returns 60-second signed thumbnail/web URLs after the normal authorization checks. Keep it off until CORS and all preview copies are verified; previously issued signed URLs remain usable until expiry. Never make the bucket public.
    - In **R2 Bucket -> Settings -> CORS Policy**, allow `GET`, `PUT`, `HEAD` from your Vercel URL (`https://<your-app>.vercel.app`):
      ```json
      [
@@ -24,6 +26,8 @@
        }
      ]
      ```
+
+See [SCALABILITY_V2.md](SCALABILITY_V2.md) for the benchmark, limits, operational checklist, and remaining architecture work. No infrastructure needs to be activated to run the offline benchmarks.
 
 ## 2. Import & Deploy on Vercel
 1. Go to [vercel.com/new](https://vercel.com/new) and import `Praveenmanoharand/Blue-Flame`.
@@ -39,3 +43,9 @@
    - `S3_ACCESS_KEY`
    - `S3_SECRET_KEY`
 4. Click **Deploy**!
+
+## Event retention V2
+See RETENTION_V2.md for policy, existing-event enrollment, job authentication,
+local/hosted scheduling and optional email configuration. The expiry gates work
+without a scheduled job, but physical purge and reminders require an approved
+scheduler. No Vercel cron schedule is automatically installed.

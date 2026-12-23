@@ -2,22 +2,26 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {createTransport}=require('./offline-transport');
 const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-photos-'));
-Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid/test',PHOTO_STORAGE:'postgres',ADMIN_EMAIL:'pgphoto@test.io',ADMIN_PASSWORD:'photo-password-123',SESSION_SECRET:'test-session-secret-for-pg-photos'});
+Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid/test',PHOTO_STORAGE:'postgres',ADMIN_EMAIL:'pgphoto@test.io',ADMIN_PASSWORD:'photo-password-123',SESSION_SECRET:'test-session-secret-for-pg-photos',RETENTION_JOB_SECRET:'pg-retention-test-secret'});
 for(const k of ['VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
 // Test real pgkv logic with an isolated fake SQL backend, no production database.
-let rows=new Map(),ts=0,commits=0;const counts=new Map();
+let rows=new Map(),ts=0,commits=0,presenceCalls=0,blobReads=0;const counts=new Map(),usage=new Map();
 class Pool {
  on(){} async end(){}
  async query(sql,args=[]){return this.execute(rows,sql,args)}
  async execute(target,sql,args){
   if(sql.startsWith('create table'))return {rows:[]};
-  if(sql.startsWith('insert into vl_guest_counts')){const [eid,searches,matches,single,zip]=args;const old=counts.get(eid)||{eid,searches:0,matches:0,single:0,zip:0};counts.set(eid,{eid,searches:old.searches+searches,matches:old.matches+matches,single:old.single+single,zip:old.zip+zip});return {rows:[]};}
+  if(sql.startsWith('insert into vl_guest_counts')){for(let i=0;i<args[0].length;i++){const [eid,searches,matches,single,zip]=args.map(a=>a[i]);const old=counts.get(eid)||{eid,searches:0,matches:0,single:0,zip:0};counts.set(eid,{eid,searches:old.searches+searches,matches:old.matches+matches,single:old.single+single,zip:old.zip+zip});}return {rows:[]};}
   if(sql.startsWith('select eid,'))return {rows:args[0].map(id=>counts.get(id)).filter(Boolean)};
+  if(sql.startsWith('select k, octet_length'))return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k,bytes:target.get('blob:'+k).v.length}))};
+  if(sql.startsWith('insert into vl_uploader_usage')){usage.set(args[0],args[1]);return {rows:[]}};
+  if(sql.startsWith('select tid,'))return {rows:args[0].filter(k=>usage.has(k)).map(tid=>({tid,used:usage.get(tid)}))};
   if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
-  if(sql.startsWith('select k from vl_blobs'))return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k}))};
+  if(sql.startsWith('select k from vl_blobs')){presenceCalls++;return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k}))}};
   if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
   if(sql.startsWith('select coalesce(sum'))return {rows:[{bytes:[...target].filter(([k])=>k.startsWith('blob:')&&k!=='blob:'+args[0]).reduce((n,[,v])=>n+v.v.length,0)}]};
-  if(sql.startsWith('select v from')){const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
+  if(sql.startsWith('select v from')){if(sql.includes('vl_blobs'))blobReads++;const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
+  if(sql.startsWith('insert into vl_kv')&&Array.isArray(args[0])){args[0].forEach((k,i)=>target.set(k,{v:Buffer.from(args[1][i]),ts:++ts}));return {rows:[]};}
   if(sql.startsWith('insert into')){const key=(sql.includes('vl_blobs')?'blob:':'')+args[0],row={v:Buffer.from(args[1]),ts:++ts};target.set(key,row);return {rows:[row]}}
   if(sql.startsWith('delete from')){target.delete((sql.includes('vl_blobs')?'blob:':'')+args[0]);return {rows:[]}}
   throw Error('Unexpected SQL: '+sql);
@@ -58,9 +62,10 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  for(const [url,tag] of [[match.photos[0].thumb,'thumb'],[match.photos[0].view,'preview'],[match.photos[0].full,'original']]){
   const r=await req('GET',url);assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),jpeg(tag));
  }
- const before=commits,start=performance.now();
+ const before=commits,start=performance.now(),beforePresence=presenceCalls;
  const burst=await Promise.all(Array.from({length:100},()=>j('POST',`/api/e/${event.token}/match`,{d})));
- assert.ok(burst.every(m=>m.photos.length===1));assert.equal(new Set(burst.map(m=>m.k)).size,100);assert.equal(commits,before,'guest matches must not lock/rewrite the catalog');
+ assert.ok(burst.every(m=>m.photos.length===1));assert.equal(new Set(burst.map(m=>m.k)).size,100);assert.equal(commits,before,'guest matches must not lock/rewrite the catalog');assert.equal(presenceCalls-beforePresence,1,'overlapping existence checks must batch');
+ const beforeReads=blobReads;const thumbs=await Promise.all(burst.map(m=>req('GET',m.photos[0].thumb)));assert.ok(thumbs.every(r=>r.status===200));assert.equal(blobReads-beforeReads,1,'concurrent identical thumbnail reads must coalesce');
  assert.equal((await shared.getGuestCounts([event.id])).get(event.id).searches,101);
  console.log('PASS 100 concurrent PostgreSQL-backed match requests on mock SQL in '+Math.round(performance.now()-start)+' ms, no catalog transactions.');
  const single=await req('GET',match.photos[0].full+'&dl=1');assert.equal(single.status,200);assert.equal((await shared.getGuestCounts([event.id])).get(event.id).single,1);
@@ -75,6 +80,16 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  delete process.env.VERCEL;delete process.env.APP_MODE;process.env.DATA_DIR=folder;delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);
  const relogin=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});assert.equal(relogin.status,200);cookie=relogin.headers.get('set-cookie').split(';')[0];
  const stats=await j('GET','/api/stats');assert.equal(stats.searches,108);assert.equal(stats.matches,106);assert.deepEqual(stats.dl,{single:4,zip:3});
+ const tok=await j('POST','/api/auth/tokens',{label:'Camera'},201);const usedBefore=commits;
+ const camera=await transport('http://test.invalid/api/events',{headers:{authorization:'Bearer '+tok.token}});assert.equal(camera.status,200);assert.equal(commits,usedBefore);assert.ok((await j('GET','/api/auth/tokens')).tokens[0].used>0);
  const list=await j('GET','/api/events');assert.deepEqual(list.events[0].stats,{searches:108,matches:106,single:4,zip:3});
+ // Expiry closes an already-issued ticket; cleanup deletes all DB variants and faces, not camera backups.
+ await shared.withLock(async()=>{const d=JSON.parse((await shared.get('db')).toString());const e=d.events.find(e=>e.id===event.id);e.retention.expiresAt=Date.now()-1;await shared.set('db',Buffer.from(JSON.stringify(d)));await shared.putBlob(photo.id,jpeg('original'));await shared.putBlob(photo.id+'.t',jpeg('thumb'));});
+ assert.equal((await req('GET',match.photos[0].full)).status,410);
+ const job=await transport('http://test.invalid/api/jobs/retention',{headers:{authorization:'Bearer '+process.env.RETENTION_JOB_SECRET}});assert.equal(job.status,200);assert.equal((await job.json()).deleted,1);
+ for(const suffix of ['', '.t','.w'])assert.equal(await shared.getBlob(photo.id+suffix),null);
+ assert.equal((await j('GET','/api/events')).events[0].retention.state,'purged');
+ assert.equal((await j('GET','/api/stats')).faces,0);assert.equal(fs.existsSync(path.join(folder,'photos',photo.id)),true);
+ console.log('PASS PostgreSQL retention purge and preserved migrated backup.');
  console.log('PASS PostgreSQL original, thumbnail, web and ZIP from separate guest server; no local file dependency; ticket checks; storage limit.');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

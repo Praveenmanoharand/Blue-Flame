@@ -43,7 +43,7 @@ const keyOf = (fp, st) => `${fp}|${st.size}|${Math.round(st.mtimeMs)}`;
 
 async function api(m, p, body) {
   const r = await request(SERVER + p, { method: m, headers: H(body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
-  let j = null; try { j = await r.json(); } catch (e) { /* not json */ } if (!r.ok) { const er = new Error((j && j.error) || 'HTTP ' + r.status); er.status = r.status; throw er; } return j;
+  let j = null; try { j = await r.json(); } catch (e) { /* not json */ } if (!r.ok) { const er = new Error((j && j.error) || 'HTTP ' + r.status); er.status = r.status; er.retryAfter=Number(r.headers.get("retry-after"))||0; throw er; } return j;
 }
 function walk(dir, depth = 0, out = []) {
   let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
@@ -96,21 +96,22 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
     for (let n = 0; n < 8; n++) {
       try {
         if (!opt.session && (await api('POST', `/api/events/${ev.id}/has`, { hashes: [hash] })).have.length) { dup++; state.done[key] = 1; log(`Already there  ${name}`); return; }
-        if (health.s3 && (!opt.session || buf.length>(health.maxDirectUpload||MAX))) {
+        if (health.s3 && health.photoStorage!=='postgres' && (!opt.session || buf.length>(health.maxDirectUpload||MAX))) {
           const pre = await api('POST', `/api/events/${ev.id}/photos/presign`, { size: buf.length, mime: extMime(fp), hash }).catch(er => { if (er.status === 409) return { dup: true }; throw er; });
           if (pre.dup) { dup++; state.done[key] = 1; log(`Duplicate  ${name}  [${label}]`); return; }
           if (pre.direct && pre.uploadUrl) {
             const upR = await request(pre.uploadUrl, { method: 'PUT', body: buf });
             if (!upR.ok) throw new Error('S3 PUT HTTP ' + upR.status);
-            await api('POST', `/api/events/${ev.id}/photos/complete`, { photoId: pre.photoId, uploadTicket:pre.uploadTicket, name, size: buf.length, mime: extMime(fp), hash, src: label, fn: FN });
+            const complete=await api('POST', `/api/events/${ev.id}/photos/complete`, { photoId: pre.photoId, uploadTicket:pre.uploadTicket, name, size: buf.length, mime: extMime(fp), hash, src: label, fn: FN }).catch(e=>{if(e.status===409&&e.message==='duplicate')return {duplicate:true};throw e;});
+            if(complete.duplicate){dup++;state.done[key]=1;log(`Duplicate  ${name}  [${label}]`);return;}
             up++; state.done[key] = 1; log(`Uploaded  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return;
           }
         }
         const r = await request(`${SERVER}/api/events/${ev.id}/photos`, { method: 'POST', headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(name), 'X-Source': label, 'X-Function': encodeURIComponent(FN) }), body: buf });
         if (r.status === 201 || r.status === 409) { r.status === 201 ? up++ : dup++; state.done[key] = 1; log(`${r.status === 201 ? 'Uploaded' : 'Duplicate'}  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return; }
         if ([400, 401, 403, 404, 413, 415].includes(r.status)) { fail++; log(`Rejected ${name}: HTTP ${r.status}; original retained, will retry`); return; }
-        throw new Error('HTTP ' + r.status);
-      } catch (e) { if ([401,403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } const wait = Math.min(30, 2 ** n); log(`Upload problem for ${name} (${e.message}). Retrying in ${wait}s`); await sleep(wait * 1000); }
+        throw Object.assign(new Error('HTTP '+r.status),{status:r.status,retryAfter:Number(r.headers.get('retry-after'))||0});
+      } catch (e) { if ([401,403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } const wait = Math.min(60, Math.max(2 ** n, e.retryAfter||0)) + Math.random()*0.25; log(`Upload problem for ${name} (${e.message}). Retrying in ${wait.toFixed(1)}s`); await sleep(wait * 1000); }
     }
     fail++; log(`Gave up on ${name}`);
   }

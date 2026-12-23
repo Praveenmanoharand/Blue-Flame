@@ -638,7 +638,9 @@ async function bootLive(){
   catch(er){
     console.error("bootLive error:", er);
     $("closed").hidden=false;
-    if(br){ br.hidden = false; br.onclick = bootLive; }
+    const expired=String(er.message||"").includes("retention has expired");
+    if(expired){$("closed").querySelector("h3").textContent="Photo access expired";$("closed").querySelector("p").textContent="This event’s photo retention period has ended. Contact your photographer for their original photos.";}
+    if(br){ br.hidden = expired; br.onclick = bootLive; }
     $("selfie").disabled=true;
     $("ok").disabled=true;
     $("gal").disabled=true;

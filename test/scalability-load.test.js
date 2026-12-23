@@ -1,0 +1,95 @@
+'use strict';
+// Isolated API stress benchmark: no real database, object store, user or deployment.
+// Uses the production handler, pgkv, auth and matching code, with a bounded mock
+// eight-client SQL pool, 3 ms per SQL operation, and simulated R2 object latency.
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+const {performance}=require('node:perf_hooks');
+const {createTransport}=require('./offline-transport');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bf-scale-v2-'));
+const SECRET='isolated-scale-test-secret', STUDIOS=100, PHOTOS=100, GUESTS=1000;
+Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'postgres://mock.invalid/scale',PHOTO_STORAGE:'auto',VERCEL:'1',APP_MODE:'both',SESSION_SECRET:SECRET,ADMIN_EMAIL:'studio0@example.test',ADMIN_PASSWORD:'fixture-password-123',S3_BUCKET:'mock-scale',S3_ACCESS_KEY:'fixture',S3_SECRET_KEY:'fixture',S3_ENDPOINT:'https://scale.invalid',S3_REGION:'auto',PG_POOL_MAX:'8',R2_DIRECT_PREVIEWS:'0',GUEST_MATCH_IP_PER_MIN:'1500'});
+const hex=(n,len)=>n.toString(16).padStart(len,'0');
+const desc=Array.from({length:128},(_,i)=>Math.sin(i*.7)*.15);
+const catalog={secret:SECRET,users:[],events:[],photos:[],reports:[],tokens:[],connectSessions:{},settings:{},billingPerStudioV1:true};
+const faces=Buffer.alloc(STUDIOS*PHOTOS*2*560);let offset=0;
+for(let i=0;i<STUDIOS;i++){
+  const uid='u_'+hex(i+1,12),eid='e_'+hex(i+1,10),token=hex(i+1,24),email=`studio${i}@example.test`;
+  catalog.users.push({id:uid,email,sv:1,customPw:true,pw:'fixture',name:`Studio ${i}`,billing:{plan:'pro',status:'active',currentEnd:Date.now()+86400000}});
+  catalog.events.push({id:eid,ownerId:uid,name:`Wedding ${i}`,status:'Live',token,rev:1,guest:{name:`Wedding ${i}`,strictness:'balanced',contact:{}},stats:{searches:0,matches:0,single:0,zip:0},proofing:{token:'proof_'+eid}});
+  for(let j=0;j<PHOTOS;j++){
+    const id='p_'+hex(i*PHOTOS+j+1,16);
+    catalog.photos.push({id,eid,ownerId:uid,name:id+'.jpg',mime:'image/jpeg',size:2e6,storage:'s3',faces:2,t:j!==99,w:j!==99,priv:j===0,blocked:j===1,created:Date.now()});
+    for(let n=0;n<2;n++){
+      faces.write(id,offset,32);faces.write(eid,offset+32,16);
+      for(let k=0;k<128;k++)faces.writeFloatLE(j<10&&n===0?desc[k]:.7+desc[k],offset+48+k*4);
+      offset+=560;
+    }
+  }
+}
+catalog.admin={email:catalog.users[0].email,pw:'fixture',sv:1,customPw:true,envSig:crypto.createHash('sha256').update(process.env.ADMIN_EMAIL+'\0'+process.env.ADMIN_PASSWORD).digest('hex')};
+// Seed auth and face metadata without creating 10,000 real objects or accounts.
+fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify(catalog));
+let ts=2, queries=0, catalogReads=0, faceReads=0, commits=0, peakClients=0;
+const rows=new Map([['db',{v:Buffer.from(JSON.stringify(catalog)),ts:1}],['faces',{v:faces,ts:2}]]),counts=new Map();
+const delay=ms=>new Promise(r=>setTimeout(r,ms));
+class Pool{
+  constructor(opts){this.max=opts.max;this.active=0;this.wait=[];}
+  on(){} async end(){}
+  async take(){if(this.active>=this.max)await new Promise(r=>this.wait.push(r));else{this.active++;peakClients=Math.max(peakClients,this.active);}}
+  give(){const next=this.wait.shift();if(next)next();else this.active--;}
+  async execute(sql,args=[],writes=null){
+    queries++;await delay(3);
+    const view=k=>writes?.get(k)||rows.get(k);
+    if(sql.startsWith('create table'))return {rows:[]};
+    if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>view(k)).map(k=>({k,ts:view(k).ts}))};
+    if(sql.startsWith('select v,')){if(args[0]==='db')catalogReads++;if(args[0]==='faces')faceReads++;return {rows:view(args[0])?[view(args[0])]:[]};}
+    if(sql.startsWith('select v from'))return {rows:view(args[0])?[view(args[0])]:[]};
+    if(sql.startsWith('insert into vl_kv')&&Array.isArray(args[0])){args[0].forEach((k,i)=>(writes||rows).set(k,{v:Buffer.from(args[1][i]),ts:++ts}));return {rows:[]};}
+    if(sql.startsWith('insert into vl_kv')){const row={v:Buffer.from(args[1]),ts:++ts};(writes||rows).set(args[0],row);return {rows:[row]};}
+    if(sql.startsWith('insert into vl_guest_counts')){for(let i=0;i<args[0].length;i++){const [eid,searches,matches,single,zip]=args.map(a=>a[i]),old=counts.get(eid)||{eid,searches:0,matches:0,single:0,zip:0};counts.set(eid,{eid,searches:old.searches+searches,matches:old.matches+matches,single:old.single+single,zip:old.zip+zip});}return {rows:[]};}
+    if(sql.startsWith('select eid,'))return {rows:args[0].map(k=>counts.get(k)).filter(Boolean)};
+    if(sql==='begin'||sql.startsWith('set local')||sql.startsWith('select pg_advisory')||sql==='rollback')return {rows:[]};
+    if(sql==='commit'){for(const [k,v] of writes)rows.set(k,v);commits++;return {rows:[]};}
+    throw Error('Unexpected SQL '+sql);
+  }
+  async query(sql,args){await this.take();try{return await this.execute(sql,args)}finally{this.give();}}
+  async connect(){await this.take();const writes=new Map();return {release:()=>this.give(),query:(sql,args)=>this.execute(sql,args,writes)};}
+}
+require('pg').Pool=Pool;
+const thumb=Buffer.alloc(32*1024,41);thumb[0]=255;thumb[1]=216;thumb[thumb.length-2]=255;thumb[thumb.length-1]=217;
+let objectReads=0;
+global.fetch=async url=>{assert.equal(new URL(url).origin,'https://scale.invalid');objectReads++;await delay(5);return new Response(thumb,{headers:{'content-length':thumb.length,'content-type':'image/jpeg'}});};
+const transport=createTransport(require('../server').handle);
+const cookie=i=>{const u=catalog.users[i],p=Buffer.from(JSON.stringify({em:u.email,uid:u.id,sv:1,exp:Date.now()+3600000})).toString('base64url');return 'bf_sid='+p+'.'+crypto.createHmac('sha256',SECRET).update(p).digest('base64url');};
+const request=(method,url,body,i=null)=>transport('https://app.invalid'+url,{method,headers:{'x-requested-with':'blueflame','content-type':'application/json','x-forwarded-for':'192.0.2.1',...(i===null?{}:{cookie:cookie(i)})},body:body===undefined?undefined:JSON.stringify(body)});
+const json=async(...args)=>{const r=await request(...args);assert.equal(r.status,200,`${args[0]} ${args[1]}`);return r.json();};
+function report(label,start,durations){durations.sort((a,b)=>a-b);const result={label,requests:durations.length,elapsedMs:Math.round(performance.now()-start),p95Ms:Math.round(durations[Math.ceil(durations.length*.95)-1]),maxMs:Math.round(durations.at(-1)),sqlQueries:queries,peakClients,rssMiB:Math.round(process.memoryUsage().rss/1048576)};console.log(JSON.stringify(result));return result;}
+async function timed(f,durations){const t=performance.now(),out=await f();durations.push(performance.now()-t);return out;}
+(async()=>{
+  await json('GET','/api/health'); // warm initialization outside the measured burst
+  let start=performance.now(),guestTimes=[],adminTimes=[];
+  const [matches,admins]=await Promise.all([
+    Promise.all(Array.from({length:GUESTS},(_,i)=>timed(()=>json('POST','/api/e/'+catalog.events[i%STUDIOS].token+'/match',{d:desc}),guestTimes))),
+    Promise.all(Array.from({length:STUDIOS},(_,i)=>timed(()=>json('GET','/api/events',undefined,i),adminTimes)))
+  ]);
+  assert.ok(matches.every(m=>m.photos.length===8));assert.equal(new Set(matches.map(m=>m.k)).size,GUESTS);
+  admins.forEach((a,i)=>assert.deepEqual(a.events.map(e=>e.id),[catalog.events[i].id]));
+  assert.equal(commits,0,'read/guest work must not lock the catalog');
+  report('1000 guest face searches, shared IP, mixed with 100 authenticated studio reads',start,guestTimes);report('100 authenticated studio dashboard reads during guest burst',start,adminTimes);
+  start=performance.now();let d=[];
+  await Promise.all(matches.map(m=>timed(async()=>{const r=await request('GET',m.photos[0].thumb);assert.equal(r.status,200);assert.equal((await r.arrayBuffer()).byteLength,thumb.length);},d)));
+  report('1000 authenticated-by-ticket thumbnail fetches (32 KiB each, mock R2)',start,d);assert.equal(objectReads,GUESTS);
+  const pending=await json('GET','/api/ingest/pending',undefined,0);assert.deepEqual(pending.photos.map(p=>p.id),[catalog.photos[99].id]);
+  const cross=await request('GET','/api/events/'+catalog.events[1].id+'/photos',undefined,0);assert.equal(cross.status,403);
+  const other=await request('GET',matches[1].photos[0].thumb.replace(/k=[a-f0-9]+/,'k='+matches[0].k));assert.equal(other.status,403);
+  assert.equal([...counts.values()].reduce((n,c)=>n+c.searches,0),GUESTS);
+  start=performance.now();d=[];
+  await Promise.all(Array.from({length:STUDIOS},(_,i)=>timed(()=>json('PATCH','/api/events/'+catalog.events[i].id,{name:'Updated '+i},i),d)));
+  report('100 simultaneous photographer catalog writes (serialized legacy transactions)',start,d);
+  assert.equal(commits,STUDIOS);assert.equal(faceReads,1,'unchanged face catalog should not reload during writes');
+  const saved=JSON.parse(rows.get('db').v.toString());assert.ok(saved.events.every((e,i)=>e.name==='Updated '+i));
+  process.env.R2_DIRECT_PREVIEWS='1';const direct=await request('GET',matches[0].photos[0].thumb);assert.equal(direct.status,302);const signed=new URL(direct.headers.get('location'));assert.equal(signed.origin,'https://scale.invalid');assert.equal(signed.searchParams.get('X-Amz-Expires'),'60');
+  await json('PATCH','/api/photos/'+matches[0].photos[0].id,{priv:true},0);const hidden=await request('GET',matches[0].photos[0].thumb);assert.equal(hidden.status,404);
+  console.log('PASS all 100 studios and 1,000 guests; 10,000 photos / 20,000 synthetic descriptors; no cross-tenant or cross-ticket access; unchanged face catalog loaded once; '+catalogReads+' catalog reads. Simulated dependencies, not hosted capacity.');
+  process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});

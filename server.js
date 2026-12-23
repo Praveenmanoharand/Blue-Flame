@@ -6,6 +6,8 @@
    - Storage: local JSON/binary files by default; PostgreSQL (pgkv) & S3/R2 (s3) when configured. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), vm = require('vm');
 const billing = require('./billing');
+const retention = require('./retention');
+const {singleFlight,catalogIndex,mapLimit}=require('./scalability');
 const IS_VERCEL = !!process.env.VERCEL;
 if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.env'))) {
   for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
@@ -229,14 +231,14 @@ function ensureAdminAndSecret() {
         billing: billing.ensureBillingState({})
       });
       dirty = true;
-    } else if (!envUser.customPw && !checkPw(ENV_ADMIN_PW, envUser.pw) && ENV_ADMIN_PW) {
+    } else if (!envUser.customPw && !(db.admin?.envSig===ENV_ADMIN_SIG&&db.admin?.pw===envUser.pw) && !checkPw(ENV_ADMIN_PW, envUser.pw)) {
       envUser.pw = hashPw(ENV_ADMIN_PW);
       envUser.customPw = false;
       dirty = true;
     }
     /* Keep db.admin in sync for any legacy references */
-    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL) {
-      db.admin = { email: ENV_ADMIN_EMAIL, pw: envUser ? envUser.pw : hashPw(ENV_ADMIN_PW), sv: (db.admin && db.admin.sv) || 1, customPw: !!envUser && !!envUser.customPw, envSig: ENV_ADMIN_SIG };
+    if (!db.admin || db.admin.email !== ENV_ADMIN_EMAIL || db.admin.envSig!==ENV_ADMIN_SIG || db.admin.pw!==envUser?.pw) {
+      db.admin = { email: ENV_ADMIN_EMAIL, pw: (envUser||db.users.find(u=>u.email===ENV_ADMIN_EMAIL)).pw, sv: (db.admin && db.admin.sv) || 1, customPw: !!envUser && !!envUser.customPw, envSig: ENV_ADMIN_SIG };
       dirty = true;
     }
   } else if (db.users.length === 0) {
@@ -270,7 +272,8 @@ function ensureAdminAndSecret() {
     const uid = firstUser.id;
     let migrated = false;
     for (const e of (db.events || [])) { if (!(e.ownerId || '')) { e.ownerId = uid; migrated = true; } }
-    for (const p of (db.photos || [])) { if (!(p.ownerId || '')) { p.ownerId = uid; migrated = true; } }
+    const eventOwners=new Map((db.events||[]).map(e=>[e.id,e.ownerId||uid]));
+    for (const p of (db.photos || [])) { if (!(p.ownerId || '')) { p.ownerId = eventOwners.get(p.eid)||uid; migrated = true; } }
     for (const t of (db.tokens || [])) { if (!(t.uid || '')) { t.uid = uid; t.email = firstUser.email; migrated = true; } }
     for (const u of (db.users || [])) { if (!(u.sv || 0)) { u.sv = 1; migrated = true; } }
     if (migrated) dirty = true;
@@ -315,7 +318,7 @@ async function syncFromKv(force = false) {
   if (!kvStore) return;
   const meta = await kvStore.getMeta(['db', 'faces']);
   const needDb = force || !kvLoadedOnce || (meta.db && meta.db > dbLoadedTs);
-  const needFaces = force || !kvLoadedOnce || (meta.faces && meta.faces > facesLoadedTs);
+  const needFaces = !kvLoadedOnce || (meta.faces && meta.faces > facesLoadedTs);
   if (needDb) {
     const row = await kvStore.getWithTs('db');
     if (row && row.v) {
@@ -335,7 +338,7 @@ async function syncFromKv(force = false) {
       facesLoadedTs = frow.ts;
     }
   }
-  if (ensureAdminAndSecret()) {
+  if ((needDb || !kvLoadedOnce) && ensureAdminAndSecret()) {
     await flushDb();
   }
   kvLoadedOnce = true;
@@ -355,14 +358,16 @@ async function refreshForRequest() {
     return syncRead;
   }
 }
-async function mutateDb(fn, { saveFaces = false } = {}) {
+async function mutateDb(fn, { saveFaces = false, durable = false } = {}) {
   if (kvStore) {
     if (pendingMutations >= 128) throw new HE(503, 'server busy; please retry');
     pendingMutations++;
     const run = async () => {
       if (syncRead) await syncRead;
       return kvStore.withLock(async () => {
-        await syncFromKv(true);
+        // The advisory lock plus version check makes a full reload unnecessary
+        // when this instance committed the current snapshot. Rollbacks invalidate it.
+        await syncFromKv(false);
         const res = await fn();
         await flushDb();
         if (saveFaces) await flushFaces();
@@ -373,15 +378,10 @@ async function mutateDb(fn, { saveFaces = false } = {}) {
     mutationTail = task.catch(() => {});
     try { return await task; } finally { pendingMutations--; }
   }
-  const res = await fn();
-  if (IS_VERCEL) {
-    await flushDb();
-    if (saveFaces) await flushFaces();
-  } else {
-    save();
-    if (saveFaces) saveFacesSoon();
-  }
-  return res;
+  const task=mutationTail.then(async()=>{const res=await fn();
+    if(IS_VERCEL||durable){if(saveFaces)await flushFaces();await flushDb();}
+    else{save();if(saveFaces)saveFacesSoon();}
+    return res;});mutationTail=task.catch(()=>{});return task;
 }
 
 async function commitDbAndFaces({ dbChanged = true, facesChanged = false } = {}) {
@@ -432,7 +432,7 @@ async function recoverLiveLaptopPhotos(){
   try{
     await refreshForRequest();
     if(!kvStore)return;
-    const active=new Set(db.events.filter(e=>e.status==='Live'&&!e.revoked).map(e=>e.id));
+    const active=new Set(db.events.filter(e=>e.status==='Live'&&!e.revoked&&!retention.expired(e,now())).map(e=>e.id));
     const candidates=db.photos.filter(p=>active.has(p.eid)&&(!p.storage||p.storage==='local')&&/^p_[a-f0-9]{16}$/.test(p.id)&&fs.existsSync(path.join(PH,p.id)));
     let repaired=0;
     for(const candidate of candidates){
@@ -445,7 +445,7 @@ async function recoverLiveLaptopPhotos(){
       }
       await mutateDb(async()=>{
         const p=getPh(candidate.id),e=p&&getEv(p.eid);
-        if(!p||!e||e.status!=='Live'||e.revoked||p.hash!==candidate.hash||(p.storage&&p.storage!=='local'))return;
+        if(!p||!e||e.status!=='Live'||e.revoked||retention.expired(e,now())||p.hash!==candidate.hash||(p.storage&&p.storage!=='local'))return;
         await repairDuplicatePg(p,original);
         for(const [suffix,bytes] of Object.entries(variants)){await putPgPhoto(p.id+suffix,bytes);p[suffix==='.t'?'t':'w']=true;}
         touch(p.eid);
@@ -496,14 +496,21 @@ const jbody = async (req, max = 2e6) => {
 };
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const ip = req => (process.env.TRUST_PROXY || IS_VERCEL) ? (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '0.0.0.0') : ((req.socket && req.socket.remoteAddress) || '0.0.0.0');
-const RL = new Map();
+const GUEST_MATCH_IP_PER_MIN=Math.max(400,Math.min(3000,Math.floor(Number(process.env.GUEST_MATCH_IP_PER_MIN)||400)));
+const RL = new Map();let lastRlSweep=0;
 function rl(k, max, win) {
-  const t = now(), a = (RL.get(k) || []).filter(x => t - x < win);
+  const t=now();if(t-lastRlSweep>60000){lastRlSweep=t;for(const [key,hits] of RL)if(!hits.length||t-hits[hits.length-1]>=3600e3)RL.delete(key);}
+  const a = (RL.get(k) || []).filter(x => t - x < win);
   if (a.length >= max) { RL.set(k, a); return false; }
   a.push(t); RL.set(k, a); return true;
 }
 
-const TK = new Map(), sha = t => crypto.createHash('sha256').update(t).digest('hex');
+const TK = new Map(), ticketFlight=singleFlight(512), sha = t => crypto.createHash('sha256').update(t).digest('hex');
+function rememberTicket(k,t) {
+  TK.set(k,t);
+  // Persistent tickets can be recovered from PostgreSQL after cache eviction.
+  if(kvStore && TK.size>4096)TK.delete(TK.keys().next().value);
+}
 if (!IS_VERCEL) {
   setInterval(() => {
     const t = now();
@@ -600,14 +607,20 @@ function makeQrSvg(text, options = {}) {
 </svg>`;
 }
 
-const bearerOf = req => {
+const uploaderUsage=new Map(), uploaderFlight=singleFlight(512);
+const bearerOf = async req => {
   const m = /^Bearer ((?:bfu_|vlu_)[\w-]{20,80})$/.exec(req.headers.authorization || '');
   if (!m) return null;
   const h = sha(m[1]), t = (db.tokens || []).find(x => x.h === h);
   if (!t) return null;
   const allowed=(db.tokens||[]).filter(x=>(x.uid||'')===(t.uid||'')).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens);
   if(!allowed.some(x=>x.id===t.id))return null;
-  if (!t.used || now() - t.used > 60e3) { t.used = now(); save(); }
+  if(kvStore){
+    if(now()-Math.max(t.used||0,uploaderUsage.get(t.id)||0)>60e3){
+      await uploaderFlight(t.id,async()=>{const at=now();try{await kvStore.recordUploaderUsage(t.id,at);uploaderUsage.set(t.id,at);if(uploaderUsage.size>4096)uploaderUsage.delete(uploaderUsage.keys().next().value);}catch(e){console.error('[Storage] uploader usage update failed');}});
+    }
+    if(!(db.tokens||[]).some(x=>x.id===t.id&&x.h===h))return null;
+  }else if (!t.used || now() - t.used > 60e3) { t.used = now(); save(); }
   return { scope: 'upload', email: (t.email || (db.admin && db.admin.email) || ''), uid: t.uid || '', tid: t.id };
 };
 
@@ -654,7 +667,7 @@ function getEvByProofToken(tok) {
   if (!tok) return null;
   for (const e of db.events) {
     const pf = getProofing(e);
-    if (pf.token === tok || e.token === tok) return e;
+    if (pf.token === tok || e.token === tok) {assertRetentionOpen(e);return e;}
   }
   return null;
 }
@@ -678,7 +691,8 @@ const evPub = (e, baseUrl, counts) => {
     venue: e.venue,
     multi: e.multi,
     fns: e.fns,
-    status: e.status,
+    status: retention.expired(e,now())?'Ended':e.status,
+    retention: retention.view(e,now()),
     token: e.token,
     revoked: e.revoked,
     guest: e.guest,
@@ -691,7 +705,11 @@ const evPub = (e, baseUrl, counts) => {
   };
 };
 const touch = eid => { const e = db.events.find(x => x.id === eid); if (e) e.rev = (e.rev || 0) + 1; };
-const getEv = id => db.events.find(e => e.id === id) || null;
+const eventIndex=catalogIndex(()=>db.events,e=>e.id,e=>e.ownerId||'');
+const photoIndex=catalogIndex(()=>db.photos,p=>p.id,p=>p.eid);
+const userIndex=catalogIndex(()=>db.users,u=>u.id);
+const getEv = id => eventIndex.get(id);
+const eventPhotosFor = id => photoIndex.group(id);
 /* Resolve an event from the URL and verify it belongs to the signed-in studio.
    Every studio-scoped admin route must use this instead of raw getEv(). */
 const ownedEv = c => {
@@ -700,8 +718,8 @@ const ownedEv = c => {
   if ((e.ownerId || '') !== ((c.s && c.s.uid) || '')) throw new HE(403, 'you do not own this event');
   return e;
 };
-const getPh = id => db.photos.find(p => p.id === id) || null;
-const getUser = uid => db.users.find(u => u.id === uid) || null;
+const getPh = id => photoIndex.get(id);
+const getUser = uid => userIndex.get(uid);
 const getUserSettings = (uid) => {
   const u = getUser(uid);
   return (u && u.settings) || { base: '', warn: true };
@@ -728,52 +746,143 @@ const rmFiles = (id, storage=db.photos.find(p=>p.id===id)?.storage) => {
   });
 };
 async function removePhotoFiles(p) {
-  if(p.storage==='postgres') {
-    if(!kvStore) throw new HE(503,'PostgreSQL photo storage is unavailable');
-    for(const suffix of ['', '.t', '.w']) await kvStore.delBlob(p.id+suffix);
-    // Retain any migrated local copy as a backup; no guest can fetch a deleted record.
-    return;
-  }
-  rmFiles(p.id,p.storage);
-}
-
-/* auto-retention cleanup scheduler (local long-running mode) */
-async function checkRetention() {
-  if (process.env.DATABASE_URL && !kvStore) return;
-  const prune = async () => {
-  const orig = (db.settings && db.settings.orig) || '';
-  if (!orig || orig === 'Until I delete') return;
-  let days = 0;
-  if (orig.includes('30 days')) days = 30;
-  else if (orig.includes('90 days')) days = 90;
-  else if (orig.includes('1 year')) days = 365;
-  if (!days) return;
-  const cutoff = now() - days * 86400e3;
-  let changed = false;
-  for (const e of [...db.events]) {
-    const evDate = e.date ? new Date(e.date).getTime() : e.created;
-    if (evDate < cutoff || (e.status === 'Ended' && e.created < cutoff)) {
-      for(const p of db.photos.filter(p => p.eid === e.id)) await removePhotoFiles(p);
-      db.photos = db.photos.filter(p => p.eid !== e.id);
-      FACES = FACES.filter(f => f.eid !== e.id);
-      db.reports = db.reports.filter(r => r.eid !== e.id);
-      db.events = db.events.filter(x => x.id !== e.id);
-      changed = true;
+  if(!/^p_[a-f0-9]{16}$/.test(p.id))throw new Error('Invalid managed photo ID');
+  if(p.storage==='postgres'&&!kvStore)throw new HE(503,'PostgreSQL photo storage is unavailable');
+  if(p.storage==='s3'&&!s3Store)throw new HE(503,'Object storage is unavailable');
+  // Only managed copies; never camera source files or migrated laptop backups.
+  for(const suffix of ['', '.t', '.w']){
+    if((!p.storage||p.storage==='postgres')&&kvStore)await kvStore.delBlob(p.id+suffix);
+    if((!p.storage||p.storage==='s3')&&s3Store)await s3Store.del(p.id+suffix);
+    if(p.storage!=='postgres') {
+      if(IS_VERCEL&&p.storage==='local')throw new HE(503,'Managed laptop copies require the laptop cleanup worker');
+      try{await fs.promises.unlink(path.join(PH,p.id+suffix));}catch(e){if(e.code!=='ENOENT')throw e;}
     }
   }
-  if (changed) reindex();
-  return changed;
-  };
-  if(kvStore) await mutateDb(prune,{saveFaces:true});
-  else if(await prune()) { save(); saveFacesSoon(); }
 }
-if (!IS_VERCEL) setInterval(()=>checkRetention().catch(err=>console.error('[Retention]',err.code||'cleanup failed')), 3600e3).unref();
+function assertRetentionOpen(e){if(!e||retention.expired(e,now()))throw new HE(410,'Event photo retention has expired');}
+function retentionDays(ent,value){const cap=ent.features.maxRetentionDays||7;const days=value===undefined?cap:value;if(![7,15,30].includes(days))throw new HE(400,'Choose 7, 15 or 30 days');if(days>cap)throw planErr('Retention exceeds your plan limit.',days===30?'studio':'pro',ent.plan);return days;}
+function assertUploadOpen(e){assertRetentionOpen(e);if(!e.retention&&eventPhotosFor(e.id).length)throw new HE(409,'Set retention for this existing event before uploading more photos.');}
+function startRetention(e,ent){if(!e.retention)e.retention=retention.create(retentionDays(ent));retention.start(e.retention,ent.features.maxRetentionDays||7,now());}
+// The scheduler credential is separate from any photographer login or uploader token.
+function retentionJobAuthorized(req){
+  const secret=process.env.RETENTION_JOB_SECRET||process.env.CRON_SECRET||'',provided=String(req.headers.authorization||'');
+  const expected='Bearer '+secret;
+  return Buffer.byteLength(secret)>=16&&Buffer.byteLength(provided)===Buffer.byteLength(expected)&&crypto.timingSafeEqual(Buffer.from(provided),Buffer.from(expected));
+}
+const retentionJobStatusFile=path.join(DATA,'retention-job-status.json');
+async function readRetentionJobStatus(source){
+  const key='retention_job_'+source;
+  if(kvStore){const buf=await kvStore.get(key);return buf?JSON.parse(buf.toString('utf8')):null;}
+  try{return JSON.parse(await fs.promises.readFile(retentionJobStatusFile+'.'+source,'utf8'));}catch(e){if(e.code==='ENOENT')return null;throw e;}
+}
+async function saveRetentionJobStatus(source,status){
+  const buf=Buffer.from(JSON.stringify(status));
+  if(kvStore)await kvStore.set('retention_job_'+source,buf);
+  else await writeAtomic(retentionJobStatusFile+'.'+source,buf);
+}
+const retentionWarningDue=e=>{const k=retention.due(e,now());return k&&!e.retention.notices?.some(n=>n.kind===k&&n.expiresAt===e.retention.expiresAt);};
+async function materializeRetentionNotices(uid){
+  // The dashboard can show due reminders even if the hosted scheduler is delayed.
+  // Refresh only the signed-in tenant; reading notifications never deletes photos.
+  const candidates=()=>uid===undefined?db.events:eventIndex.group(uid);
+  if(candidates().some(retentionWarningDue))await mutateDb(()=>{for(const e of candidates())if(retentionWarningDue(e))retention.notice(e,retention.due(e,now()),now());},{durable:true});
+}
+let retentionRunning=false;
+async function runRetention(source='hosted'){
+  if(retentionRunning)return {busy:true};
+  retentionRunning=true;
+  const startedAt=now();
+  try{
+    const budget=performance.now()+12000;
+    await refreshForRequest();
+    if(process.env.DATABASE_URL&&!kvStore)throw new HE(503,'Database unavailable');
+    await materializeRetentionNotices();
+    await deliverRetentionEmails(Math.min(budget,performance.now()+5000));
+    const dueEvents=db.events.filter(e=>{const r=e.retention;return r&&r.state!=='purged'&&retention.expired(e,now())&&(!r.leaseUntil||r.leaseUntil<=now())&&(!r.nextAttemptAt||r.nextAttemptAt<=now());});
+    let deleted=0,failed=0;
+    dueEvents.sort((a,b)=>(a.retention.lastAttemptAt||0)-(b.retention.lastAttemptAt||0));
+    for(const candidate of dueEvents.slice(0,24)){
+      if(performance.now()>budget)break;
+      const claim=await mutateDb(()=>{
+        const e=getEv(candidate.id),k=e&&retention.due(e,now());if(!k)return null;
+        retention.notice(e,k,now());const r=e.retention;
+        if(!retention.expired(e,now())||r.leaseUntil>now()||r.nextAttemptAt>now())return null;
+        const all=eventPhotosFor(e.id);
+        const photos=all.filter(p=>!IS_VERCEL||p.storage!=='local').slice(0,24);
+        r.lastAttemptAt=now();
+        if(all.length&&!photos.length)return null;
+        e.status='Ended';r.state='cleaning';r.lease=rid(12);r.leaseUntil=now()+120000;
+        return {eid:e.id,lease:r.lease,photos:photos.map(p=>({...p}))};
+      },{durable:true});
+      if(!claim)continue;
+      const results=await mapLimit(claim.photos,4,async p=>{if(performance.now()>budget)return undefined;try{await removePhotoFiles(p);return p.id;}catch{return null;}});
+      const ids=new Set(results.filter(Boolean));deleted+=ids.size;failed+=results.filter(x=>x===null).length;
+      await mutateDb(()=>{
+        const e=getEv(claim.eid);if(!e||e.retention.lease!==claim.lease)return;
+        const r=e.retention;db.photos=db.photos.filter(p=>p.eid!==e.id||!ids.has(p.id));FACES=FACES.filter(f=>f.eid!==e.id||!ids.has(f.pid));reindex();
+        r.deleted=(r.deleted||0)+ids.size;r.leaseUntil=0;r.lease=null;
+        if(!eventPhotosFor(e.id).length){FACES=FACES.filter(f=>f.eid!==e.id);reindex();r.state='purged';r.purgedAt=now();const pf=getProofing(e);pf.selectedIds=[];pf.photoNotes={};retention.notice(e,'purged',now());}
+        else if(results.some(x=>x===null)){r.attempts=(r.attempts||0)+1;r.nextAttemptAt=now()+Math.min(3600000,60000*2**Math.min(r.attempts,6));}
+        else{r.attempts=0;r.nextAttemptAt=0;}
+      },{durable:true,saveFaces:true});
+    }
+    // Completion notices are delivered on this run if time remains, otherwise on the next scheduled run.
+    if(performance.now()<budget)await deliverRetentionEmails(budget);
+    const pendingEvents=db.events.filter(e=>e.retention&&e.retention.state!=='purged'&&retention.expired(e,now())).length;
+    const result={ok:true,source,startedAt,finishedAt:now(),deleted,failed,pendingEvents};
+    await saveRetentionJobStatus(source,result);
+    return result;
+  }catch(e){
+    // Preserve failure metadata without logging secrets or customer information.
+    try{if(!process.env.DATABASE_URL||kvStore)await saveRetentionJobStatus(source,{ok:false,source,startedAt,finishedAt:now(),error:'retention job failed'});}catch{}
+    throw e;
+  }finally{retentionRunning=false;}
+}
+const retentionLabels={'3d':'3 days remaining','24h':'24 hours remaining','1h':'1 hour remaining',expired:'Photo access expired',purged:'Managed photos deleted'};
+async function deliverRetentionEmails(budget){
+  // BlueFlame uses dashboard notifications by default. Email is explicitly opt-in.
+  if(process.env.RETENTION_EMAIL_ENABLED!=='1')return;
+  const key=process.env.RETENTION_EMAIL_API_KEY,from=process.env.RETENTION_EMAIL_FROM;if(!key||!from)return;
+  const candidates=db.events.flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt&&!n.emailSentAt&&(!n.emailNextAt||n.emailNextAt<=now())&&(!n.emailLeaseUntil||n.emailLeaseUntil<=now())&&(n.kind==='purged'||n.kind==='expired'||!retention.expired(e,now()))).map(n=>({eid:e.id,id:n.id}))).slice(0,10);
+  for(const item of candidates){
+    if(performance.now()>budget)break;
+    const mail=await mutateDb(()=>{const e=getEv(item.eid),n=e?.retention?.notices.find(x=>x.id===item.id),u=e&&getUser(e.ownerId);if(!n||!u?.email||n.emailSentAt||n.emailLeaseUntil>now()||n.expiresAt!==e.retention.expiresAt)return null;n.emailLeaseUntil=now()+60000;return {to:u.email,name:e.name,kind:n.kind,expiresAt:n.expiresAt};},{durable:true});
+    if(!mail)continue;let sent=false;
+    try{const resp=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'blueflame-'+item.id},body:JSON.stringify({from,to:[mail.to],subject:'BlueFlame: '+retentionLabels[mail.kind],text:mail.name+' — '+retentionLabels[mail.kind]+'. Expiry: '+new Date(mail.expiresAt).toISOString()+'. Download and keep your own backup before expiry.'}),signal:AbortSignal.timeout(5000)});sent=resp.ok;}catch{}
+    await mutateDb(()=>{const n=getEv(item.eid)?.retention?.notices.find(x=>x.id===item.id);if(n){n.emailLeaseUntil=0;if(sent)n.emailSentAt=now();else n.emailNextAt=now()+300000;}},{durable:true});
+  }
+}
 if (!IS_VERCEL) setInterval(pruneConnectSessions, 3600e3).unref();
 
 /* ---------- router ---------- */
 const R = [];
 const route = (m, p, o, f) => R.push({ m, o, f, re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
 
+route('GET','/api/jobs/retention',{},async c=>{
+  if(!retentionJobAuthorized(c.req))throw new HE(401,'Unauthorized');
+  send(c.res,200,await runRetention('hosted'));
+});
+route('GET','/api/jobs/retention/status',{},async c=>{
+  if(!retentionJobAuthorized(c.req))throw new HE(401,'Unauthorized');
+  const hosted=await readRetentionJobStatus('hosted'),local=await readRetentionJobStatus('local');
+  const state=entry=>!entry?'never-run':!entry.ok?'failed':now()-entry.finishedAt>15*60000?'stale':entry.failed>0?'degraded':'healthy';
+  send(c.res,200,{ok:true,notificationChannel:process.env.RETENTION_EMAIL_ENABLED==='1'&&process.env.RETENTION_EMAIL_API_KEY&&process.env.RETENTION_EMAIL_FROM?'in-app-and-email':'in-app',hosted:{state:state(hosted),lastRun:hosted},local:{state:state(local),lastRun:local}});
+});
+route('GET','/api/notifications/retention',{auth:1,adminOnly:1},async c=>{
+  await materializeRetentionNotices(c.s.uid||'');
+  const notifications=eventIndex.group(c.s.uid||'').flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null}))).sort((a,b)=>b.createdAt-a.createdAt);
+  send(c.res,200,{notifications,unread:notifications.filter(n=>!n.readAt).length,channel:'in-app'});
+});
+route('POST','/api/notifications/retention/read',{auth:1,adminOnly:1},async c=>{
+  const b=await jbody(c.req,2e4);await mutateDb(()=>{for(const e of eventIndex.group(c.s.uid||''))for(const n of e.retention?.notices||[])if(b.all===true||b.id===n.id)n.readAt=now();},{durable:true});send(c.res,200,{ok:true});
+});
+route('PUT','/api/events/:id/retention',{auth:1,adminOnly:1},async c=>{
+ const b=await jbody(c.req,1e4);const e=await mutateDb(()=>{const ev=ownedEv(c);assertRetentionOpen(ev);const ent=getPlanEnt(c.s.uid),days=retentionDays(ent,b.days);
+ if(!ev.retention){if(eventPhotosFor(ev.id).length&&b.enrollLegacy!==true)throw new HE(409,'Confirm retention enrollment for existing photos');ev.retention=retention.create(days);if(eventPhotosFor(ev.id).length)startRetention(ev,ent);}
+ else if(!ev.retention.startedAt)ev.retention.days=days;
+ else{if(days<ev.retention.days)throw new HE(409,'Active retention cannot be shortened');ev.retention.days=days;ev.retention.expiresAt=ev.retention.startedAt+days*retention.DAY;}
+ return ev;},{durable:true});send(c.res,200,{event:await evPubWithCounts(e,getBaseUrl(c.req,c.s.uid))});
+});
 const has = f => fs.existsSync(path.join(PUB, f));
 route('GET', '/api/health', {}, c => {
   const ent = getPlanEnt(c.s && c.s.uid);
@@ -904,7 +1013,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
       permanent_url: `${baseUrl}/live/${uid}`,
       guest_base_url: baseUrl,
       studioId: uid,
-      events: (c.s && c.s.scope === 'upload') ? owned.map(e => ({ id: e.id, name: e.name, status: e.status, date: e.date })) : owned.map(e => evPub(e, baseUrl, counts))
+      events: (c.s && c.s.scope === 'upload') ? owned.map(e => ({ id: e.id, name: e.name, status: retention.expired(e,now())?'Ended':e.status, date: e.date })) : owned.map(e => evPub(e, baseUrl, counts))
     });
   });
 }
@@ -916,7 +1025,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
     const e = await mutateDb(() => {
       const ent = getPlanEnt(c.s && c.s.uid);
       if (ent.features.maxActiveEvents !== null) {
-        const activeCount = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.status !== 'Ended').length;
+        const activeCount = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.status !== 'Ended' && !retention.expired(x,now())).length;
         if (activeCount >= ent.features.maxActiveEvents) {
           throw planErr(`Free plan allows ${ent.features.maxActiveEvents} active event at a time. End the current event or upgrade to Pro for unlimited events.`, 'pro', ent.plan);
         }
@@ -930,6 +1039,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
         venue: clean(b.venue, 80),
         multi,
         fns: multi ? normFns(b.fns) : [],
+        retention: retention.create(retentionDays(ent,b.retentionDays)),
         status: 'Draft',
         token: rid(12),
         revoked: false,
@@ -952,12 +1062,13 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
       if (!ev) throw new HE(404, 'no such event');
       if ((ev.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       if (b.status !== undefined) {
+        if(b.status!=='Ended')assertRetentionOpen(ev);
         if (!['Draft', 'Live', 'Paused', 'Ended'].includes(b.status)) throw new HE(400, 'bad status');
         /* Free plans may only hold one non-ended event. Enforce on every move back into an
            active state, including Draft -> Live (which would otherwise bypass go-live). */
         if (ev.status !== b.status && b.status !== 'Ended') {
           const ent = getPlanEnt(c.s && c.s.uid);
-          const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== ev.id && x.status !== 'Ended').length;
+          const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== ev.id && x.status !== 'Ended' && !retention.expired(x,now())).length;
           if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
             throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
           }
@@ -999,11 +1110,12 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
     const exclusive = b.exclusive !== false;
     const e = await mutateDb(() => {
       const evTarget = getEv(c.p.id);
+      if(evTarget)assertRetentionOpen(evTarget);
       if (!evTarget) throw new HE(404, 'no such event');
       if ((evTarget.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
       if (evTarget.status !== 'Live') {
         const ent = getPlanEnt(c.s && c.s.uid);
-        const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== evTarget.id && x.status !== 'Ended' && !(exclusive && x.status === 'Live')).length;
+        const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== evTarget.id && x.status !== 'Ended' && !retention.expired(x,now()) && !(exclusive && x.status === 'Live')).length;
         if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
           throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
         }
@@ -1135,14 +1247,15 @@ route('GET', '/api/events/:id/photos', { auth: 1, adminOnly: 1 }, c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-  send(c.res, 200, { photos: db.photos.filter(p => p.eid === c.p.id).map(pp) });
+  send(c.res, 200, { photos: retention.expired(e,now())?[]:eventPhotosFor(c.p.id).map(pp) });
 });
 route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
+  assertUploadOpen(e);
   const ent = getPlanEnt(c.s && c.s.uid);
-  if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
+  if (ent.features.maxPhotosPerEvent !== null && eventPhotosFor(e.id).length >= ent.features.maxPhotosPerEvent) {
     throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached. Upgrade your plan for more.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
   }
   const b = await jbody(c.req, 1e4);
@@ -1152,13 +1265,16 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
   if (size <= 0 || size > ent.features.maxUploadBytes) throw new HE(413, `file too large (max ${Math.round(ent.features.maxUploadBytes / 1e6)} MB on ${ent.spec.name})`);
   if (mime && !/^image\/(jpeg|png|webp)$/.test(mime)) throw new HE(415, 'JPEG, PNG or WebP only');
   if (hash) {
-    const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
+    const dup = eventPhotosFor(e.id).find(p => p.hash === hash);
     if (dup) return send(c.res, 409, { error: 'duplicate', id: dup.id });
   }
   if (PG_PHOTOS || !s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2PlanRequired: !PG_PHOTOS });
   const photoId = 'p_' + rid(8);
-  const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
-  const uploadTicket=signTok({scope:'photo_upload',id:photoId,eid:e.id,uid:c.s.uid||'',hash,size,exp:now()+10*60e3});
+  if(!/^[a-f0-9]{64}$/.test(hash)||!Number.isSafeInteger(size))throw new HE(400,'SHA-256 hash and integer size required for direct upload');
+  assertUploadOpen(e);
+  const expires=e.retention?.expiresAt?Math.floor((e.retention.expiresAt-now())/1000):300;if(expires<1)throw new HE(410,'Event photo retention has expired');
+  const uploadUrl = s3Store.presignPut('upload_'+photoId, { expires: Math.min(300,expires) });
+  const uploadTicket=signTok({scope:'photo_upload',stage:true,id:photoId,eid:e.id,uid:c.s.uid||'',hash,size,mime:mime||'image/jpeg',exp:now()+10*60e3});
   send(c.res, 200, { direct: true, photoId, uploadUrl, uploadTicket });
 });
 route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, async c => {
@@ -1172,18 +1288,22 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
   const entNow = getPlanEnt(c.s && c.s.uid);
   if (!hash || size <= 0 || size > entNow.features.maxUploadBytes) throw new HE(400, 'invalid metadata or size exceeds plan limit');
   const ticket=verifyTok(b.uploadTicket);
-  if(!ticket||ticket.scope!=='photo_upload'||ticket.id!==id||ticket.eid!==c.p.id||ticket.uid!==(c.s.uid||'')||ticket.hash!==hash||ticket.size!==size||ticket.exp<now())throw new HE(403,'Invalid or expired upload receipt. Start the upload again.');
+  if(!ticket||ticket.scope!=='photo_upload'||ticket.stage!==true||ticket.mime!==mt||ticket.id!==id||ticket.eid!==c.p.id||ticket.uid!==(c.s.uid||'')||ticket.hash!==hash||ticket.size!==size||ticket.exp<now())throw new HE(403,'Invalid or expired upload receipt. Start the upload again.');
   if(!entNow.features.r2FullRes)throw planErr('Shared photo storage requires Pro or Studio.','pro',entNow.plan);
   if(!s3Store)throw new HE(503,'Shared photo storage is not configured');
+  const initialEvent=ownedEv(c);assertUploadOpen(initialEvent);
+  const already=getPh(id);
+  if(already){if(already.eid!==initialEvent.id||already.hash!==hash)throw new HE(409,'Upload ID conflict');return send(c.res,409,{error:'duplicate',id:already.id});}
+  const stage='upload_'+id;
   let obj;
-  try{obj=await s3Store.open(id)}catch(e){throw new HE(503,'Could not verify uploaded photo. Retry shortly.')}
+  try{obj=await s3Store.open(stage)}catch(e){throw new HE(503,'Could not verify uploaded photo. Retry shortly.')}
   if(!obj)throw new HE(503,'Uploaded photo is missing; start transfer again.');
   const digest=crypto.createHash('sha256');let received=0,head=Buffer.alloc(0);
   try{
     for await(const chunk of obj.stream){received+=chunk.length;if(received>size)throw Error('size mismatch');digest.update(chunk);if(head.length<16)head=Buffer.concat([head,chunk.subarray(0,16-head.length)]);}
   }catch(e){obj.stream.destroy();throw new HE(422,'Uploaded photo could not be verified; start transfer again.')}
   if(received!==size||digest.digest('hex')!==hash||mimeOf(head)!==mt)throw new HE(422,'Uploaded photo content does not match; start transfer again.');
-  const out = await mutateDb(() => {
+  const out = await mutateDb(async () => {
     const e = getEv(c.p.id);
     if (!e) throw new HE(404, 'no such event');
     if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
@@ -1191,16 +1311,21 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
     /* R2/S3 full-res storage is available only to Pro and Studio plans */
     if (!ent.features.r2FullRes) throw planErr('Cloudflare R2 / S3 full-res storage requires the Pro or Studio plan.', 'pro', ent.plan);
     if (!s3Store) throw new HE(503,'Shared photo storage is not configured');
-    const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
+    const dup = eventPhotosFor(e.id).find(p => p.hash === hash);
     if (dup) return { dup };
-    if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
+    if (ent.features.maxPhotosPerEvent !== null && eventPhotosFor(e.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached. Upgrade your plan for more.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
-    const p = { id, eid: e.id, storage:'s3', name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), fn: fnOf(e, b.fn), created: now() };
+    assertUploadOpen(e);
+    try{await s3Store.copyVerified(stage,id,obj.etag)}catch(e){throw new HE(503,'Verified upload changed or could not be finalized; retry shortly.');}
+    if(retention.expired(e,now())){await s3Store.del(id);throw new HE(410,'Event photo retention has expired');}
+    startRetention(e,ent);
+    const p = { id, eid: e.id, ownerId:e.ownerId, storage:'s3', name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), fn: fnOf(e, b.fn), created: now() };
     db.photos.push(p);
     recordCameraReceipt(c, p);
     return { p, e };
-  });
+  },{durable:true});
+  await s3Store.del(stage).catch(()=>{});
   if (out.dup) return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
   broadcastFlow({ type: 'uploaded', eid: out.e.id, photo: out.p.name, size: out.p.size, message: `${out.p.name} received from camera` });
   send(c.res, 201, { photo: pp(out.p) });
@@ -1209,6 +1334,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
+  assertUploadOpen(e);
   const ent0 = getPlanEnt(c.s && c.s.uid);
   const storage=PG_PHOTOS ? 'postgres' : ent0.features.r2FullRes && s3Store ? 's3' : 'local';
   if(storage==='postgres' && !kvStore) throw new HE(503,'PostgreSQL photo storage is unavailable');
@@ -1216,12 +1342,14 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   const buf = await body(c.req, ent0.effectiveMaxUploadBytes), mt = mimeOf(buf);
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
-  const existingDup = db.photos.find(p => p.eid === e.id && p.hash === hash);
+  assertUploadOpen(getEv(e.id));
+  const existingDup = eventPhotosFor(e.id).find(p => p.hash === hash);
   if (existingDup) {
     if(PG_PHOTOS){
       const repaired=await mutateDb(async()=>{
         const target=getEv(c.p.id),dup=db.photos.find(p=>p.eid===c.p.id&&p.hash===hash);
         if(!target||target.ownerId!==c.s.uid||!dup)throw new HE(409,'Photo changed; retry transfer');
+        assertUploadOpen(target);
         const didRepair=await repairDuplicatePg(dup,buf);
         recordCameraReceipt(c,dup,c.req.headers['x-source']);
         return didRepair?dup:null;
@@ -1240,7 +1368,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
     }
     return send(c.res,409,{error:'duplicate',id:existingDup.id});
   }
-  if (ent0.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent0.features.maxPhotosPerEvent) {
+  if (ent0.features.maxPhotosPerEvent !== null && eventPhotosFor(e.id).length >= ent0.features.maxPhotosPerEvent) {
     throw planErr(`Photo limit (${ent0.features.maxPhotosPerEvent} per event on ${ent0.spec.name}) reached. Upgrade your plan for more.`, ent0.plan === 'free' ? 'pro' : 'studio', ent0.plan);
   }
 
@@ -1249,23 +1377,27 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   let fnHdr = '';
   try { fnHdr = decodeURIComponent(String(c.req.headers['x-function'] || '')); } catch (er) { /* ignore bad header */ }
   const id = 'p_' + rid(8);
-  if (storage==='s3') await s3Store.put(id, buf);
-  else if(storage==='local') await fs.promises.writeFile(path.join(PH, id), buf);
   const out = await mutateDb(async () => {
     const evNow = getEv(c.p.id);
     if (!evNow) throw new HE(404, 'no such event');
+    if(evNow.ownerId!==c.s.uid)throw new HE(403,'you do not own this event');
+    assertUploadOpen(evNow);
     const ent = getPlanEnt(c.s && c.s.uid);
-    const dup = db.photos.find(p => p.eid === evNow.id && p.hash === hash);
+    const dup = eventPhotosFor(evNow.id).find(p => p.hash === hash);
     if (dup) { const repaired=storage==='postgres'&&await repairDuplicatePg(dup,buf); recordCameraReceipt(c,dup,c.req.headers['x-source']); return repaired?{p:dup,e:evNow}:{dup}; }
-    if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === evNow.id).length >= ent.features.maxPhotosPerEvent) {
+    if (ent.features.maxPhotosPerEvent !== null && eventPhotosFor(evNow.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
     if(storage==='postgres') await putPgPhoto(id,buf);
-    const p = { id, eid: evNow.id, storage, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), fn: fnOf(evNow, fnHdr), created: now() };
+    else if(storage==='s3')await s3Store.put(id,buf);
+    else await fs.promises.writeFile(path.join(PH,id),buf);
+    if(retention.expired(evNow,now())){await removePhotoFiles({id,storage});throw new HE(410,'Event photo retention has expired');}
+    startRetention(evNow,ent);
+    const p = { id, eid: evNow.id, ownerId:evNow.ownerId, storage, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), fn: fnOf(evNow, fnHdr), created: now() };
     db.photos.push(p);
     recordCameraReceipt(c, p);
     return { p, e: evNow };
-  });
+  },{durable:true});
   if (out.dup) {
     if(storage!=='postgres') rmFiles(id,storage);
     return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
@@ -1273,15 +1405,27 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   broadcastFlow({ type: 'uploaded', eid: out.e.id, photo: out.p.name, size: buf.length, message: `${out.p.name} received from camera` });
   send(c.res, 201, { photo: pp(out.p) });
 });
+// One owner-scoped poll replaces one request per active event. Round-robin
+// selection ensures a busy event cannot starve other events in the studio.
+route('GET', '/api/ingest/pending', { auth: 1, adminOnly: 1 }, c => {
+  const groups=eventIndex.group(c.s.uid||'').filter(e=>e.status!=='Ended'&&!retention.expired(e,now())).map(e=>eventPhotosFor(e.id).filter(p=>p.faces===null||!p.t||!p.w).slice(0,40));
+  const photos=[];
+  for(let i=0;i<40&&photos.length<80;i++){
+    for(const group of groups){const p=group[i];if(p)photos.push({id:p.id,f:p.faces===null,t:!p.t,w:!p.w});if(photos.length>=80)break;}
+  }
+  send(c.res,200,{photos});
+});
 route('GET', '/api/events/:id/pending', { auth: 1, adminOnly: 1 }, c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-  send(c.res, 200, { photos: db.photos.filter(p => p.eid === c.p.id && (p.faces === null || !p.t || !p.w)).slice(0, 40).map(p => ({ id: p.id, f: p.faces === null, t: !p.t, w: !p.w })) });
+  assertRetentionOpen(e);
+  send(c.res, 200, { photos: eventPhotosFor(c.p.id).filter(p => p.faces === null || !p.t || !p.w).slice(0, 40).map(p => ({ id: p.id, f: p.faces === null, t: !p.t, w: !p.w })) });
 });
-route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, c => {
-  const uid = c.s.uid || '';
-  send(c.res, 200, { tokens: (db.tokens || []).filter(t => (t.uid || '') === uid).map(t => ({ id: t.id, label: t.label, created: t.created, used: t.used || 0 })) });
+route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
+  const uid = c.s.uid || '', tokens=(db.tokens||[]).filter(t=>(t.uid||'')===uid);
+  const usage=kvStore?await kvStore.getUploaderUsage(tokens.map(t=>t.id)):new Map();
+  send(c.res,200,{tokens:tokens.map(t=>({id:t.id,label:t.label,created:t.created,used:Math.max(t.used||0,usage.get(t.id)||0)}))});
 });
 route('POST', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e3), tok = 'vlu_' + rid(20);
@@ -1313,8 +1457,9 @@ route('POST', '/api/events/:id/has', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
+  assertRetentionOpen(e);
   const b = await jbody(c.req, 2e5), requested=new Set(Array.isArray(b.hashes)?b.hashes:[]);
-  const photos=db.photos.filter(p=>p.eid===c.p.id&&requested.has(p.hash));
+  const photos=eventPhotosFor(c.p.id).filter(p=>requested.has(p.hash));
   const present=PG_PHOTOS&&kvStore?await kvStore.hasBlobs(photos.filter(p=>p.storage==='postgres').map(p=>p.id)):null;
   const have=new Set(photos.filter(p=>!PG_PHOTOS||(p.storage==='postgres'&&present?.has(p.id))).map(p=>p.hash));
   send(c.res, 200, { have: (Array.isArray(b.hashes) ? b.hashes : []).filter(h => have.has(h)) });
@@ -1327,13 +1472,15 @@ for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth:
   const buf = await body(c.req, k === 'thumb' ? 1e6 : p0.storage==='postgres' ? PG_PHOTO_CAP : 8e6);
   if (mimeOf(buf) !== 'image/jpeg') throw new HE(415, 'JPEG only');
   const suf = (k === 'thumb' ? '.t' : '.w');
+  assertRetentionOpen(ev0);
+  await mutateDb(async () => {
+    const p = getPh(c.p.pid);
+    if (!p) throw new HE(404, 'no such photo');
+    assertRetentionOpen(getEv(p.eid));
   const cloud=p0.storage==='s3'||(!p0.storage && !fs.existsSync(path.join(PH,p0.id)) && getPlanEnt(c.s.uid).features.r2FullRes && !!s3Store);
   if(cloud){if(!s3Store)throw new HE(503,'Shared photo storage is unavailable');await s3Store.put(p0.id+suf,buf);}
   else if(p0.storage!=='postgres' && IS_VERCEL)throw new HE(503,'Photo is stored on the laptop. Generate previews there.');
   else if(p0.storage!=='postgres') await fs.promises.writeFile(path.join(PH,p0.id+suf),buf);
-  await mutateDb(async () => {
-    const p = getPh(c.p.pid);
-    if (!p) throw new HE(404, 'no such photo');
     if(p.storage==='postgres') await putPgPhoto(p.id+suf,buf);
     p[k === 'thumb' ? 't' : 'w'] = true;
   });
@@ -1352,10 +1499,11 @@ route('POST', '/api/photos/:pid/faces', { auth: 1, adminOnly: 1 }, async c => {
   const p = await mutateDb(() => {
     const target = getPh(c.p.pid);
     if (!target) throw new HE(404, 'no such photo');
+    assertRetentionOpen(getEv(target.eid));
     FACES = FACES.filter(f => f.pid !== target.id).concat(out);
     target.faces = out.length;
     touch(target.eid);
-    reindex();
+    FI.set(target.eid,(FI.get(target.eid)||[]).filter(f=>f.pid!==target.id).concat(out));
     return target;
   }, { saveFaces: true });
   broadcastFlow({ type: 'indexed', eid: p.eid, photo: p.name, faces: out.length, message: `${out.length} face${out.length === 1 ? '' : 's'} indexed in ${p.name}` });
@@ -1391,12 +1539,14 @@ route('DELETE', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
 
 async function servePhoto(c, p, k, name, dl, quality) {
   if (!p) throw new HE(404, 'no such photo');
+  const ev=getEv(p.eid);assertRetentionOpen(ev);
+  const remaining=ev.retention?.expiresAt?Math.max(0,Math.floor((ev.retention.expiresAt-now())/1000)):300;
   let f = p.id, mt = p.mime;
   if (k === 'thumb' && p.t) { f += '.t'; mt = 'image/jpeg'; }
   else if ((k === 'web' || (k === 'file' && quality === 'compressed')) && p.w) { f += '.w'; mt = 'image/jpeg'; }
   const fp = path.join(PH, f);
   const safeDisp = dl ? `attachment; filename="${String(name || p.name).replace(/[^\w.\- ]/g, '_')}"` : undefined;
-  const h = { 'Content-Type': mt, 'Cache-Control': 'private, max-age=300', ...SEC };
+  const h = { 'Content-Type': mt, 'Cache-Control': 'private, max-age='+Math.min(300,remaining), ...SEC };
   if (safeDisp) h['Content-Disposition'] = safeDisp;
   if (p.storage!=='postgres' && fs.existsSync(fp)) {
     h['Content-Length'] = fs.statSync(fp).size;
@@ -1406,8 +1556,8 @@ async function servePhoto(c, p, k, name, dl, quality) {
   }
   if(p.storage==='local' && !PG_PHOTOS)throw new HE(404,'Photo is stored on the photographer’s laptop and unavailable on this server');
   if (s3Store && p.storage!=='postgres' && p.storage!=='local') {
-    if (IS_VERCEL && (k === 'file' || dl)) {
-      const url = s3Store.presignGet(f, { expires: 300, disposition: safeDisp, contentType: mt });
+    if (IS_VERCEL && remaining>=1 && (k === 'file' || dl || (p.storage==='s3' && process.env.R2_DIRECT_PREVIEWS==='1'))) {
+      const url = s3Store.presignGet(f, { expires: Math.max(1,Math.min(remaining,k==='file'?300:60)), disposition: safeDisp, contentType: mt });
       c.res.writeHead(302, { Location: url, 'Cache-Control': 'no-store', ...SEC });
       c.res.end();
       return;
@@ -1415,17 +1565,19 @@ async function servePhoto(c, p, k, name, dl, quality) {
     try {
       const obj = await s3Store.open(f);
       if (obj && obj.stream) {
+        if(retention.expired(getEv(p.eid),now())){obj.stream.destroy();throw new HE(410,'Event photo retention has expired');}
         if (obj.size) h['Content-Length'] = obj.size;
         c.res.writeHead(200, h);
         obj.stream.pipe(c.res);
         return;
       }
-    } catch (err) {}
+    } catch (err) {if(err instanceof HE)throw err;}
   }
   if (kvStore) {
     let buf = await kvStore.getBlob(f).catch(err => { if(PG_PHOTOS||p.storage==='postgres') throw new HE(503,'PostgreSQL photo storage is unavailable'); return null; });
     if(!buf && f!==p.id && (PG_PHOTOS||p.storage==='postgres')) {buf=await kvStore.getBlob(p.id);h['Content-Type']=p.mime;}
     if (buf) {
+      assertRetentionOpen(getEv(p.eid));
       h['Content-Length'] = buf.length;
       c.res.writeHead(200, h);
       c.res.end(buf);
@@ -1452,7 +1604,7 @@ route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, async c => {
   for (const e of evs) { const stats=guestStats(e,counts); dl.single += stats.single; dl.zip += stats.zip; searches += stats.searches; matches += stats.matches; }
   send(c.res, 200, {
     events: evs.length,
-    live: evs.filter(e => e.status === 'Live' && !e.revoked).length,
+    live: evs.filter(e => e.status === 'Live' && !e.revoked && !retention.expired(e,now())).length,
     photos: phs.length,
     faces: FACES.filter(f => { const e = getEv(f.eid); return e && (e.ownerId || '') === uid; }).length,
     indexed: phs.filter(p => p.faces !== null).length,
@@ -1624,7 +1776,7 @@ route('GET', '/api/billing/status', {}, c => {
     billing: isAdmin ? ent.subscription : { plan: ent.plan, cycle: ent.subscription.cycle, status: ent.subscription.status, currentEnd: ent.subscription.currentEnd, cancelAtCycleEnd: ent.subscription.cancelAtCycleEnd },
     plans: billing.PLANS,
     usage: {
-      activeEvents: myEvents.filter(x => x.status !== 'Ended').length,
+      activeEvents: myEvents.filter(x => x.status !== 'Ended' && !retention.expired(x,now())).length,
       totalEvents: myEvents.length,
       tokens: (db.tokens || []).filter(x => (x.uid || '') === uid).length,
       photos: db.photos.filter(p => myIds.has(p.eid)).length
@@ -1933,7 +2085,7 @@ route('POST', '/api/connect/sessions/:id/checkin', { auth: 'u', adminOnly: 1 }, 
 });
 function cameraDiagnostics(s){
   const e=getEv(s.eventId),p=s.photoId&&db.photos.find(x=>x.id===s.photoId&&x.eid===s.eventId);
-  return {server:true,event:!!e,uploaderAt:s.uploaderAt||0,transfer:s.state==='photo_received',processing:!!(p&&p.t&&p.w&&Array.isArray(p.faces)),eventLive:!!(e&&e.status==='Live'&&!e.revoked),eligible:!!(p&&!p.priv&&!p.blocked&&Array.isArray(p.faces)&&p.faces.length),storage:p?.storage||null};
+  return {server:true,event:!!e,uploaderAt:s.uploaderAt||0,transfer:s.state==='photo_received',processing:!!(p&&p.t&&p.w&&Array.isArray(p.faces)),eventLive:!!(e&&e.status==='Live'&&!e.revoked&&!retention.expired(e,now())),eligible:!!(p&&!p.priv&&!p.blocked&&Array.isArray(p.faces)&&p.faces.length),storage:p?.storage||null};
 }
 route('GET', '/api/connect/sessions/:id', { auth: 1, adminOnly: 1 }, c => {
   const uid = c.s.uid || '';
@@ -1985,6 +2137,7 @@ route('POST', '/api/connect/sessions/:id/simulate', { auth: 1, adminOnly: 1 }, a
 route('POST', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '';
   if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid || db.connectSessions[c.p.id].created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
+  if(db.connectSessions[c.p.id].eventId)assertRetentionOpen(getEv(db.connectSessions[c.p.id].eventId));
   if (['photo_received','partial'].includes(db.connectSessions[c.p.id].state)) throw new HE(409,'A real camera receipt already exists; simulated photos cannot replace it.');
   const buf = await body(c.req, 25e6);
   const mt = mimeOf(buf);
@@ -1997,6 +2150,7 @@ route('POST', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, asyn
   const s = await mutateDb(() => {
     const sess = db.connectSessions && db.connectSessions[c.p.id];
     if (!sess || sess.uid !== uid || sess.created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
+    if(sess.eventId)assertRetentionOpen(getEv(sess.eventId));
     if (['photo_received','partial'].includes(sess.state)) throw new HE(409,'A real camera receipt already exists; simulated photos cannot replace it.');
     sess.state = 'simulated';
     sess.photoUrl = `/api/connect/sessions/${sess.id}/photo?ts=${ts}`;
@@ -2012,6 +2166,7 @@ route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async
   const uid = c.s.uid || '';
   if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid || db.connectSessions[c.p.id].created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
   const sess = db.connectSessions[c.p.id];
+  if(sess.eventId)assertRetentionOpen(getEv(sess.eventId));
   const ts = c.q.get('ts');
   if (ts && !/^\d{13}$/.test(ts)) throw new HE(400, 'invalid timestamp');
   const fname = ts ? `connect_${c.p.id}_${ts}.jpg` : (sess.photos && sess.photos[sess.photos.length - 1] ? sess.photos[sess.photos.length - 1].id : `test_${c.p.id}.jpg`);
@@ -2045,10 +2200,11 @@ route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async
 });
 
 /* ---------- public guest API ---------- */
-const live = e => e && e.status === 'Live' && !e.revoked;
+const live = e => e && e.status === 'Live' && !e.revoked && !retention.expired(e,now());
 function guestEv(c) {
   const e = db.events.find(x => x.token === c.p.t && !x.revoked);
   if (!e) throw new HE(404, 'this link is not valid');
+  assertRetentionOpen(e);
   if (!live(e)) throw new HE(410, 'this event is not live');
   return e;
 }
@@ -2089,14 +2245,14 @@ route('GET', '/api/e/:t/rev', { guestOnly: 1 }, c => {
   send(c.res, 200, { rev: e.rev || 0 });
 });
 route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
-  const e0 = guestEv(c);
-  if (!rl('m:' + ip(c.req) + e0.id, 3000, 600e3) || !rl('mg:' + ip(c.req), 400, 60e3)) throw new HE(429, 'please wait a little before trying again');
+  const e0 = guestEv(c), matchedRev=e0.rev||0;
+  if (!rl('m:' + ip(c.req) + e0.id, 3000, 600e3) || !rl('mg:' + ip(c.req), GUEST_MATCH_IP_PER_MIN, 60e3)) throw new HE(429, 'please wait a little before trying again');
   const b = await jbody(c.req, 5e4), d = b.d;
   if (!Array.isArray(d) || d.length !== 128 || !d.every(Number.isFinite)) throw new HE(400, 'bad face code');
   const TH = ({ strict: .48, balanced: .55, lenient: .62 })[e0.guest.strictness] || .55, T2 = TH * TH;
   const fns = (e0.multi && Array.isArray(e0.fns)) ? e0.fns : [];
   const wantFn = fns.includes(clean(b.fn, 40)) ? clean(b.fn, 40) : '';
-  const ok = new Map(db.photos.filter(p => p.eid === e0.id && !p.priv && !p.blocked).map(p => [p.id, p])), best = new Map();
+  const ok = new Map(eventPhotosFor(e0.id).filter(p => !p.priv && !p.blocked).map(p => [p.id, p])), best = new Map();
   for (const f of FI.get(e0.id) || []) {
     if (!ok.has(f.pid)) continue;
     let s = 0; const fd = f.d;
@@ -2119,13 +2275,13 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   const e = await recordGuestCounts(c, { searches: 1, matches: ids.length ? 1 : 0 });
   broadcastFlow({ type: 'scan', eid: e.id, guest: ip(c.req), message: 'Guest scanned QR and searched face' });
   if (ids.length) broadcastFlow({ type: 'matched', eid: e.id, count: ids.length, message: `${ids.length} photo${ids.length === 1 ? '' : 's'} matched for guest` });
-  if (!ids.length) return send(c.res, 200, { photos: [], rev: e.rev || 0, fn: wantFn, total: allIds.length, fnCounts });
+  if (!ids.length) return send(c.res, 200, { photos: [], rev: matchedRev, fn: wantFn, total: allIds.length, fnCounts });
   const k = rid(16), exp = now() + 8 * 3600e3;
-  TK.set(k, { t: e.token, ids: new Set(ids), exp });
-  if (kvStore) await kvStore.set('tk_' + k, Buffer.from(JSON.stringify({ t: e.token, ids, exp }), 'utf8'));
+  rememberTicket(k, { t: e.token, ids: new Set(ids), exp });
+  if (kvStore) await kvStore.putGuestTicket('tk_' + k, Buffer.from(JSON.stringify({ t: e.token, ids, exp }), 'utf8'));
   send(c.res, 200, {
     k,
-    rev: e.rev || 0,
+    rev: matchedRev,
     fn: wantFn,
     total: allIds.length,
     unavailable,
@@ -2136,15 +2292,15 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
 
 async function checkTicket(e, k, id) {
   const key = String(k || '');
-  if (!key) throw new HE(403, 'your session expired. Please scan again');
+  if (!/^[a-f0-9]{32}$/.test(key)) throw new HE(403, 'your session expired. Please scan again');
   let t = TK.get(key);
   if (!t && kvStore) {
-    const raw = await kvStore.get('tk_' + key);
+    const raw = await ticketFlight(key,()=>kvStore.get('tk_' + key));
     if (raw) {
       try {
         const parsed = JSON.parse(raw.toString('utf8'));
         t = { t: parsed.t, ids: new Set(parsed.ids || []), exp: parsed.exp };
-        TK.set(key, t);
+        rememberTicket(key, t);
       } catch (err) { t = null; }
     }
   }
@@ -2201,7 +2357,7 @@ route('POST', '/api/e/:t/zip', { guestOnly: 1 }, async c => {
   if (!files.length) throw new HE(400, 'no photos selected');
   await recordGuestCounts(c, { zip: 1 });
   broadcastFlow({ type: 'downloaded', eid: e0.id, kind: 'zip', count: files.length, message: `Guest downloaded ZIP (${files.length} photos)` });
-  await zipTo(c.res, files);
+  await zipTo(c.res, files,undefined,()=>assertRetentionOpen(getEv(e0.id)));
 });
 
 /* Guest feedback submission */
@@ -2231,7 +2387,7 @@ route('GET', '/api/events/active', { guestOnly: 1 }, c => {
   const studio = c.q.get('studio') || '';
   /* Never expose the global live-event list. A studio id is required so one
      guest page can only ever see that studio's events. */
-  const active = studio ? db.events.filter(e => e.status === 'Live' && !e.revoked && (e.ownerId || '') === studio) : [];
+  const active = studio ? db.events.filter(e => e.status === 'Live' && !e.revoked && !retention.expired(e,now()) && (e.ownerId || '') === studio) : [];
   send(c.res, 200, {
     events: active.map(e => ({
       token: e.token,
@@ -2245,7 +2401,7 @@ route('GET', '/api/events/active', { guestOnly: 1 }, c => {
 
 /* ---------- album photo proofing & selection ---------- */
 route('GET', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, c => {
-  const e = ownedEv(c);
+  const e = ownedEv(c);assertRetentionOpen(e);
   const pf = getProofing(e);
   const evPhotos = db.photos.filter(p => p.eid === e.id && !p.blocked);
   send(c.res, 200, { proofing: pf, totalPhotos: evPhotos.length, selectedCount: (pf.selectedIds || []).length });
@@ -2254,7 +2410,7 @@ route('GET', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, c => {
 route('PUT', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 2e4);
   const pf = await mutateDb(() => {
-    const e = ownedEv(c);
+    const e = ownedEv(c);assertRetentionOpen(e);
     const ent = getPlanEnt(c.s && c.s.uid);
     if (b.pin !== undefined && clean(b.pin, 10) !== '' && !ent.features.proofingPin) {
       throw planErr('PIN-protected client album proofing requires the Studio plan.', 'studio', ent.plan);
@@ -2279,7 +2435,7 @@ route('PUT', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, async c => {
 route('POST', '/api/events/:id/proofing/reset', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const { e, pf } = await mutateDb(() => {
-    const ev = ownedEv(c);
+    const ev = ownedEv(c);assertRetentionOpen(ev);
     const target = getProofing(ev);
     if (b.clearSelection) { target.selectedIds = []; target.photoNotes = {}; }
     target.status = 'active';
@@ -2291,7 +2447,7 @@ route('POST', '/api/events/:id/proofing/reset', { auth: 1, adminOnly: 1 }, async
 });
 
 route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => {
-  const e = ownedEv(c);
+  const e = ownedEv(c);assertRetentionOpen(e);
   const ent = getPlanEnt(c.s && c.s.uid);
   const pf = getProofing(e);
   const selSet = new Set(pf.selectedIds || []);
@@ -2322,7 +2478,7 @@ route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => 
 });
 
 route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c => {
-  const e = ownedEv(c);
+  const e = ownedEv(c);assertRetentionOpen(e);
   const ent = getPlanEnt(c.s && c.s.uid);
   if (!ent.features.lightroomExport) {
     throw planErr('Album Proofing ZIP download requires the Pro or Studio plan.', 'pro', ent.plan);
@@ -2343,7 +2499,7 @@ route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c 
   }
   if (!files.length) throw new HE(404, 'selected photo files missing on disk');
   const zipName = `${(e.name || 'Event').replace(/[^\w\-]/g, '_')}_Album_Selection.zip`;
-  await zipTo(c.res, files, zipName);
+  await zipTo(c.res, files, zipName,()=>assertRetentionOpen(getEv(e.id)));
 });
 
 /* client public proofing endpoints */
@@ -2450,45 +2606,49 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
 const CT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 let activeZips=0;
 const ZIP_MAX_BYTES=256*1024*1024;
-async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
+async function zipTo(res, files, zipName = 'BlueFlame_photos.zip',guard=()=>{}) {
   if(files.length>65535 || files.reduce((n,f)=>n+(Number(f.size)||0),0)>ZIP_MAX_BYTES) throw new HE(413,'ZIP exceeds the 256 MB download limit. Select fewer photos and retry.');
   if(activeZips>=2)throw new HE(503,'Download queue is busy; please retry shortly.');
   activeZips++;
-  try { return await writeZip(res,files,zipName); } finally { activeZips--; }
+  try { return await writeZip(res,files,zipName,guard); } finally { activeZips--; }
 }
-async function writeZip(res, files, zipName) {
-  const streams = [];
-  for (const f of files) {
-    if (f.storage!=='postgres' && fs.existsSync(f.path)) {
-      streams.push({ name: f.name, open: () => fs.createReadStream(f.path) });
-    } else if ((!f.storage || f.storage==='s3') && s3Store && f.s3Key) {
-      const obj = await s3Store.open(f.s3Key);
-      if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream, close: () => obj.stream.destroy() });
-    } else if ((!f.storage || f.storage==='postgres' || (PG_PHOTOS&&f.storage==='local')) && kvStore && f.s3Key) {
-      let buf = await kvStore.getBlob(f.s3Key).catch(err=>{if(PG_PHOTOS||f.storage==='postgres')throw new HE(503,'PostgreSQL photo storage is unavailable');return null;});
-      if(!buf&&f.s3Key.endsWith('.w')&&(PG_PHOTOS||f.storage==='postgres'))buf=await kvStore.getBlob(f.s3Key.slice(0,-2));
-      if (buf) streams.push({ name: f.name, open: async function* () { yield buf; } });
-    }
-  }
+async function writeZip(res, files, zipName, guard) {
+  // Preflight all files before headers, then open one stream at a time.
+  // PG uses a single metadata query, not 300 buffered originals in memory.
+  const candidates=files.map(f=>({...f,local:f.storage!=='postgres'&&fs.existsSync(f.path),cloud:(!f.storage||f.storage==='s3')&&!!s3Store&&!!f.s3Key}));
+  const pgFiles=candidates.filter(f=>!f.local&&!f.cloud&&(!f.storage||f.storage==='postgres'||(PG_PHOTOS&&f.storage==='local'))&&kvStore&&f.s3Key);
+  const pgKeys=[...new Set(pgFiles.flatMap(f=>f.s3Key.endsWith('.w')&&(PG_PHOTOS||f.storage==='postgres')?[f.s3Key,f.s3Key.slice(0,-2)]:[f.s3Key]))];
+  let pgSizes=new Map();
+  if(pgKeys.length){try{pgSizes=await kvStore.getBlobSizes(pgKeys)}catch(e){throw new HE(503,'PostgreSQL photo storage is unavailable')}}
+  const streams=(await mapLimit(candidates,4,async f=>{
+    if(f.local){const st=await fs.promises.stat(f.path).catch(()=>null);return st&&st.isFile()?{name:f.name,size:st.size,open:async()=>fs.createReadStream(f.path)}:null;}
+    if(f.cloud){let st;try{st=await s3Store.stat(f.s3Key)}catch(e){throw new HE(503,'Shared photo storage is unavailable')};return st?{name:f.name,size:st.size,open:async()=>{const obj=await s3Store.open(f.s3Key);if(!obj)throw Error('Photo disappeared during ZIP transfer');return obj.stream}}:null;}
+    let key=f.s3Key;
+    if(!pgSizes.has(key)&&key?.endsWith('.w')&&(PG_PHOTOS||f.storage==='postgres'))key=key.slice(0,-2);
+    if(!pgSizes.has(key))return null;
+    return {name:f.name,size:pgSizes.get(key),open:async()=>{const buf=await kvStore.getBlob(key);if(!buf)throw Error('Photo disappeared during ZIP transfer');return require('node:stream').Readable.from([buf]);}};
+  })).filter(Boolean);
   if (!streams.length) throw new HE(404, 'Photo files have not been synced to shared storage. Ask the photographer to sync or re-upload this event.');
-  if (streams.length !== files.length) {
-    for (const stream of streams) if (stream.close) stream.close();
-    throw new HE(503, 'some photo files are unavailable; please retry');
-  }
+  if (streams.length !== files.length) throw new HE(503, 'some photo files are unavailable; please retry');
+  if(streams.reduce((n,f)=>n+f.size,0)>ZIP_MAX_BYTES)throw new HE(413,'ZIP exceeds the 256 MB download limit. Select fewer photos and retry.');
+  guard();
   res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${zipName}"`, 'Cache-Control': 'no-store', ...SEC });
   const cd = []; let off = 0;
-  const W = b => { off += b.length; return new Promise(r => (res.write(b) ? r() : res.once('drain', r))); };
+  const W = b => { if(res.destroyed)throw Error('ZIP client disconnected');off += b.length;return new Promise((resolve,reject)=>{if(res.write(b))return resolve();const done=err=>{res.removeListener('drain',drain);res.removeListener('close',close);res.removeListener('error',done);err?reject(err):resolve()};const drain=()=>done(),close=()=>done(Error('ZIP client disconnected'));res.once('drain',drain);res.once('close',close);res.once('error',done)}); };
   const u16 = v => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; }, u32 = v => { const b = Buffer.alloc(4); b.writeUInt32LE(v >>> 0); return b; };
   for (const f of streams) {
+    guard();
     const nm = Buffer.from(f.name, 'utf8'), lo = off;
     await W(Buffer.concat([u32(0x04034b50), u16(20), u16(0x0808), u16(0), u16(0), u16(0x21), u32(0), u32(0), u32(0), u16(nm.length), u16(0), nm]));
     let crc = 0xFFFFFFFF, size = 0;
-    const s = f.open();
-    for await (const ch of s) {
+    const s = await f.open();
+    try{for await (const ch of s) {
+      guard();
       for (let i = 0; i < ch.length; i++) crc = CT[(crc ^ ch[i]) & 255] ^ (crc >>> 8);
-      size += ch.length;
+      size += ch.length;if(size>f.size)throw Error('Photo size changed during ZIP transfer');
       await W(ch);
-    }
+    }}finally{if(s.destroy&&!s.destroyed)s.destroy();}
+    if(size!==f.size)throw Error('Photo size changed during ZIP transfer');
     crc = (~crc) >>> 0;
     await W(Buffer.concat([u32(0x08074b50), u32(crc), u32(size), u32(size)]));
     cd.push({ nm, crc, size, lo });
@@ -2595,7 +2755,8 @@ function serveStatic(req, res, pn) {
   h['Content-Length'] = bodyBuf.length; res.writeHead(200, h); res.end(bodyBuf);
 }
 
-let activeUploads=0;
+let activeUploads=0, activeVerifications=0;
+const VERIFY_LIMIT=Math.max(1,Math.min(12,Math.floor(Number(process.env.R2_VERIFY_CONCURRENCY)||4)));
 async function handle(req, res, overrideUrl) {
   let u = new URL(overrideUrl || req.url || '/', 'http://x');
   const __p = u.searchParams.get('__p');
@@ -2607,6 +2768,8 @@ async function handle(req, res, overrideUrl) {
   }
   const pn = u.pathname;
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
+  // Reject untrusted scheduler requests before opening a database connection.
+  if ((pn==='/api/jobs/retention'||pn==='/api/jobs/retention/status')&&!retentionJobAuthorized(req))return send(res,401,{error:'Unauthorized'});
   let kvErr = null;
   try {
     await refreshForRequest();
@@ -2621,16 +2784,19 @@ async function handle(req, res, overrideUrl) {
     if (APP_MODE === 'guest' && r.o.adminOnly) return send(res, 404, { error: 'not found' });
     if (APP_MODE === 'admin' && r.o.guestOnly) return send(res, 404, { error: 'not found' });
     let s = adminOf(req);
-    if (!s && r.o.auth === 'u') s = bearerOf(req);
+    if (!s && r.o.auth === 'u') s = await bearerOf(req);
     if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
     const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback')) || (req.method === 'POST' && (pn === '/api/billing/webhook' || pn === '/api/billing/webhook/'));
     if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
     const heavyUpload = req.method === 'POST' && /^\/api\/events\/[^/]+\/photos$/.test(pn);
     if (heavyUpload && activeUploads >= 6) { req.resume(); return send(res, 503, {error:'upload queue busy; retry shortly'}, {'Retry-After':'3'}); }
+    const verifyUpload=req.method==='POST' && /^\/api\/events\/[^/]+\/photos\/complete$/.test(pn);
+    if(verifyUpload&&activeVerifications>=VERIFY_LIMIT){req.resume();return send(res,503,{error:'upload verification queue busy; retry shortly'},{'Retry-After':'3'});}
     if (heavyUpload) activeUploads++;
+    if(verifyUpload)activeVerifications++;
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
     catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); console.error(e); return send(res, 500, { error: 'server error' }); }
-    finally { if (heavyUpload) activeUploads--; }
+    finally { if (heavyUpload) activeUploads--; if(verifyUpload)activeVerifications--; }
   }
   send(res, 404, { error: 'not found' });
 }
@@ -2639,6 +2805,7 @@ let server = null;
 if (require.main === module && !IS_VERCEL) {
   server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { res.destroy(); } catch (er) { /* closed */ } }); });
   server.listen(PORT, HOST, () => console.log(`BlueFlame running:  http://localhost:${PORT}   (admin: /admin, guest: /live)`));
+  if(process.env.RETENTION_RUN_LOCAL==='1'){const tick=()=>runRetention('local').catch(()=>console.error('[Retention] worker failed'));setTimeout(tick,1000).unref();setInterval(tick,60000).unref();}
   if(PG_PHOTOS){setTimeout(recoverLiveLaptopPhotos,1000).unref();setInterval(recoverLiveLaptopPhotos,15000).unref();}
 }
 

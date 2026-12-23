@@ -2,13 +2,17 @@
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const {createTransport}=require('./offline-transport');
 const data=fs.mkdtempSync(path.join(os.tmpdir(),'bf-plan-storage-'));
-Object.assign(process.env,{DATA_DIR:data,ADMIN_EMAIL:'storage@test.io',ADMIN_PASSWORD:'storage-password-123',S3_BUCKET:'mock-bucket',S3_ACCESS_KEY:'mock-access',S3_SECRET_KEY:'mock-secret',S3_ENDPOINT:'https://storage.invalid',S3_REGION:'auto'});
+Object.assign(process.env,{DATA_DIR:data,ADMIN_EMAIL:'storage@test.io',ADMIN_PASSWORD:'storage-password-123',S3_BUCKET:'mock-bucket',S3_ACCESS_KEY:'mock-access',S3_SECRET_KEY:'mock-secret',S3_ENDPOINT:'https://storage.invalid',S3_REGION:'auto',RETENTION_JOB_SECRET:'r2-retention-test-secret'});
 for(const k of ['DATABASE_URL','VERCEL','APP_MODE'])delete process.env[k];
-const objects=new Map();
+const objects=new Map();let tamperCopy=false, failDelete=false;
 global.fetch=createTransport(async(req,res)=>{
  const k=req.url.split('?')[0];const chunks=[];for await(const chunk of req)chunks.push(chunk);
- if(req.method==='PUT'){objects.set(k,Buffer.concat(chunks));res.writeHead(200);res.end()}
- else if(req.method==='GET'&&objects.has(k)){const b=objects.get(k);res.writeHead(200,{'Content-Length':b.length});res.end(b)}
+ const etag=b=>'"'+crypto.createHash('md5').update(b).digest('hex')+'"';
+ if(req.method==='PUT'&&req.headers['x-amz-copy-source']){const source=req.headers['x-amz-copy-source'];if(tamperCopy){objects.set(source,Buffer.from('tampered after verification'));tamperCopy=false;}const src=objects.get(source);if(!src||etag(src)!==req.headers['x-amz-copy-source-if-match']){res.writeHead(412);res.end()}else{objects.set(k,Buffer.from(src));res.writeHead(200);res.end('<CopyObjectResult/>')}}
+ else if(req.method==='PUT'){objects.set(k,Buffer.concat(chunks));res.writeHead(200);res.end()}
+ else if(req.method==='GET'&&objects.has(k)){const b=objects.get(k);res.writeHead(200,{'Content-Length':b.length,ETag:etag(b)});res.end(b)}
+ else if(req.method==='HEAD'&&objects.has(k)){res.writeHead(200,{'Content-Length':objects.get(k).length});res.end()}
+ else if(req.method==='DELETE'){if(failDelete){res.writeHead(503);res.end()}else{objects.delete(k);res.writeHead(204);res.end()}}
  else{res.writeHead(404);res.end()}
 });
 const jpeg=i=>Buffer.concat([Buffer.from([255,216,255,224]),Buffer.from('TEST JPEG fixture #'+i+' xxxxxxxxxxxxxxxxx'),Buffer.from([255,217])]);
@@ -19,7 +23,9 @@ async function run(plan){
  const f=createTransport(require('../server').handle);let cookie='';
  const req=async(method,url,b)=>f('http://app.test'+url,{method,headers:{cookie,'x-requested-with':'blueflame','content-type':Buffer.isBuffer(b)?'application/octet-stream':'application/json','x-filename':'test.jpg'},body:b===undefined?undefined:Buffer.isBuffer(b)?b:JSON.stringify(b)});
  const login=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];
- const ev=(await (await req('POST','/api/events',{name:'Storage '+plan})).json()).event;
+ const ev=(await (await req('POST','/api/events',{name:'Storage '+plan,retentionDays:plan==='free'?7:plan==='pro'?7:30})).json()).event;
+ assert.equal(ev.retention.days,plan==='studio'?30:7);
+ if(plan==='pro')assert.equal((await req('POST','/api/events',{name:'Too long',retentionDays:30})).status,403);
  const route='/api/events/'+ev.id+'/photos';
  const content=jpeg(plan);
  const response=await req('POST',route,content);assert.equal(response.status,201);
@@ -27,6 +33,7 @@ async function run(plan){
  assert.equal(photo.storage,plan==='free'?'local':'s3');
  assert.equal(objects.has('/mock-bucket/'+photo.id),plan!=='free');
  assert.equal(fs.existsSync(path.join(folder,'photos',photo.id)),plan==='free');
+ if(plan==='pro'){const original=(await (await req('GET','/api/events')).json()).events.find(x=>x.id===ev.id).retention;const extend=await req('PUT','/api/events/'+ev.id+'/retention',{days:15});assert.equal(extend.status,200);const r=(await extend.json()).event.retention;assert.equal(r.startedAt,original.startedAt);assert.equal(r.expiresAt,original.startedAt+15*86400000);assert.equal((await req('PUT','/api/events/'+ev.id+'/retention',{days:7})).status,409);}
  const bytes=jpeg(plan+'-direct'),hash=crypto.createHash('sha256').update(bytes).digest('hex');
  const pre=await (await req('POST',route+'/presign',{size:bytes.length,mime:'image/jpeg',hash})).json();
  if(plan==='free'){assert.equal(pre.direct,false);return}
@@ -37,8 +44,17 @@ async function run(plan){
  await global.fetch(pre.uploadUrl,{method:'PUT',body:jpeg('bad')});
  assert.equal((await req('POST',route+'/complete',payload)).status,422);
  await global.fetch(pre.uploadUrl,{method:'PUT',body:bytes});
+ tamperCopy=true;assert.equal((await req('POST',route+'/complete',payload)).status,503);assert.equal(objects.has('/mock-bucket/'+pre.photoId),false);
+ await global.fetch(pre.uploadUrl,{method:'PUT',body:bytes});
  const comp=await req('POST',route+'/complete',payload);assert.equal(comp.status,201);
+ // Reusing a still-valid upload URL cannot modify the finalized photo.
+ await global.fetch(pre.uploadUrl,{method:'PUT',body:jpeg('replayed')});assert.equal((await req('POST',route+'/complete',payload)).status,409);
  const downloaded=await req('GET','/api/photos/'+pre.photoId+'/file');assert.equal(downloaded.status,200);
  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
+ const d=Array(128).fill(.1);for(const id of [photo.id,pre.photoId])assert.equal((await req('POST','/api/photos/'+id+'/faces',{faces:[{d}]})).status,200);
+ assert.equal((await req('PATCH','/api/events/'+ev.id,{status:'Live'})).status,200);
+ const match=await (await req('POST','/api/e/'+ev.token+'/match',{d})).json();assert.equal(match.photos.length,2);
+ const zip=await req('POST','/api/e/'+ev.token+'/zip',{k:match.k,ids:[photo.id,pre.photoId]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt16LE(archive.length-12),2);assert.ok(archive.includes(bytes)&&archive.includes(content));
+ const realNow=Date.now;const active=(await (await req('GET','/api/events')).json()).events.find(x=>x.id===ev.id);let t=active.retention.expiresAt;Date.now=()=>t;try{const job=()=>f('http://app.test/api/jobs/retention',{headers:{authorization:'Bearer '+process.env.RETENTION_JOB_SECRET}});failDelete=true;let j=await job();assert.equal(j.status,200);assert.equal((await j.json()).failed,2);assert.ok(objects.has('/mock-bucket/'+photo.id));failDelete=false;t+=5*60000;j=await job();assert.equal(j.status,200);assert.equal((await j.json()).deleted,2);assert.equal(objects.has('/mock-bucket/'+photo.id),false);assert.equal(objects.has('/mock-bucket/'+pre.photoId),false);}finally{Date.now=realNow;failDelete=false;}
 }
-(async()=>{await run('free');await run('pro');console.log('PASS free local-only storage; paid shared S3 storage; direct upload ticket, missing/corrupt object rejection, verified exact-byte retrieval.');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{await run('free');await run('pro');await run('studio');console.log('PASS free local-only storage; paid shared S3 storage; direct upload ticket, missing/corrupt object rejection, verified exact-byte retrieval.');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
