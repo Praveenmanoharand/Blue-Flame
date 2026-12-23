@@ -5,12 +5,14 @@ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-photos-'));
 Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid/test',PHOTO_STORAGE:'postgres',ADMIN_EMAIL:'pgphoto@test.io',ADMIN_PASSWORD:'photo-password-123',SESSION_SECRET:'test-session-secret-for-pg-photos'});
 for(const k of ['VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
 // Test real pgkv logic with an isolated fake SQL backend, no production database.
-let rows=new Map(),ts=0;
+let rows=new Map(),ts=0,commits=0;const counts=new Map();
 class Pool {
  on(){} async end(){}
  async query(sql,args=[]){return this.execute(rows,sql,args)}
  async execute(target,sql,args){
   if(sql.startsWith('create table'))return {rows:[]};
+  if(sql.startsWith('insert into vl_guest_counts')){const [eid,searches,matches,single,zip]=args;const old=counts.get(eid)||{eid,searches:0,matches:0,single:0,zip:0};counts.set(eid,{eid,searches:old.searches+searches,matches:old.matches+matches,single:old.single+single,zip:old.zip+zip});return {rows:[]};}
+  if(sql.startsWith('select eid,'))return {rows:args[0].map(id=>counts.get(id)).filter(Boolean)};
   if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
   if(sql.startsWith('select k from vl_blobs'))return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k}))};
   if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
@@ -20,7 +22,7 @@ class Pool {
   if(sql.startsWith('delete from')){target.delete((sql.includes('vl_blobs')?'blob:':'')+args[0]);return {rows:[]}}
   throw Error('Unexpected SQL: '+sql);
  }
- async connect(){let snapshot;return {release(){},query:async(sql,args=[])=>{if(sql==='begin'){snapshot=new Map(rows);return{rows:[]}}if(sql==='commit'){rows=snapshot;return{rows:[]}}if(sql==='rollback'||sql.startsWith('set local')||sql.startsWith('select pg_advisory'))return{rows:[]};return this.execute(snapshot,sql,args)}}}
+ async connect(){let snapshot;return {release(){},query:async(sql,args=[])=>{if(sql==='begin'){snapshot=new Map(rows);return{rows:[]}}if(sql==='commit'){commits++;rows=snapshot;return{rows:[]}}if(sql==='rollback'||sql.startsWith('set local')||sql.startsWith('select pg_advisory'))return{rows:[]};return this.execute(snapshot,sql,args)}}}
 }
 require('pg').Pool=Pool;
 const jpeg=tag=>Buffer.concat([Buffer.from([255,216,255,224]),Buffer.from('fake JPEG data '+tag),Buffer.from([255,217])]);
@@ -40,7 +42,7 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  // Simulate old metadata with actual laptop-only photographs and a missing DB
  // original. Recovery must preserve the existing ID, owner and face index.
  const shared=await require('../pgkv').open(process.env.DATABASE_URL);
- await shared.withLock(async()=>{const db=JSON.parse((await shared.get('db')).toString());db.photos.find(p=>p.id===photo.id).storage='local';await shared.set('db',Buffer.from(JSON.stringify(db)));for(const s of ['', '.t','.w'])await shared.delBlob(photo.id+s);});
+ await shared.withLock(async()=>{const db=JSON.parse((await shared.get('db')).toString());db.photos.find(p=>p.id===photo.id).storage='local';db.events.find(e=>e.id===event.id).stats={searches:7,matches:5,single:3,zip:2};await shared.set('db',Buffer.from(JSON.stringify(db)));for(const s of ['', '.t','.w'])await shared.delBlob(photo.id+s);});
  fs.writeFileSync(path.join(folder,'photos',photo.id),jpeg('original'));fs.writeFileSync(path.join(folder,'photos',photo.id+'.t'),jpeg('thumb'));fs.writeFileSync(path.join(folder,'photos',photo.id+'.w'),jpeg('preview'));
  const hash=require('crypto').createHash('sha256').update(jpeg('original')).digest('hex');
  assert.deepEqual((await j('POST',`/api/events/${event.id}/has`,{hashes:[hash]})).have,[]);
@@ -56,12 +58,23 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  for(const [url,tag] of [[match.photos[0].thumb,'thumb'],[match.photos[0].view,'preview'],[match.photos[0].full,'original']]){
   const r=await req('GET',url);assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),jpeg(tag));
  }
+ const before=commits,start=performance.now();
+ const burst=await Promise.all(Array.from({length:100},()=>j('POST',`/api/e/${event.token}/match`,{d})));
+ assert.ok(burst.every(m=>m.photos.length===1));assert.equal(new Set(burst.map(m=>m.k)).size,100);assert.equal(commits,before,'guest matches must not lock/rewrite the catalog');
+ assert.equal((await shared.getGuestCounts([event.id])).get(event.id).searches,101);
+ console.log('PASS 100 concurrent PostgreSQL-backed match requests on mock SQL in '+Math.round(performance.now()-start)+' ms, no catalog transactions.');
+ const single=await req('GET',match.photos[0].full+'&dl=1');assert.equal(single.status,200);assert.equal((await shared.getGuestCounts([event.id])).get(event.id).single,1);
  const deny=await req('GET',`/api/e/${event.token}/p/${photo.id}?k=invalid&s=f`);assert.equal(deny.status,403);
- const zip=await req('POST',`/api/e/${event.token}/zip`,{k:match.k,ids:[photo.id]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(jpeg('original')));
+ const zip=await req('POST',`/api/e/${event.token}/zip`,{k:match.k,ids:[photo.id]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(jpeg('original')));assert.equal((await shared.getGuestCounts([event.id])).get(event.id).zip,1);
  await shared.withLock(async()=>{await shared.delBlob(photo.id+'.t');});
  const fallback=await req('GET',match.photos[0].thumb);assert.equal(fallback.status,200);assert.deepEqual(Buffer.from(await fallback.arrayBuffer()),jpeg('original'));
  await shared.withLock(async()=>{await shared.delBlob(photo.id);});
  const missing=await req('POST',`/api/e/${event.token}/match`,{d});assert.equal(missing.status,503);assert.match((await missing.json()).error,/sync the files/);
  const kv=await require('../pgkv').open(process.env.DATABASE_URL);await assert.rejects(kv.withLock(()=>kv.putBlobLimited('too-big',Buffer.alloc(100),10)),e=>e.code==='PHOTO_STORAGE_LIMIT');assert.equal(await kv.getBlob('too-big'),null);
+ // Admin sees legacy plus independent counters from the hosted guest server.
+ delete process.env.VERCEL;delete process.env.APP_MODE;process.env.DATA_DIR=folder;delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);
+ const relogin=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});assert.equal(relogin.status,200);cookie=relogin.headers.get('set-cookie').split(';')[0];
+ const stats=await j('GET','/api/stats');assert.equal(stats.searches,108);assert.equal(stats.matches,106);assert.deepEqual(stats.dl,{single:4,zip:3});
+ const list=await j('GET','/api/events');assert.deepEqual(list.events[0].stats,{searches:108,matches:106,single:4,zip:3});
  console.log('PASS PostgreSQL original, thumbnail, web and ZIP from separate guest server; no local file dependency; ticket checks; storage limit.');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

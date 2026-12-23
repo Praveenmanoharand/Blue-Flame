@@ -11,7 +11,7 @@ class Pool {
  async end(){}
  async query(sql,args=[]){return this.execute(rows,sql,args,false)}
  async execute(target,sql,args,inTx){
-  if(sql.startsWith('create table'))return {rows:[]};
+  if(sql.startsWith('create table')||sql.startsWith('select eid,'))return {rows:[]};
   if(sql.startsWith('select k,')){metaCalls++;await new Promise(r=>setTimeout(r,3));return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))}}
   if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
   if(sql.startsWith('select v from'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};

@@ -418,7 +418,7 @@ function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.lengt
  $("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
 function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | BlueFlame");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
 function wmLabel(){return "© "+(CONTACT.name||EVENT.studioName||EVENT.name||"BlueFlame")}
-function grid(){const g=$("grid");g.innerHTML="";photos.forEach((p,i)=>{const b=document.createElement("button");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="lazy" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;g.appendChild(b)});$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false;renderFnTabs()}
+function grid(){const g=$("grid");const old=new Map([...g.children].map(b=>[b.dataset.i+":"+b.dataset.url,b]));const nodes=[];photos.forEach((p,i)=>{const mark=EVENT.watermark?wmLabel():"";const existing=old.get(i+":"+p.url);const b=existing&&existing.dataset.mark===mark&&existing.firstElementChild?.tagName==="IMG"?existing:document.createElement("button");const loaded=b.classList.contains("ld");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"")+(loaded?" ld":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;if(!b.firstChild){b.dataset.url=p.url;b.dataset.mark=mark;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="${i<2?"eager":"lazy"}" fetchpriority="${i<2?"high":"auto"}" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;}b.firstChild.alt=T("big")+" "+(i+1);nodes.push(b)});if(g.children.length!==nodes.length||nodes.some((b,i)=>g.children[i]!==b))g.replaceChildren(...nodes);$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false;renderFnTabs()}
 function fnList(){return (EVENT.fns||[]).filter(Boolean)}
 function fnCount(f){return LIVE?+(FN_COUNTS[f]||0):demoAll.filter(p=>p.fn===f).length}
 function renderFnTabs(){const bar=$("fnbar"),fs=fnList();if(!bar)return;if(!fs.length||(!LIVE&&!demoAll.length)||(LIVE&&!FN_TOTAL&&!photos.length)){bar.hidden=true;bar.innerHTML="";return}const total=LIVE?FN_TOTAL:demoAll.length;bar.hidden=false;bar.innerHTML=[{k:"",l:T("allfn"),n:total}].concat(fs.map(f=>({k:f,l:f,n:fnCount(f)}))).map(it=>`<button type="button" class="fnbtn${fnSel===it.k?" on":""}" data-fn="${esc(it.k)}">${esc(it.l)}<span class="fnc">${it.n}</span></button>`).join("")}
@@ -469,7 +469,7 @@ async function dl(ids){if(!ids.length||busy)return;busy=true;
 
 /* ============ lightbox ============ */
 function openLb(i){cur=i;showLb();$("lb").classList.add("on");history.pushState({v:"lb",d:2},"")}
-function showLb(){[1,-1].forEach(d=>{const q=photos[(cur+d+photos.length)%photos.length];if(q&&q.view){const i=new Image();i.src=q.view}});$("lbImg").src=photos[cur].view||photos[cur].full||photos[cur].url;$("lbImg").alt=T("big")+" "+(cur+1);$("lbi").classList.remove("z");$("lbi").classList.toggle("wm",!!EVENT.watermark);$("lbi").dataset.wm=EVENT.watermark?wmLabel():"";upd()}
+function showLb(){$("lbImg").src=photos[cur].view||photos[cur].full||photos[cur].url;$("lbImg").alt=T("big")+" "+(cur+1);$("lbi").classList.remove("z");$("lbi").classList.toggle("wm",!!EVENT.watermark);$("lbi").dataset.wm=EVENT.watermark?wmLabel():"";upd()}
 function step(d){cur=(cur+d+photos.length)%photos.length;showLb()}
 function closeLb(){if(history.state&&history.state.v==="lb")history.back();else $("lb").classList.remove("on")}
 
@@ -523,20 +523,18 @@ async function gapi(m,p,b,opts){
 }
 function loadFace(){if(window.faceapi&&faceapi.nets.tinyFaceDetector.isLoaded&&faceapi.nets.faceLandmark68Net.isLoaded&&faceapi.nets.faceRecognitionNet.isLoaded)return Promise.resolve();
  return FP||(FP=(async()=>{if(!window.faceapi)await new Promise((ok,no)=>{const x=document.createElement("script");x.src=HEALTH.lib?"/vendor/face-api.js":FACE_JS;x.onload=ok;x.onerror=()=>no(new Error("face library failed to load"));document.head.appendChild(x)});
-  const b=HEALTH.models?"/models":FACE_MODELS;await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(b),faceapi.nets.faceLandmark68Net.loadFromUri(b),faceapi.nets.faceRecognitionNet.loadFromUri(b)]);await warm()})().catch(e=>{FP=null;throw e}))}
-async function warm(){try{const c=document.createElement("canvas");c.width=c.height=160;const x=c.getContext("2d");x.fillStyle="#888";x.fillRect(0,0,160,160);await faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:224}));await faceapi.nets.faceLandmark68Net.detectLandmarks(c);await faceapi.nets.faceRecognitionNet.computeFaceDescriptor(c)}catch(e){}}
+  const b=HEALTH.models?"/models":FACE_MODELS;await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(b),faceapi.nets.faceLandmark68Net.loadFromUri(b),faceapi.nets.faceRecognitionNet.loadFromUri(b)])})().catch(e=>{FP=null;throw e}))}
 const fe=(code,msg)=>Object.assign(new Error(msg||code),{code});
 const toCv=(src,mx)=>new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,mx/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);ok(c)};img.onerror=()=>no(fe("err2"));img.src=src});
 async function faceCode(c){const run=sz=>faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:sz,scoreThreshold:sz>224?.4:.5})).withFaceLandmarks().withFaceDescriptors();
  let r=await run(224);if(!r.length)r=await run(416);if(!r.length)throw fe("noface");
  const ar=x=>x.detection.box.width*x.detection.box.height,a=r.map(ar).sort((x,y)=>y-x);if(a.length>1&&a[1]>a[0]*.6)throw fe("multi");
  return Array.from(r.reduce((m,x)=>ar(x)>ar(m)?x:m).descriptor,v=>+v.toFixed(5))}
-async function scanLive(src,cv){selfie=src;$("sImg").src=src;const l=[...$("sl").children],sl=ms=>new Promise(r=>setTimeout(r,ms));l.forEach(x=>x.className="");l[0].className="on";mesh();go("scan");holdFlame(1);
- try{try{await loadFace()}catch(e){throw fe("model")}
-  const c=cv||await toCv(src,800);
-  const d=(await Promise.all([faceCode(c),sl(650)]))[0];DESC=d;l[0].className="ok";l[1].className="ok";l[2].className="on";
-  const r=(await Promise.all([gapi("POST","/api/e/"+TOKEN+"/match",{d}),sl(300)]))[0];l[2].className="ok";await sl(150);
-  selfie=null;$("sImg").removeAttribute("src");lastRev=r.rev||0;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total||0;fnSel=r.fn||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||""}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti();clearInterval(liveT);liveT=setInterval(liveRefresh,6000+Math.floor(Math.random()*3000))}
+async function scanLive(src,cv){selfie=src;$("sImg").src=src;const l=[...$("sl").children];l.forEach(x=>x.className="");l[0].className="on";mesh();go("scan");holdFlame(1);
+ try{const [c]=await Promise.all([cv||toCv(src,800),loadFace().catch(()=>{throw fe("model")})]);
+  const d=await faceCode(c);DESC=d;l[0].className="ok";l[1].className="ok";l[2].className="on";
+  const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d});l[2].className="ok";
+  selfie=null;$("sImg").removeAttribute("src");lastRev=r.rev||0;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total||0;fnSel=r.fn||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||""}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti();clearInterval(liveT);liveT=setInterval(liveRefresh,10000+Math.floor(Math.random()*5000))}
  catch(er){selfie=null;$("sImg").removeAttribute("src");go("home");toast(er.code&&I.en[er.code]?T(er.code):er.status===429?T("slow"):er.message||T("err2"))}
  finally{holdFlame(-1)}}
 async function liveRefresh(){if(liveBusy||fnBusy||busy||$("lb").classList.contains("on")||document.hidden||document.body.dataset.s!=="res"||!DESC)return;liveBusy=true;const request=fnRequest,descriptor=DESC;
@@ -567,6 +565,9 @@ async function bootLive(){
   if(br) br.hidden = true;
   const blTimer = setTimeout(() => { if(bl) bl.hidden = false; }, 200);
   try{
+    const initialToken=TOKEN;
+    const initialEvent=initialToken?gapi("GET","/api/e/"+initialToken).then(value=>({value}),error=>({error})):null;
+    const activeEvents=!initialToken&&STUDIO_ID?gapi("GET","/api/events/active?studio="+encodeURIComponent(STUDIO_ID)).catch(()=>({events:[]})):null;
     const hz = await gapi("GET","/api/health").catch(()=>null);
     if(!hz || hz.dbOk===false){
       document.body.classList.add("live");
@@ -589,7 +590,7 @@ async function bootLive(){
 
     if(!TOKEN){
       if(STUDIO_ID){
-        const act = await gapi("GET","/api/events/active?studio="+encodeURIComponent(STUDIO_ID)).catch(()=>({events:[]}));
+        const act = await activeEvents;
         if(act && act.events && act.events.length > 0){
           TOKEN = act.events[0].token;
           window.ACTIVE_EVENTS = act.events;
@@ -611,9 +612,11 @@ async function bootLive(){
       return;
     }
 
-    const e = await gapi("GET","/api/e/"+TOKEN);
+    loadFace().catch(()=>{});
+    const response = initialEvent ? await initialEvent : {value:await gapi("GET","/api/e/"+TOKEN)};
+    if(response.error)throw response.error;
+    const e=response.value;
     LIVE = true;
-    setTimeout(()=>loadFace().catch(()=>{}),400);
     Object.assign(EVENT,{name:e.name,date:e.date,watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||"",multi:!!e.multi,fns:Array.isArray(e.fns)?e.fns:[]});
     Object.assign(CONTACT,e.contact||{});
     document.body.classList.add("live");

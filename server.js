@@ -664,7 +664,11 @@ function getEvFeedback(e) {
   const avg = count ? +(fb.reduce((s, x) => s + (x.rating || 0), 0) / count).toFixed(2) : null;
   return { count, avg, items: fb };
 }
-const evPub = (e, baseUrl) => {
+const guestStatKeys = ['searches', 'matches', 'single', 'zip'];
+const guestStats = (e, counts) => Object.fromEntries(guestStatKeys.map(k=>[k,(Number(e.stats?.[k])||0)+(Number(counts?.get(e.id)?.[k])||0)]));
+const getGuestCounts = events => kvStore ? kvStore.getGuestCounts(events.map(e=>e.id)) : Promise.resolve(new Map());
+const evPubWithCounts = async (e, baseUrl) => evPub(e, baseUrl, await getGuestCounts([e]));
+const evPub = (e, baseUrl, counts) => {
   const fb = getEvFeedback(e);
   return {
     id: e.id,
@@ -679,7 +683,7 @@ const evPub = (e, baseUrl) => {
     revoked: e.revoked,
     guest: e.guest,
     created: e.created,
-    stats: e.stats,
+    stats: guestStats(e, counts),
     proofing: getProofing(e),
     guest_url: baseUrl ? `${baseUrl}/e/${e.token}` : `/e/${e.token}`,
     feedback_count: fb.count,
@@ -891,15 +895,16 @@ route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
 
 /* events */
 for (const p of ['/api/events', '/api/admin/events']) {
-  route('GET', p, { auth: 'u', adminOnly: 1 }, c => {
+  route('GET', p, { auth: 'u', adminOnly: 1 }, async c => {
     const uid = c.s.uid || '';
     const baseUrl = getBaseUrl(c.req, c.s && c.s.uid);
     const owned = db.events.filter(e => (e.ownerId || '') === uid);
+    const counts = c.s.scope === 'upload' ? null : await getGuestCounts(owned);
     send(c.res, 200, {
       permanent_url: `${baseUrl}/live/${uid}`,
       guest_base_url: baseUrl,
       studioId: uid,
-      events: (c.s && c.s.scope === 'upload') ? owned.map(e => ({ id: e.id, name: e.name, status: e.status, date: e.date })) : owned.map(e => evPub(e, baseUrl))
+      events: (c.s && c.s.scope === 'upload') ? owned.map(e => ({ id: e.id, name: e.name, status: e.status, date: e.date })) : owned.map(e => evPub(e, baseUrl, counts))
     });
   });
 }
@@ -936,7 +941,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
       db.events.unshift(ev);
       return ev;
     });
-    send(c.res, 201, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+    send(c.res, 201, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
@@ -969,7 +974,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
       }
       return ev;
     });
-    send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+    send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
@@ -1014,7 +1019,7 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
       return evTarget;
     });
     broadcastFlow({ type: 'go_live', eid: e.id, message: `🚀 Event "${e.name}" is now LIVE!` });
-    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+    send(c.res, 200, { ok: true, event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id/end', '/api/admin/events/:id/end']) {
@@ -1027,7 +1032,7 @@ for (const p of ['/api/events/:id/end', '/api/admin/events/:id/end']) {
       return ev;
     });
     broadcastFlow({ type: 'event_ended', eid: e.id, message: `Event "${e.name}" has ended.` });
-    send(c.res, 200, { ok: true, event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+    send(c.res, 200, { ok: true, event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
 for (const p of ['/api/events/:id/feedback', '/api/admin/events/:id/feedback']) {
@@ -1083,7 +1088,7 @@ route('POST', '/api/events/:id/revoke', { auth: 1, adminOnly: 1 }, async c => {
     ev.revoked = true;
     return ev;
   });
-  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+  send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
 route('POST', '/api/events/:id/regen-token', { auth: 1, adminOnly: 1 }, async c => {
   const e = await mutateDb(() => {
@@ -1094,7 +1099,7 @@ route('POST', '/api/events/:id/regen-token', { auth: 1, adminOnly: 1 }, async c 
     ev.revoked = false;
     return ev;
   });
-  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+  send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
 route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 2e4), ev = b.event || {}, ct = b.contact || {};
@@ -1122,7 +1127,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     for (const k of ['name', 'phone', 'whatsapp', 'email', 'instagram', 'website']) if (ct[k] !== undefined) g.contact[k] = clean(ct[k], 120);
     return target;
   });
-  send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
+  send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
 
 /* photos (admin). Original bytes + client-made thumb/web copies + face codes */
@@ -1438,12 +1443,13 @@ for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, 
 });
 
 /* stats, moderation, settings */
-route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, c => {
+route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '';
   const evs = db.events.filter(e => (e.ownerId || '') === uid);
   const phs = db.photos.filter(p => { const e = getEv(p.eid); return e && (e.ownerId || '') === uid; });
   const dl = { single: 0, zip: 0 }; let searches = 0, matches = 0;
-  for (const e of evs) { dl.single += e.stats.single; dl.zip += e.stats.zip; searches += e.stats.searches; matches += e.stats.matches; }
+  const counts = await getGuestCounts(evs);
+  for (const e of evs) { const stats=guestStats(e,counts); dl.single += stats.single; dl.zip += stats.zip; searches += stats.searches; matches += stats.matches; }
   send(c.res, 200, {
     events: evs.length,
     live: evs.filter(e => e.status === 'Live' && !e.revoked).length,
@@ -1454,7 +1460,7 @@ route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, c => {
     dl, searches, matches,
     reportsOpen: db.reports.filter(r => { const e = getEv(r.eid); return e && (e.ownerId || '') === uid && r.status === 'Open'; }).length,
     recent: phs.slice(-6).reverse().map(p => p.id),
-    perEvent: evs.map(e => ({ id: e.id, name: e.name, status: e.status, photos: phs.filter(p => p.eid === e.id).length, ...e.stats }))
+    perEvent: evs.map(e => ({ id: e.id, name: e.name, status: e.status, photos: phs.filter(p => p.eid === e.id).length, ...guestStats(e,counts) }))
   });
 });
 route('GET', '/api/reports', { auth: 1, adminOnly: 1 }, c => {
@@ -1512,7 +1518,7 @@ function broadcastFlow(evt) {
   }
 }
 
-route('GET', '/api/events/:id/stream', { auth: 1, adminOnly: 1 }, c => {
+route('GET', '/api/events/:id/stream', { auth: 1, adminOnly: 1 }, async c => {
   const uid = (c.s && c.s.uid) || '';
   const isAll = c.p.id === 'all';
   let e = null;
@@ -1524,6 +1530,7 @@ route('GET', '/api/events/:id/stream', { auth: 1, adminOnly: 1 }, c => {
     if ((e.ownerId || '') !== uid) throw new HE(403, 'you do not own this event');
   }
   const scope = isAll ? db.events.filter(x => (x.ownerId || '') === uid) : (e ? [e] : []);
+  const counts = await getGuestCounts(scope);
   const ids = new Set(scope.map(x => x.id));
   c.res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
@@ -1544,9 +1551,9 @@ route('GET', '/api/events/:id/stream', { auth: 1, adminOnly: 1 }, c => {
       cld: eventPhotos.length,
       ai: indexedPhotos.length,
       faces: totalFaces,
-      qr: scope.reduce((a, x) => a + (x.stats.searches || 0), 0),
-      mat: scope.reduce((a, x) => a + (x.stats.matches || 0), 0),
-      dl: scope.reduce((a, x) => a + (x.stats.single || 0) + (x.stats.zip || 0), 0)
+      qr: scope.reduce((a, x) => a + guestStats(x,counts).searches, 0),
+      mat: scope.reduce((a, x) => a + guestStats(x,counts).matches, 0),
+      dl: scope.reduce((a, x) => a + guestStats(x,counts).single + guestStats(x,counts).zip, 0)
     }
   };
   c.res.write(`data: ${JSON.stringify(initMsg)}\n\n`);
@@ -2045,6 +2052,19 @@ function guestEv(c) {
   if (!live(e)) throw new HE(410, 'this event is not live');
   return e;
 }
+// Historic catalog counters are preserved; PostgreSQL increments are independent.
+async function recordGuestCounts(c, delta) {
+  if (kvStore) {
+    const e = guestEv(c);
+    await kvStore.bumpGuestCounts(e.id, delta);
+    return guestEv(c);
+  }
+  return mutateDb(() => {
+    const e = guestEv(c);
+    for (const k of guestStatKeys) e.stats[k] = (Number(e.stats[k])||0) + (delta[k]||0);
+    return e;
+  });
+}
 route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
   const e = guestEv(c);
   const ent = getPlanEnt(e.ownerId);
@@ -2096,12 +2116,7 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   const fnCounts = {};
   for (const fn of fns) fnCounts[fn] = 0;
   for (const id of allIds) { const p = ok.get(id); if (p && p.fn && fnCounts[p.fn] !== undefined) fnCounts[p.fn]++; }
-  const e = await mutateDb(() => {
-    const target = guestEv(c);
-    target.stats.searches++;
-    if (ids.length) target.stats.matches++;
-    return target;
-  });
+  const e = await recordGuestCounts(c, { searches: 1, matches: ids.length ? 1 : 0 });
   broadcastFlow({ type: 'scan', eid: e.id, guest: ip(c.req), message: 'Guest scanned QR and searched face' });
   if (ids.length) broadcastFlow({ type: 'matched', eid: e.id, count: ids.length, message: `${ids.length} photo${ids.length === 1 ? '' : 's'} matched for guest` });
   if (!ids.length) return send(c.res, 200, { photos: [], rev: e.rev || 0, fn: wantFn, total: allIds.length, fnCounts });
@@ -2146,10 +2161,7 @@ route('GET', '/api/e/:t/p/:pid', { guestOnly: 1 }, async c => {
   if (!p || p.eid !== e.id || p.priv || p.blocked) throw new HE(404, 'photo not available');
   const sz = c.q.get('s'), full = sz === 'f', dl = full && c.q.get('dl') === '1';
   if (dl) {
-    await mutateDb(() => {
-      const target = guestEv(c);
-      target.stats.single++;
-    });
+    await recordGuestCounts(c, { single: 1 });
     broadcastFlow({ type: 'downloaded', eid: e.id, kind: 'single', photo: p.name, message: `Guest downloaded ${p.name}` });
   }
   await servePhoto(c, p, full ? 'file' : sz === 'w' ? 'web' : 'thumb', 'BlueFlame_' + p.name, dl, e.guest.downloadQuality);
@@ -2187,10 +2199,7 @@ route('POST', '/api/e/:t/zip', { guestOnly: 1 }, async c => {
     files.push({ name: String(files.length + 1).padStart(3, '0') + '_' + p.name.replace(/[^\w.\- ]/g, '_'), path: path.join(PH, keyName), s3Key: keyName, size: p.size, storage:p.storage });
   }
   if (!files.length) throw new HE(400, 'no photos selected');
-  await mutateDb(() => {
-    const e = guestEv(c);
-    e.stats.zip++;
-  });
+  await recordGuestCounts(c, { zip: 1 });
   broadcastFlow({ type: 'downloaded', eid: e0.id, kind: 'zip', count: files.length, message: `Guest downloaded ZIP (${files.length} photos)` });
   await zipTo(c.res, files);
 });
