@@ -17,6 +17,9 @@ const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
 const APP_MODE = ['guest', 'admin', 'both'].includes((process.env.APP_MODE || '').toLowerCase()) ? process.env.APP_MODE.toLowerCase() : 'both';
 const ROOT_IS_GUEST = process.env.ROOT_IS_GUEST ? process.env.ROOT_IS_GUEST === '1' : IS_VERCEL;
 const GUEST_BASE = (process.env.PUBLIC_GUEST_URL || '').trim().replace(/\/+$/, '');
+const PG_PHOTOS = process.env.PHOTO_STORAGE === 'postgres';
+const PG_PHOTO_CAP = 4200000;
+const PG_TOTAL_CAP = 100 * 1024 * 1024;
 const ROOT = __dirname, PUB = path.join(ROOT, 'public');
 const DATA = process.env.DATA_DIR || (IS_VERCEL ? path.join(os.tmpdir(), 'blueflame-data') : path.join(ROOT, 'data'));
 const PH = path.join(DATA, 'photos');
@@ -396,9 +399,16 @@ const getPlanEnt = uid => {
   const tier = u.planOverride==='pro'||u.planOverride==='studio'?u.planOverride:'';
   const account=tier?{billing:{plan:tier,status:'active',cycle:'monthly',currentEnd:0,history:[]}}:u;
   const ent=billing.getEntitlements(account,{isVercel:IS_VERCEL,hasS3:!!s3Store});
+  if(PG_PHOTOS) ent.effectiveMaxUploadBytes=Math.min(ent.effectiveMaxUploadBytes,PG_PHOTO_CAP);
   if(tier){ent.planOverride=true;ent.subscription.planOverride=true;}
   return ent;
 };
+async function putPgPhoto(key, bytes) {
+  if (!kvStore) throw new HE(503,'PostgreSQL photo storage is unavailable');
+  if (bytes.length > PG_PHOTO_CAP) throw new HE(413,'Temporary PostgreSQL photo storage supports at most 4.2 MB per file');
+  try { await kvStore.putBlobLimited(key,bytes,PG_TOTAL_CAP); }
+  catch (err) { if(err.code==='PHOTO_STORAGE_LIMIT') throw new HE(413,'Temporary PostgreSQL photo storage limit (100 MiB) reached. Free up space before uploading.'); throw err; }
+}
 const planErr = (msg, requiredPlan, currentPlan) => new HE(403, msg, { code: 'PLAN_UPGRADE_REQUIRED', requiredPlan, currentPlan });
 const rzpClient = () => billing.createRazorpayClient({
   keyId: process.env.RAZORPAY_KEY_ID || '',
@@ -662,13 +672,24 @@ function mimeOf(b) {
 const rmFiles = (id, storage=db.photos.find(p=>p.id===id)?.storage) => {
   ['', '.t', '.w'].forEach(x => {
     try { fs.unlinkSync(path.join(PH, id + x)); } catch (e) { /* already gone */ }
-    if (storage!=='local' && s3Store) s3Store.del(id + x).catch(() => {});
-    if (!storage && kvStore) kvStore.delBlob(id + x).catch(() => {});
+    if ((!storage || storage==='s3') && s3Store) s3Store.del(id + x).catch(() => {});
+    if ((!storage || storage==='postgres') && kvStore) kvStore.delBlob(id + x).catch(() => {});
   });
 };
+async function removePhotoFiles(p) {
+  if(p.storage==='postgres') {
+    if(!kvStore) throw new HE(503,'PostgreSQL photo storage is unavailable');
+    for(const suffix of ['', '.t', '.w']) await kvStore.delBlob(p.id+suffix);
+    // Retain any migrated local copy as a backup; no guest can fetch a deleted record.
+    return;
+  }
+  rmFiles(p.id,p.storage);
+}
 
 /* auto-retention cleanup scheduler (local long-running mode) */
-function checkRetention() {
+async function checkRetention() {
+  if (process.env.DATABASE_URL && !kvStore) return;
+  const prune = async () => {
   const orig = (db.settings && db.settings.orig) || '';
   if (!orig || orig === 'Until I delete') return;
   let days = 0;
@@ -681,7 +702,7 @@ function checkRetention() {
   for (const e of [...db.events]) {
     const evDate = e.date ? new Date(e.date).getTime() : e.created;
     if (evDate < cutoff || (e.status === 'Ended' && e.created < cutoff)) {
-      db.photos.filter(p => p.eid === e.id).forEach(p => rmFiles(p.id));
+      for(const p of db.photos.filter(p => p.eid === e.id)) await removePhotoFiles(p);
       db.photos = db.photos.filter(p => p.eid !== e.id);
       FACES = FACES.filter(f => f.eid !== e.id);
       db.reports = db.reports.filter(r => r.eid !== e.id);
@@ -689,9 +710,13 @@ function checkRetention() {
       changed = true;
     }
   }
-  if (changed) { reindex(); save(); saveFacesSoon(); }
+  if (changed) reindex();
+  return changed;
+  };
+  if(kvStore) await mutateDb(prune,{saveFaces:true});
+  else if(await prune()) { save(); saveFacesSoon(); }
 }
-if (!IS_VERCEL) setInterval(checkRetention, 3600e3).unref();
+if (!IS_VERCEL) setInterval(()=>checkRetention().catch(err=>console.error('[Retention]',err.code||'cleanup failed')), 3600e3).unref();
 if (!IS_VERCEL) setInterval(pruneConnectSessions, 3600e3).unref();
 
 /* ---------- router ---------- */
@@ -715,8 +740,8 @@ route('GET', '/api/health', {}, c => {
     pgConnected: !!kvStore,
     dbOk: !c.kvErr,
     dbError: c.kvErr ? 'database unavailable' : null,
-    s3: !!s3Store,
-    photoStorage: ent.features.r2FullRes && s3Store ? 'shared' : IS_VERCEL ? 'unavailable' : 'local',
+    s3: !!s3Store && !PG_PHOTOS,
+    photoStorage: PG_PHOTOS ? (kvStore ? 'postgres' : 'unavailable') : ent.features.r2FullRes && s3Store ? 'shared' : IS_VERCEL ? 'unavailable' : 'local',
     analytics: true,
     plan: ent.plan,
     features: ent.features,
@@ -901,11 +926,11 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
 }
 for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
   route('DELETE', p, { auth: 1, adminOnly: 1 }, async c => {
-    await mutateDb(() => {
+    await mutateDb(async () => {
       const e = getEv(c.p.id);
       if (!e) throw new HE(404, 'no such event');
       if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-      db.photos.filter(p => p.eid === e.id).forEach(p => rmFiles(p.id));
+      for(const photo of db.photos.filter(p => p.eid === e.id)) await removePhotoFiles(photo);
       db.photos = db.photos.filter(p => p.eid !== e.id);
       FACES = FACES.filter(f => f.eid !== e.id);
       db.reports = db.reports.filter(r => r.eid !== e.id);
@@ -1077,13 +1102,14 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return send(c.res, 409, { error: 'duplicate', id: dup.id });
   }
-  if (!s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2PlanRequired: true });
+  if (PG_PHOTOS || !s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2PlanRequired: !PG_PHOTOS });
   const photoId = 'p_' + rid(8);
   const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
   const uploadTicket=signTok({scope:'photo_upload',id:photoId,eid:e.id,uid:c.s.uid||'',hash,size,exp:now()+10*60e3});
   send(c.res, 200, { direct: true, photoId, uploadUrl, uploadTicket });
 });
 route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, async c => {
+  if(PG_PHOTOS) throw new HE(409,'PostgreSQL photo mode is active; restart the upload without direct object storage.');
   const b = await jbody(c.req, 2e4);
   const id = clean(b.photoId, 32);
   const hash = clean(b.hash, 128);
@@ -1131,7 +1157,8 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   const ent0 = getPlanEnt(c.s && c.s.uid);
-  const storage=ent0.features.r2FullRes && s3Store ? 's3' : 'local';
+  const storage=PG_PHOTOS ? 'postgres' : ent0.features.r2FullRes && s3Store ? 's3' : 'local';
+  if(storage==='postgres' && !kvStore) throw new HE(503,'PostgreSQL photo storage is unavailable');
   if(IS_VERCEL && storage==='local') throw new HE(503,'Photo storage is not available on this hosted server. Use the laptop uploader or configure shared R2/S3 on a paid plan.');
   const buf = await body(c.req, ent0.effectiveMaxUploadBytes), mt = mimeOf(buf);
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
@@ -1159,8 +1186,8 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   try { fnHdr = decodeURIComponent(String(c.req.headers['x-function'] || '')); } catch (er) { /* ignore bad header */ }
   const id = 'p_' + rid(8);
   if (storage==='s3') await s3Store.put(id, buf);
-  else await fs.promises.writeFile(path.join(PH, id), buf);
-  const out = await mutateDb(() => {
+  else if(storage==='local') await fs.promises.writeFile(path.join(PH, id), buf);
+  const out = await mutateDb(async () => {
     const evNow = getEv(c.p.id);
     if (!evNow) throw new HE(404, 'no such event');
     const ent = getPlanEnt(c.s && c.s.uid);
@@ -1169,13 +1196,14 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === evNow.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
+    if(storage==='postgres') await putPgPhoto(id,buf);
     const p = { id, eid: evNow.id, storage, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), fn: fnOf(evNow, fnHdr), created: now() };
     db.photos.push(p);
     recordCameraReceipt(c, p);
     return { p, e: evNow };
   });
   if (out.dup) {
-    rmFiles(id,storage);
+    if(storage!=='postgres') rmFiles(id,storage);
     return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
   }
   broadcastFlow({ type: 'uploaded', eid: out.e.id, photo: out.p.name, size: buf.length, message: `${out.p.name} received from camera` });
@@ -1229,16 +1257,17 @@ for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth:
   if (!p0) throw new HE(404, 'no such photo');
   const ev0 = getEv(p0.eid);
   if (!ev0 || (ev0.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
-  const buf = await body(c.req, k === 'thumb' ? 1e6 : 8e6);
+  const buf = await body(c.req, k === 'thumb' ? 1e6 : p0.storage==='postgres' ? PG_PHOTO_CAP : 8e6);
   if (mimeOf(buf) !== 'image/jpeg') throw new HE(415, 'JPEG only');
   const suf = (k === 'thumb' ? '.t' : '.w');
   const cloud=p0.storage==='s3'||(!p0.storage && !fs.existsSync(path.join(PH,p0.id)) && getPlanEnt(c.s.uid).features.r2FullRes && !!s3Store);
   if(cloud){if(!s3Store)throw new HE(503,'Shared photo storage is unavailable');await s3Store.put(p0.id+suf,buf);}
-  else if(IS_VERCEL)throw new HE(503,'Photo is stored on the laptop. Generate previews there.');
-  else await fs.promises.writeFile(path.join(PH,p0.id+suf),buf);
-  await mutateDb(() => {
+  else if(p0.storage!=='postgres' && IS_VERCEL)throw new HE(503,'Photo is stored on the laptop. Generate previews there.');
+  else if(p0.storage!=='postgres') await fs.promises.writeFile(path.join(PH,p0.id+suf),buf);
+  await mutateDb(async () => {
     const p = getPh(c.p.pid);
     if (!p) throw new HE(404, 'no such photo');
+    if(p.storage==='postgres') await putPgPhoto(p.id+suf,buf);
     p[k === 'thumb' ? 't' : 'w'] = true;
   });
   send(c.res, 200, { ok: true });
@@ -1279,12 +1308,12 @@ route('PATCH', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
   send(c.res, 200, { photo: pp(p) });
 });
 route('DELETE', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
-  await mutateDb(() => {
+  await mutateDb(async () => {
     const p = getPh(c.p.pid);
     if (!p) throw new HE(404, 'no such photo');
     const evD = getEv(p.eid);
     if (!evD || (evD.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
-    rmFiles(p.id);
+    await removePhotoFiles(p);
     touch(p.eid);
     db.photos = db.photos.filter(x => x !== p);
     FACES = FACES.filter(f => f.pid !== p.id);
@@ -1302,14 +1331,14 @@ async function servePhoto(c, p, k, name, dl, quality) {
   const safeDisp = dl ? `attachment; filename="${String(name || p.name).replace(/[^\w.\- ]/g, '_')}"` : undefined;
   const h = { 'Content-Type': mt, 'Cache-Control': 'private, max-age=300', ...SEC };
   if (safeDisp) h['Content-Disposition'] = safeDisp;
-  if (fs.existsSync(fp)) {
+  if (p.storage!=='postgres' && fs.existsSync(fp)) {
     h['Content-Length'] = fs.statSync(fp).size;
     c.res.writeHead(200, h);
     fs.createReadStream(fp).pipe(c.res);
     return;
   }
   if(p.storage==='local')throw new HE(404,'Photo is stored on the photographer’s laptop and unavailable on this server');
-  if (s3Store) {
+  if (s3Store && p.storage!=='postgres') {
     if (IS_VERCEL && (k === 'file' || dl)) {
       const url = s3Store.presignGet(f, { expires: 300, disposition: safeDisp, contentType: mt });
       c.res.writeHead(302, { Location: url, 'Cache-Control': 'no-store', ...SEC });
@@ -1327,7 +1356,7 @@ async function servePhoto(c, p, k, name, dl, quality) {
     } catch (err) {}
   }
   if (kvStore) {
-    const buf = await kvStore.getBlob(f).catch(() => null);
+    const buf = await kvStore.getBlob(f).catch(err => { if(p.storage==='postgres') throw new HE(503,'PostgreSQL photo storage is unavailable'); return null; });
     if (buf) {
       h['Content-Length'] = buf.length;
       c.res.writeHead(200, h);
@@ -1337,12 +1366,12 @@ async function servePhoto(c, p, k, name, dl, quality) {
   }
   throw new HE(404, 'file missing');
 }
-for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, c => {
+for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, async c => {
   const p = getPh(c.p.pid);
   if (!p) throw new HE(404, 'no such photo');
   const evP = getEv(p.eid);
   if (!evP || (evP.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
-  servePhoto(c, p, k);
+  await servePhoto(c, p, k);
 });
 
 /* stats, moderation, settings */
@@ -2349,12 +2378,12 @@ async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
 async function writeZip(res, files, zipName) {
   const streams = [];
   for (const f of files) {
-    if (fs.existsSync(f.path)) {
+    if (f.storage!=='postgres' && fs.existsSync(f.path)) {
       streams.push({ name: f.name, open: () => fs.createReadStream(f.path) });
-    } else if (f.storage!=='local' && s3Store && f.s3Key) {
+    } else if ((!f.storage || f.storage==='s3') && s3Store && f.s3Key) {
       const obj = await s3Store.open(f.s3Key);
       if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream, close: () => obj.stream.destroy() });
-    } else if (!f.storage && kvStore && f.s3Key) {
+    } else if ((!f.storage || f.storage==='postgres') && kvStore && f.s3Key) {
       const buf = await kvStore.getBlob(f.s3Key).catch(() => null);
       if (buf) streams.push({ name: f.name, open: async function* () { yield buf; } });
     }

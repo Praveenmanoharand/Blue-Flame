@@ -41,6 +41,13 @@ module.exports.open = async url => {
     },
     async del(k) { await query('delete from vl_kv where k=$1', [k]); },
     async putBlob(k, buf) { await query('insert into vl_blobs (k, v) values ($1, $2) on conflict (k) do update set v = excluded.v', [k, buf]); },
+    // Call inside withLock() so all photo writers share the same transactional budget.
+    async putBlobLimited(k, buf, maxBytes) {
+      if (!tx.getStore()) throw new Error('Photo write requires a transaction');
+      const r = await query('select coalesce(sum(octet_length(v)), 0)::bigint as bytes from vl_blobs where k <> $1', [k]);
+      if (Number(r.rows[0].bytes) + buf.length > maxBytes) throw Object.assign(new Error('PostgreSQL photo storage limit reached'), {code:'PHOTO_STORAGE_LIMIT'});
+      await query('insert into vl_blobs (k, v) values ($1, $2) on conflict (k) do update set v = excluded.v', [k, buf]);
+    },
     async getBlob(k) { const r = await query('select v from vl_blobs where k=$1', [k]); return r.rows[0] ? r.rows[0].v : null; },
     async delBlob(k) { await query('delete from vl_blobs where k=$1', [k]); },
     async withLock(fn, lockId = 42819) {

@@ -7,9 +7,11 @@
 - **Admin Dashboard (Private)**: `https://<your-app>.vercel.app/admin`
 
 ## 1. Storage Setup (Supabase Postgres Ready)
+**Temporary PostgreSQL photo delivery (no R2 or tunnel):** Set `PHOTO_STORAGE=postgres` in both the local `.env` and Vercel environment, with the same `DATABASE_URL`. Redeploy and restart the laptop server. New photos are stored privately in `vl_blobs` (4.2 MB per file, 100 MiB total logical blob bytes). Existing plan quotas and guest match tickets still apply; this is a temporary override of local/R2 routing for all plans. For an existing gallery, run `node --env-file=.env scripts/migrate-event-photos-to-postgres.js --active` for a dry run, then repeat with `--apply` if exactly one eligible gallery is live. Use `--list` and `--event EVENT_ID` if there are multiple. The script keeps local originals and preserves the live database and face index. Removing the override restores normal routing for new photos; already migrated photos remain readable from PostgreSQL.
+
 1. **PostgreSQL (`DATABASE_URL`)**: Connected to your Supabase / Neon Postgres database (`vl_kv` for events/face codes and `vl_blobs` as built-in photo storage fallback).
 2. **Cloudflare R2 (Optional Upgrade for Full-Res >4.5 MB DSLR Originals)**:
-   - Without `S3_*`, photos automatically fall back to 1600px web JPEGs stored in Postgres `vl_blobs` (so everything works immediately on Vercel!).
+   - Free-plan photos and previews stay on the photographer's laptop. PostgreSQL stores metadata and face codes, not new photo files. Vercel can find matches but cannot deliver laptop-only files. For temporary phone testing, run the local photographer dashboard and `powershell -NoProfile -ExecutionPolicy Bypass -File .\start-guest-tunnel.ps1` in a separate terminal. Set the dashboard's Guest page URL to the temporary HTTPS URL printed by cloudflared, then display a fresh QR. Keep both services running; the temporary link changes when restarted. Use only test photos on this development tunnel. For hosted delivery, paid users need configured shared storage and previously local photos must be migrated separately.
    - To store unlimited 25 MB originals with zero egress fees, create an R2 bucket (e.g., `blueflame-photos`), create an R2 API Token (Object Read & Write), and add `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION=auto`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`.
    - In **R2 Bucket -> Settings -> CORS Policy**, allow `GET`, `PUT`, `HEAD` from your Vercel URL (`https://<your-app>.vercel.app`):
      ```json

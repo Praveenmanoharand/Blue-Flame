@@ -9,6 +9,7 @@
     "test:billing": "node test/billing.test.js",
     "test:watch": "node test/watch.test.js",
     "test:storage": "node test/storage.test.js",
+    "test:postgres-photos": "node test/postgres-photos.test.js",
     "test:vercel": "node test/vercel.test.js",
     "watch": "node watch-folder.js",
     "ftp": "node ftp-bridge.js",

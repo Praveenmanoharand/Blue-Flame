@@ -1,0 +1,50 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createTransport}=require('./offline-transport');
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-photos-'));
+Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid/test',PHOTO_STORAGE:'postgres',ADMIN_EMAIL:'pgphoto@test.io',ADMIN_PASSWORD:'photo-password-123',SESSION_SECRET:'test-session-secret-for-pg-photos'});
+for(const k of ['VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
+// Test real pgkv logic with an isolated fake SQL backend, no production database.
+let rows=new Map(),ts=0;
+class Pool {
+ on(){} async end(){}
+ async query(sql,args=[]){return this.execute(rows,sql,args)}
+ async execute(target,sql,args){
+  if(sql.startsWith('create table'))return {rows:[]};
+  if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
+  if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
+  if(sql.startsWith('select coalesce(sum'))return {rows:[{bytes:[...target].filter(([k])=>k.startsWith('blob:')&&k!=='blob:'+args[0]).reduce((n,[,v])=>n+v.v.length,0)}]};
+  if(sql.startsWith('select v from')){const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
+  if(sql.startsWith('insert into')){const key=(sql.includes('vl_blobs')?'blob:':'')+args[0],row={v:Buffer.from(args[1]),ts:++ts};target.set(key,row);return {rows:[row]}}
+  if(sql.startsWith('delete from')){target.delete((sql.includes('vl_blobs')?'blob:':'')+args[0]);return {rows:[]}}
+  throw Error('Unexpected SQL: '+sql);
+ }
+ async connect(){let snapshot;return {release(){},query:async(sql,args=[])=>{if(sql==='begin'){snapshot=new Map(rows);return{rows:[]}}if(sql==='commit'){rows=snapshot;return{rows:[]}}if(sql==='rollback'||sql.startsWith('set local')||sql.startsWith('select pg_advisory'))return{rows:[]};return this.execute(snapshot,sql,args)}}}
+}
+require('pg').Pool=Pool;
+const jpeg=tag=>Buffer.concat([Buffer.from([255,216,255,224]),Buffer.from('fake JPEG data '+tag),Buffer.from([255,217])]);
+let transport=createTransport(require('../server').handle),cookie='';
+const req=(method,url,b)=>transport('http://test.invalid'+url,{method,headers:{cookie,'x-requested-with':'blueflame','content-type':Buffer.isBuffer(b)?'application/octet-stream':'application/json','x-filename':'test.jpg'},body:b===undefined?undefined:Buffer.isBuffer(b)?b:JSON.stringify(b)});
+const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.equal(r.status,status);return r.json()};
+(async()=>{
+ const login=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];
+ const {event}=await j('POST','/api/events',{name:'Temporary PG'},201);
+ const {photo}=await j('POST',`/api/events/${event.id}/photos`,jpeg('original'),201);assert.equal(photo.storage,'postgres');
+ assert.equal(fs.existsSync(path.join(folder,'photos',photo.id)),false);
+ await j('POST',`/api/photos/${photo.id}/thumb`,jpeg('thumb'));
+ await j('POST',`/api/photos/${photo.id}/web`,jpeg('preview'));
+ const d=Array(128).fill(0.1);
+ await j('POST',`/api/photos/${photo.id}/faces`,{faces:[{d}]});
+ await j('PATCH',`/api/events/${event.id}`,{status:'Live'});
+ // New hosted guest instance cannot see any laptop directory or in-memory state.
+ process.env.VERCEL='1';process.env.APP_MODE='guest';process.env.DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-guest-'));
+ delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);cookie='';
+ const match=await j('POST',`/api/e/${event.token}/match`,{d});assert.equal(match.photos.length,1);
+ for(const [url,tag] of [[match.photos[0].thumb,'thumb'],[match.photos[0].view,'preview'],[match.photos[0].full,'original']]){
+  const r=await req('GET',url);assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),jpeg(tag));
+ }
+ const deny=await req('GET',`/api/e/${event.token}/p/${photo.id}?k=invalid&s=f`);assert.equal(deny.status,403);
+ const zip=await req('POST',`/api/e/${event.token}/zip`,{k:match.k,ids:[photo.id]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(jpeg('original')));
+ const kv=await require('../pgkv').open(process.env.DATABASE_URL);await assert.rejects(kv.withLock(()=>kv.putBlobLimited('too-big',Buffer.alloc(100),10)),e=>e.code==='PHOTO_STORAGE_LIMIT');assert.equal(await kv.getBlob('too-big'),null);
+ console.log('PASS PostgreSQL original, thumbnail, web and ZIP from separate guest server; no local file dependency; ticket checks; storage limit.');process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
