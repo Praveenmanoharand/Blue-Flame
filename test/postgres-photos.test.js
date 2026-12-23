@@ -12,6 +12,7 @@ class Pool {
  async execute(target,sql,args){
   if(sql.startsWith('create table'))return {rows:[]};
   if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
+  if(sql.startsWith('select k from vl_blobs'))return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k}))};
   if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
   if(sql.startsWith('select coalesce(sum'))return {rows:[{bytes:[...target].filter(([k])=>k.startsWith('blob:')&&k!=='blob:'+args[0]).reduce((n,[,v])=>n+v.v.length,0)}]};
   if(sql.startsWith('select v from')){const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
@@ -36,6 +37,18 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  const d=Array(128).fill(0.1);
  await j('POST',`/api/photos/${photo.id}/faces`,{faces:[{d}]});
  await j('PATCH',`/api/events/${event.id}`,{status:'Live'});
+ // Simulate old metadata with actual laptop-only photographs and a missing DB
+ // original. Recovery must preserve the existing ID, owner and face index.
+ const shared=await require('../pgkv').open(process.env.DATABASE_URL);
+ await shared.withLock(async()=>{const db=JSON.parse((await shared.get('db')).toString());db.photos.find(p=>p.id===photo.id).storage='local';await shared.set('db',Buffer.from(JSON.stringify(db)));for(const s of ['', '.t','.w'])await shared.delBlob(photo.id+s);});
+ fs.writeFileSync(path.join(folder,'photos',photo.id),jpeg('original'));fs.writeFileSync(path.join(folder,'photos',photo.id+'.t'),jpeg('thumb'));fs.writeFileSync(path.join(folder,'photos',photo.id+'.w'),jpeg('preview'));
+ const hash=require('crypto').createHash('sha256').update(jpeg('original')).digest('hex');
+ assert.deepEqual((await j('POST',`/api/events/${event.id}/has`,{hashes:[hash]})).have,[]);
+ await require('../server').recoverLiveLaptopPhotos();assert.deepEqual(await shared.getBlob(photo.id),jpeg('original'));
+ assert.deepEqual((await j('POST',`/api/events/${event.id}/has`,{hashes:[hash]})).have,[hash]);
+ await shared.withLock(async()=>{await shared.delBlob(photo.id);});
+ assert.deepEqual((await j('POST',`/api/events/${event.id}/has`,{hashes:[hash]})).have,[]);
+ const recovered=await j('POST',`/api/events/${event.id}/photos`,jpeg('original'),201);assert.equal(recovered.photo.id,photo.id);assert.equal(recovered.recovered,true);
  // New hosted guest instance cannot see any laptop directory or in-memory state.
  process.env.VERCEL='1';process.env.APP_MODE='guest';process.env.DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-guest-'));
  delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);cookie='';
@@ -45,6 +58,10 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  }
  const deny=await req('GET',`/api/e/${event.token}/p/${photo.id}?k=invalid&s=f`);assert.equal(deny.status,403);
  const zip=await req('POST',`/api/e/${event.token}/zip`,{k:match.k,ids:[photo.id]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(jpeg('original')));
+ await shared.withLock(async()=>{await shared.delBlob(photo.id+'.t');});
+ const fallback=await req('GET',match.photos[0].thumb);assert.equal(fallback.status,200);assert.deepEqual(Buffer.from(await fallback.arrayBuffer()),jpeg('original'));
+ await shared.withLock(async()=>{await shared.delBlob(photo.id);});
+ const missing=await req('POST',`/api/e/${event.token}/match`,{d});assert.equal(missing.status,503);assert.match((await missing.json()).error,/sync the files/);
  const kv=await require('../pgkv').open(process.env.DATABASE_URL);await assert.rejects(kv.withLock(()=>kv.putBlobLimited('too-big',Buffer.alloc(100),10)),e=>e.code==='PHOTO_STORAGE_LIMIT');assert.equal(await kv.getBlob('too-big'),null);
  console.log('PASS PostgreSQL original, thumbnail, web and ZIP from separate guest server; no local file dependency; ticket checks; storage limit.');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

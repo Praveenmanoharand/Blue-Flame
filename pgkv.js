@@ -49,6 +49,7 @@ module.exports.open = async url => {
       await query('insert into vl_blobs (k, v) values ($1, $2) on conflict (k) do update set v = excluded.v', [k, buf]);
     },
     async getBlob(k) { const r = await query('select v from vl_blobs where k=$1', [k]); return r.rows[0] ? r.rows[0].v : null; },
+    async hasBlobs(keys) { if(!keys.length)return new Set(); const r=await query('select k from vl_blobs where k = any($1::text[])',[keys]); return new Set(r.rows.map(row=>row.k)); },
     async delBlob(k) { await query('delete from vl_blobs where k=$1', [k]); },
     async withLock(fn, lockId = 42819) {
       const run = async () => {

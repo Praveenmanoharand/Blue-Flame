@@ -17,7 +17,11 @@ const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
 const APP_MODE = ['guest', 'admin', 'both'].includes((process.env.APP_MODE || '').toLowerCase()) ? process.env.APP_MODE.toLowerCase() : 'both';
 const ROOT_IS_GUEST = process.env.ROOT_IS_GUEST ? process.env.ROOT_IS_GUEST === '1' : IS_VERCEL;
 const GUEST_BASE = (process.env.PUBLIC_GUEST_URL || '').trim().replace(/\/+$/, '');
-const PG_PHOTOS = process.env.PHOTO_STORAGE === 'postgres';
+// With a configured database and no object store, the temporary DB-backed
+// deployment is the default on both laptop and Vercel. Explicit auto restores
+// the original plan-based local/R2 policy.
+const photoMode = String(process.env.PHOTO_STORAGE||'').trim().toLowerCase();
+const PG_PHOTOS = photoMode==='postgres' || (!photoMode && !!process.env.DATABASE_URL && !(process.env.S3_BUCKET && (process.env.S3_ACCESS_KEY||process.env.AWS_ACCESS_KEY_ID) && (process.env.S3_SECRET_KEY||process.env.AWS_SECRET_ACCESS_KEY)));
 const PG_PHOTO_CAP = 4200000;
 const PG_TOTAL_CAP = 100 * 1024 * 1024;
 const ROOT = __dirname, PUB = path.join(ROOT, 'public');
@@ -409,6 +413,49 @@ async function putPgPhoto(key, bytes) {
   try { await kvStore.putBlobLimited(key,bytes,PG_TOTAL_CAP); }
   catch (err) { if(err.code==='PHOTO_STORAGE_LIMIT') throw new HE(413,'Temporary PostgreSQL photo storage limit (100 MiB) reached. Free up space before uploading.'); throw err; }
 }
+async function repairDuplicatePg(p,buf) {
+  if(!PG_PHOTOS || !kvStore) return false;
+  const existing = await kvStore.getBlob(p.id);
+  if(p.storage==='postgres' && existing && crypto.createHash('sha256').update(existing).digest('hex')===p.hash) return false;
+  await putPgPhoto(p.id,buf);
+  const previews=await kvStore.hasBlobs([p.id+'.t',p.id+'.w']);
+  p.storage='postgres'; p.t=previews.has(p.id+'.t'); p.w=previews.has(p.id+'.w');
+  touch(p.eid);
+  return true;
+}
+// A laptop with the original files can recover live galleries without a second
+// camera upload. Never read arbitrary paths or replace the shared metadata.
+let pgRecoveryRunning=false;
+async function recoverLiveLaptopPhotos(){
+  if(!PG_PHOTOS||IS_VERCEL||pgRecoveryRunning)return;
+  pgRecoveryRunning=true;
+  try{
+    await refreshForRequest();
+    if(!kvStore)return;
+    const active=new Set(db.events.filter(e=>e.status==='Live'&&!e.revoked).map(e=>e.id));
+    const candidates=db.photos.filter(p=>active.has(p.eid)&&(!p.storage||p.storage==='local')&&/^p_[a-f0-9]{16}$/.test(p.id)&&fs.existsSync(path.join(PH,p.id)));
+    let repaired=0;
+    for(const candidate of candidates){
+      if(repaired>=8)break;
+      const original=await fs.promises.readFile(path.join(PH,candidate.id));
+      if(original.length>PG_PHOTO_CAP||original.length!==candidate.size||crypto.createHash('sha256').update(original).digest('hex')!==candidate.hash)continue;
+      const variants={};
+      for(const suffix of ['.t','.w']){
+        try{const bytes=await fs.promises.readFile(path.join(PH,candidate.id+suffix));if(bytes.length<=PG_PHOTO_CAP&&mimeOf(bytes)==='image/jpeg')variants[suffix]=bytes;}catch(err){if(err.code!=='ENOENT')throw err;}
+      }
+      await mutateDb(async()=>{
+        const p=getPh(candidate.id),e=p&&getEv(p.eid);
+        if(!p||!e||e.status!=='Live'||e.revoked||p.hash!==candidate.hash||(p.storage&&p.storage!=='local'))return;
+        await repairDuplicatePg(p,original);
+        for(const [suffix,bytes] of Object.entries(variants)){await putPgPhoto(p.id+suffix,bytes);p[suffix==='.t'?'t':'w']=true;}
+        touch(p.eid);
+      });
+      console.log('[Photo recovery] Synced a verified local photo to PostgreSQL');
+      repaired++;
+    }
+  }catch(err){console.error('[Photo recovery]',err.code||err.message||'unavailable');}
+  finally{pgRecoveryRunning=false;}
+}
 const planErr = (msg, requiredPlan, currentPlan) => new HE(403, msg, { code: 'PLAN_UPGRADE_REQUIRED', requiredPlan, currentPlan });
 const rzpClient = () => billing.createRazorpayClient({
   keyId: process.env.RAZORPAY_KEY_ID || '',
@@ -742,6 +789,7 @@ route('GET', '/api/health', {}, c => {
     dbError: c.kvErr ? 'database unavailable' : null,
     s3: !!s3Store && !PG_PHOTOS,
     photoStorage: PG_PHOTOS ? (kvStore ? 'postgres' : 'unavailable') : ent.features.r2FullRes && s3Store ? 'shared' : IS_VERCEL ? 'unavailable' : 'local',
+    photoDeliveryVersion: 2,
     analytics: true,
     plan: ent.plan,
     features: ent.features,
@@ -1165,6 +1213,17 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
   const existingDup = db.photos.find(p => p.eid === e.id && p.hash === hash);
   if (existingDup) {
+    if(PG_PHOTOS){
+      const repaired=await mutateDb(async()=>{
+        const target=getEv(c.p.id),dup=db.photos.find(p=>p.eid===c.p.id&&p.hash===hash);
+        if(!target||target.ownerId!==c.s.uid||!dup)throw new HE(409,'Photo changed; retry transfer');
+        const didRepair=await repairDuplicatePg(dup,buf);
+        recordCameraReceipt(c,dup,c.req.headers['x-source']);
+        return didRepair?dup:null;
+      });
+      if(repaired)return send(c.res,201,{photo:pp(repaired),recovered:true});
+      return send(c.res,409,{error:'duplicate',id:existingDup.id});
+    }
     // Confirm an identical JPEG arriving via the second transfer path
     // using its received bytes; retain just one photo in the gallery.
     if(c.req.headers['x-connect-session']){
@@ -1192,7 +1251,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
     if (!evNow) throw new HE(404, 'no such event');
     const ent = getPlanEnt(c.s && c.s.uid);
     const dup = db.photos.find(p => p.eid === evNow.id && p.hash === hash);
-    if (dup) { recordCameraReceipt(c,dup,c.req.headers['x-source']); return { dup }; }
+    if (dup) { const repaired=storage==='postgres'&&await repairDuplicatePg(dup,buf); recordCameraReceipt(c,dup,c.req.headers['x-source']); return repaired?{p:dup,e:evNow}:{dup}; }
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === evNow.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
@@ -1249,7 +1308,10 @@ route('POST', '/api/events/:id/has', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-  const b = await jbody(c.req, 2e5), have = new Set(db.photos.filter(p => p.eid === c.p.id).map(p => p.hash));
+  const b = await jbody(c.req, 2e5), requested=new Set(Array.isArray(b.hashes)?b.hashes:[]);
+  const photos=db.photos.filter(p=>p.eid===c.p.id&&requested.has(p.hash));
+  const present=PG_PHOTOS&&kvStore?await kvStore.hasBlobs(photos.filter(p=>p.storage==='postgres').map(p=>p.id)):null;
+  const have=new Set(photos.filter(p=>!PG_PHOTOS||(p.storage==='postgres'&&present?.has(p.id))).map(p=>p.hash));
   send(c.res, 200, { have: (Array.isArray(b.hashes) ? b.hashes : []).filter(h => have.has(h)) });
 });
 for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, async c => {
@@ -1337,8 +1399,8 @@ async function servePhoto(c, p, k, name, dl, quality) {
     fs.createReadStream(fp).pipe(c.res);
     return;
   }
-  if(p.storage==='local')throw new HE(404,'Photo is stored on the photographer’s laptop and unavailable on this server');
-  if (s3Store && p.storage!=='postgres') {
+  if(p.storage==='local' && !PG_PHOTOS)throw new HE(404,'Photo is stored on the photographer’s laptop and unavailable on this server');
+  if (s3Store && p.storage!=='postgres' && p.storage!=='local') {
     if (IS_VERCEL && (k === 'file' || dl)) {
       const url = s3Store.presignGet(f, { expires: 300, disposition: safeDisp, contentType: mt });
       c.res.writeHead(302, { Location: url, 'Cache-Control': 'no-store', ...SEC });
@@ -1356,7 +1418,8 @@ async function servePhoto(c, p, k, name, dl, quality) {
     } catch (err) {}
   }
   if (kvStore) {
-    const buf = await kvStore.getBlob(f).catch(err => { if(p.storage==='postgres') throw new HE(503,'PostgreSQL photo storage is unavailable'); return null; });
+    let buf = await kvStore.getBlob(f).catch(err => { if(PG_PHOTOS||p.storage==='postgres') throw new HE(503,'PostgreSQL photo storage is unavailable'); return null; });
+    if(!buf && f!==p.id && (PG_PHOTOS||p.storage==='postgres')) {buf=await kvStore.getBlob(p.id);h['Content-Type']=p.mime;}
     if (buf) {
       h['Content-Length'] = buf.length;
       c.res.writeHead(200, h);
@@ -1364,7 +1427,7 @@ async function servePhoto(c, p, k, name, dl, quality) {
       return;
     }
   }
-  throw new HE(404, 'file missing');
+  throw new HE(404, 'Photo bytes are unavailable. Ask the photographer to sync or re-upload this photo.');
 }
 for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, { auth: 1, adminOnly: 1 }, async c => {
   const p = getPh(c.p.pid);
@@ -2020,7 +2083,15 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
     for (let i = 0; i < 128; i++) { const x = fd[i] - d[i]; s += x * x; if (s > T2) break; }
     if (s <= T2 && (!best.has(f.pid) || s < best.get(f.pid))) best.set(f.pid, s);
   }
-  const allIds = [...best.entries()].sort((a, b2) => a[1] - b2[1]).map(x => x[0]);
+  let allIds = [...best.entries()].sort((a, b2) => a[1] - b2[1]).map(x => x[0]);
+  let unavailable=0;
+  if(PG_PHOTOS&&IS_VERCEL&&kvStore&&allIds.length){
+    const keys=await kvStore.hasBlobs(allIds);
+    const available=allIds.filter(id=>keys.has(id)||(!!s3Store&&ok.get(id).storage==='s3'));
+    unavailable=allIds.length-available.length;
+    if(!available.length)throw new HE(503,'Photos matched, but the photographer still needs to sync the files. Please ask the event team to sync or re-upload the photos.');
+    allIds=available;
+  }
   const ids = (wantFn ? allIds.filter(id => (ok.get(id).fn || '') === wantFn) : allIds).slice(0, 300);
   const fnCounts = {};
   for (const fn of fns) fnCounts[fn] = 0;
@@ -2042,6 +2113,7 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
     rev: e.rev || 0,
     fn: wantFn,
     total: allIds.length,
+    unavailable,
     fnCounts,
     photos: ids.map(id => ({ id, name: ok.get(id).name, fn: ok.get(id).fn || '', thumb: `/api/e/${e.token}/p/${id}?k=${k}&s=t`, view: `/api/e/${e.token}/p/${id}?k=${k}&s=w`, full: `/api/e/${e.token}/p/${id}?k=${k}&s=f` }))
   });
@@ -2383,12 +2455,13 @@ async function writeZip(res, files, zipName) {
     } else if ((!f.storage || f.storage==='s3') && s3Store && f.s3Key) {
       const obj = await s3Store.open(f.s3Key);
       if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream, close: () => obj.stream.destroy() });
-    } else if ((!f.storage || f.storage==='postgres') && kvStore && f.s3Key) {
-      const buf = await kvStore.getBlob(f.s3Key).catch(() => null);
+    } else if ((!f.storage || f.storage==='postgres' || (PG_PHOTOS&&f.storage==='local')) && kvStore && f.s3Key) {
+      let buf = await kvStore.getBlob(f.s3Key).catch(err=>{if(PG_PHOTOS||f.storage==='postgres')throw new HE(503,'PostgreSQL photo storage is unavailable');return null;});
+      if(!buf&&f.s3Key.endsWith('.w')&&(PG_PHOTOS||f.storage==='postgres'))buf=await kvStore.getBlob(f.s3Key.slice(0,-2));
       if (buf) streams.push({ name: f.name, open: async function* () { yield buf; } });
     }
   }
-  if (!streams.length) throw new HE(404, 'photo files missing');
+  if (!streams.length) throw new HE(404, 'Photo files have not been synced to shared storage. Ask the photographer to sync or re-upload this event.');
   if (streams.length !== files.length) {
     for (const stream of streams) if (stream.close) stream.close();
     throw new HE(503, 'some photo files are unavailable; please retry');
@@ -2557,9 +2630,11 @@ let server = null;
 if (require.main === module && !IS_VERCEL) {
   server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { res.destroy(); } catch (er) { /* closed */ } }); });
   server.listen(PORT, HOST, () => console.log(`BlueFlame running:  http://localhost:${PORT}   (admin: /admin, guest: /live)`));
+  if(PG_PHOTOS){setTimeout(recoverLiveLaptopPhotos,1000).unref();setInterval(recoverLiveLaptopPhotos,15000).unref();}
 }
 
 module.exports = server || handle;
 module.exports.handle = handle;
+module.exports.recoverLiveLaptopPhotos = recoverLiveLaptopPhotos;
 module.exports.signTok = signTok;
 module.exports.verifyTok = verifyTok;
