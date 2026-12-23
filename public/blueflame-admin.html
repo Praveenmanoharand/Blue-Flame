@@ -192,6 +192,7 @@ section.s{padding:60px 0}
 .pi{position:relative;break-inside:avoid;margin:0 0 12px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#cfc8ee,#7d6ee0);box-shadow:0 6px 18px rgba(20,20,50,.14);min-height:120px}
 .pi img{display:block;width:100%;object-fit:cover}.pi.pvt img{filter:grayscale(1) blur(2px)}
 .pi .bd{position:absolute;top:8px;left:8px;background:rgba(255,255,255,.85);color:#1f1e1a}
+.pi .fnsel{position:absolute;top:8px;right:8px;max-width:52%;font-size:11px;font-weight:600;padding:4px 7px;border-radius:9px;border:0;background:rgba(255,255,255,.9);color:#1f1e1a;box-shadow:0 2px 8px rgba(20,20,50,.18);cursor:pointer}
 .pa{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px}.pa .gb{flex:1;min-height:34px;padding:6px 8px;font-size:12px;background:rgba(255,255,255,.82);color:#1f1e1a}
 .thr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.thr img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:16px;background:linear-gradient(135deg,#cfc8ee,#7d6ee0)}
 .lgl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:14px}.lgl li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--ink2)}.lgl b{color:var(--ink);font-weight:600}
@@ -575,6 +576,10 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 .dlr-n{display:flex;gap:10px;align-items:center;min-width:0}.dlr-n b{overflow-wrap:anywhere}
 .dlr-m{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:13px}
 @media(max-width:560px){.hb{grid-template-columns:70px minmax(0,1fr) 36px;gap:10px}}
+
+/* Camera setup centre: responsive, guided, keyboard-accessible */
+.cx-lead{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:center;padding:24px;margin:0 0 20px;border:1px solid rgba(91,77,208,.22);border-radius:24px;background:linear-gradient(125deg,rgba(91,77,208,.14),rgba(91,77,208,.02))}.cx-lead h2{font-size:clamp(22px,3vw,32px);margin:0 0 8px}.cx-lead p{color:var(--ink2);margin:0;line-height:1.6}.cx-lead .cx-flow{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-radius:18px;background:var(--card)}.cx-flow span{display:grid;place-items:center;gap:5px;font-size:11px;font-weight:700;text-align:center}.cx-flow .ic{width:38px;height:38px}.cx-flow i{font-style:normal;color:var(--ac);font-size:20px}.cx-guide{padding:18px 20px;margin:14px 0;border:1px solid rgba(91,77,208,.22);border-radius:19px;background:var(--card)}.cx-guide h4{margin:0 0 8px;font-size:16px}.cx-guide p{font-size:13px;line-height:1.55;margin:6px 0;color:var(--ink2)}.cx-guide a{text-decoration:underline;text-underline-offset:3px}.cx-guide ol{padding-left:20px;line-height:1.7;font-size:13px;color:var(--ink2)}.cx-guide pre{padding:12px;border-radius:12px;background:rgba(91,77,208,.10);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;user-select:all}.cx-guide .row{gap:8px;flex-wrap:wrap}.cx-diag{display:grid;gap:8px;width:100%;max-width:650px;text-align:left}.cx-diag-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:13px;padding:11px 14px;background:var(--card);font-size:13px}.cx-diag-row .yes{color:#21844e;font-weight:700}.cx-diag-row .wait{color:var(--ink2);font-weight:600}.cx-guide summary{cursor:pointer;font-weight:700}.cx-guide button,.cx-guide a.gb{min-height:40px}.cx-lesson{display:grid;gap:12px}.cx-lesson .cx-ill{min-height:140px}.cx-lesson .cx-ill svg{max-height:160px}.cx-lesson-progress{font-size:12px;color:var(--ink2)}.cx-test .cx-guide{width:100%;max-width:650px;text-align:left}.cx-test img{max-width:100%;object-fit:contain}.cx-m:focus-visible,.cx-card:focus-visible,.cx-ml button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}@media(max-width:720px){.cx-lead{grid-template-columns:1fr;padding:17px}.cx-lead .cx-flow{justify-content:space-around}.cx-diag-row{align-items:flex-start}.cx-guide{padding:14px}.cx-test{padding:16px}.cx-guide .row>*{min-width:0}.cx-lead h2{font-size:23px}}
+
 </style>
 </head>
 <body data-r="home">
@@ -600,7 +605,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <button class="sb" data-v="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Settings</span></button>
 <button class="sb" data-v="billing"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/></svg><span>Plan &amp; Billing</span></button>
 <button class="sb" data-v="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01"/></svg><span>Help</span></button>
-<div class="sbc"><span class="dot off" id="sbdot"></span><div><b id="sbt">Prototype build</b><small id="sbs">Backend not connected</small></div></div>
+<div class="sbc" style="display:none"><span class="dot off" id="sbdot"></span><div><b id="sbt">Prototype build</b><small id="sbs">Backend not connected</small></div></div>
 </aside>
 
 <main id="mainContent">
@@ -621,25 +626,25 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 
 <section class="s w" id="more"><div class="sh rv"><div class="chip">Other details</div><h2>Privacy first, honest by design</h2></div>
 <div class="two"><div class="pm rv"><div class="shield"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><i></i><i></i></div><h3>Our promise</h3><ul class="pml"><li style="--i:0">Guests see only photos they appear in, never the full gallery.</li><li style="--i:1">Selfies are used once to find matches, then discarded.</li><li style="--i:2">Face matching is probabilistic, and wrong matches can be reported.</li><li style="--i:3">Your camera originals are never deleted by BlueFlame.</li></ul></div>
-<div class="lg soft cd rv" style="--d:1;overflow:hidden"><h3 style="margin-top:0">Built for every occasion</h3><div class="mq" id="mq1"></div><div class="mq r" id="mq2"></div><p style="margin-top:20px">Live upload is tested with the Canon EOS M50 Mark II and Image Transfer Utility 2. Other cameras are not guaranteed.</p></div></div>
+<div class="lg soft cd rv" style="--d:1;overflow:hidden"><h3 style="margin-top:0">Built for every occasion</h3><div class="mq" id="mq1"></div><div class="mq r" id="mq2"></div><p style="margin-top:20px">Live upload supports compatible JPEG folder transfer and camera FTP workflows. Check your model and connection settings in Connect Camera; physical camera compatibility varies.</p></div></div>
 <div class="fqs"><div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">Can guests browse the whole gallery?<span></span></button><div class="fqa"><div><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></div></div></div>
 <div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">Is face matching 100% accurate?<span></span></button><div class="fqa"><div><p>No. Matching is probabilistic. Guests can retry with another selfie or report a wrong match.</p></div></div></div>
 <div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">How does pricing work?<span></span></button><div class="fqa"><div><p>Start free with 1 live event, or upgrade anytime to Pro or Studio monthly/annual subscriptions on our Pricing page.</p></div></div></div></div>
 <div class="cta2 rv" id="cta2"><h2>Ready to deliver photos<br><em>the elegant way?</em></h2><p>Create your first event and get a private guest link in under a minute.</p><a class="shine" href="#/app/overview">Open Dashboard →</a></div></section>
 
 <footer class="ftd"><div class="w"><div class="fg"><div><a class="brand" href="#/" style="padding:0;color:#f1efea"><span class="lgo"></span>BlueFlame</a><p>Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p></div>
-<div><h4>Explore</h4><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a href="#/pricing">Pricing</a><a href="#/" data-s="more">FAQ</a></div>
+<div><h4>Explore</h4><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a href="#/pricing">Pricing</a><a href="/camera-compatibility">Camera compatibility</a><a href="#/" data-s="more">FAQ</a></div>
 <div><h4>Legal &amp; Support</h4><a href="#/app/overview">Studio Dashboard</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="mailto:praveenmanoharan.dev@gmail.com">praveenmanoharan.dev@gmail.com</a><button type="button" class="gb sm" id="adm_cookie_btn" style="margin-top:8px;min-height:32px;padding:4px 12px;font-size:12px">Cookie Preferences</button></div></div>
 <div class="cp"><span>© 2026 BlueFlame Studio. All rights reserved.</span><span><a href="/privacy" style="text-decoration:underline">Privacy</a> · <a href="/terms" style="text-decoration:underline">Terms</a> · <a href="mailto:praveenmanoharan.dev@gmail.com" style="text-decoration:underline">Contact</a></span></div></div><div class="wm" aria-hidden="true">BlueFlame</div></footer>
 </div>
 
 <!-- PRICING -->
-<div class="pg" id="p_pricing"><section class="w hero" style="padding-bottom:84px"><div class="chip">Razorpay Subscriptions · Instant Activation</div><h1>Simple plans for<br><em>every studio</em></h1><p class="sub">Start free with 1 active event, or subscribe with Razorpay to unlock Pro or Studio features instantly.</p>
+<div class="pg" id="p_pricing"><section class="w hero" style="padding-bottom:84px"><div class="chip">Razorpay Subscriptions · Verified Activation</div><h1>Simple plans for<br><em>every studio</em></h1><p class="sub">Start free with 1 active event, or subscribe with Razorpay to unlock Pro or Studio features after payment verification.</p>
 <div class="bill-tog" role="group" aria-label="Billing cycle"><button type="button" id="sp_bm" class="on" aria-pressed="true">Monthly</button><button type="button" id="sp_by" aria-pressed="false">Annual <span class="save-b">Save 20%</span></button></div>
 <div class="g g3" style="text-align:left;margin-top:34px">
-<div class="lg soft pl"><span class="tag">Free Tier</span><h3 style="margin-top:12px">Free</h3><div class="pr1" data-m="₹0" data-y="₹0">₹0<small> / month</small></div><ul><li>1 active event · up to 250 photos/event</li><li>1 camera tether uploader token</li><li>AI selfie matching (English &amp; Tamil)</li><li>Basic Album Proofing (view selected grid)</li><li>Includes "Powered by BlueFlame" footer</li></ul><a class="lg tinted pill gb" style="color:#fff" href="#/app/overview">Open Dashboard →</a></div>
-<div class="lg soft pl ft"><span class="tag">Most Popular</span><h3 style="margin-top:12px">Pro</h3><div class="pr1" data-m="₹1,499" data-y="₹1,199">₹1,499<small> / month</small></div><ul><li>Unlimited active events · up to 5,000 photos/event</li><li>2 camera tether uploader tokens</li><li>Custom studio watermark on preview &amp; download</li><li>WhatsApp, Instagram &amp; Website contact card</li><li>Lightroom Classic filter, CSV &amp; Album ZIP export</li></ul><button type="button" class="gb pr" data-plan="pro">Subscribe to Pro →</button></div>
-<div class="lg soft pl"><span class="tag">High Volume</span><h3 style="margin-top:12px">Studio</h3><div class="pr1" data-m="₹3,999" data-y="₹3,199">₹3,999<small> / month</small></div><ul><li>Unlimited events &amp; unlimited photos</li><li>Cloudflare R2 / S3 full-res storage (up to 25 MB)</li><li>Up to 20 multi-photographer camera tokens</li><li>PIN-protected client album proofing &amp; ZIP</li><li>White-label portal (hide BlueFlame branding)</li></ul><button type="button" class="gb" data-plan="studio">Subscribe to Studio →</button></div></div>
+<div class="lg soft pl"><span class="tag">Free Tier</span><h3 style="margin-top:12px">Free</h3><div class="pr1" data-m="₹0" data-y="₹0">₹0<small> / month</small></div><ul><li>1 active event · up to 250 photos/event</li><li>1 camera tether uploader token</li><li>AI selfie matching (English &amp; Tamil)</li><li>Basic Album Proofing (view selected grid)</li><li>Local photo storage; includes BlueFlame branding</li></ul><a class="lg tinted pill gb" style="color:#fff" href="#/app/overview">Open Dashboard →</a></div>
+<div class="lg soft pl ft"><span class="tag">For Professionals</span><h3 style="margin-top:12px">Pro</h3><div class="pr1" data-m="₹1,499" data-y="₹1,199">₹1,499<small> / month</small></div><ul><li>Unlimited active events · up to 5,000 photos/event</li><li>2 camera tether uploader tokens</li><li>Custom studio watermark on preview &amp; download</li><li>WhatsApp, Instagram &amp; Website contact card</li><li>Lightroom Classic filter, CSV &amp; Album ZIP export</li></ul><button type="button" class="gb pr" data-plan="pro">Subscribe to Pro →</button></div>
+<div class="lg soft pl"><span class="tag">High Volume</span><h3 style="margin-top:12px">Studio</h3><div class="pr1" data-m="₹3,999" data-y="₹3,199">₹3,999<small> / month</small></div><ul><li>Unlimited events &amp; photos (storage limits apply)</li><li>Shared R2 / S3 storage when configured (25 MB/photo)</li><li>Up to 20 multi-photographer camera tokens</li><li>PIN-protected client album proofing &amp; ZIP</li><li>White-label portal (hide BlueFlame branding)</li></ul><button type="button" class="gb" data-plan="studio">Subscribe to Studio →</button></div></div>
 <p style="margin:28px 0 0;color:var(--ink2);font-size:14px">Want the full feature breakdown &amp; billing FAQ? <a href="/pricing" style="text-decoration:underline;font-weight:600">Open full Pricing page ↗</a></p></section></div>
 
 <!-- LOGIN -->
@@ -766,7 +771,8 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="err" id="g_err" role="alert" aria-live="polite" style="margin-top:12px"></div>
 <div class="row" style="margin-top:10px"><button type="button" class="gb pr" id="gs">Save settings</button><button type="button" class="gb" id="ge">Export config (JSON)</button></div>
 <p style="color:var(--ink2);font-size:13px;line-height:1.5">Saved to this browser and read by vowlens.html when both pages are on the same origin. Frontend-only stand-in: replace with real API calls and a database. Privacy wording must match the real retention policy.</p></div>
-<div class="vw" id="v_photos"><div class="row" id="ph_evw" hidden style="margin-bottom:14px"><select class="in" id="ph_ev" style="max-width:360px"></select><button class="gb sm" id="ph_ix">Index unindexed photos</button><label class="row" style="font-size:13px;font-weight:600;cursor:pointer;gap:8px" title="Keep this tab open during the event: new camera photos are indexed automatically"><input type="checkbox" id="ph_live" style="width:18px;height:18px;accent-color:var(--ac)"> Live ingest</label><span id="ph_fm" style="font-size:12px;color:var(--ink2)"></span></div><div class="row" style="justify-content:space-between;margin-bottom:16px"><b id="phc" style="color:var(--ink2)"></b><div class="row"><button class="gb sm" id="ph_f">All</button><button class="gb sm" id="ph_p">Private</button></div></div>
+<div class="vw" id="v_photos"><div class="row" id="ph_evw" hidden style="margin-bottom:14px"><select class="in" id="ph_ev" style="max-width:360px"></select><select class="in" id="ph_fn" style="max-width:200px" hidden title="Filter photos by function"></select><button class="gb sm" id="ph_ix">Index unindexed photos</button><label class="row" style="font-size:13px;font-weight:600;cursor:pointer;gap:8px" title="Keep this tab open during the event: new camera photos are indexed automatically"><input type="checkbox" id="ph_live" style="width:18px;height:18px;accent-color:var(--ac)"> Live ingest</label><span id="ph_fm" style="font-size:12px;color:var(--ink2)"></span></div><div class="row" style="justify-content:space-between;margin-bottom:16px"><b id="phc" style="color:var(--ink2)"></b><div class="row"><button class="gb sm" id="ph_f">All</button><button class="gb sm" id="ph_p">Private</button></div></div>
+<div class="row" id="up_fw" hidden style="margin-bottom:10px;gap:10px"><span style="font-size:13px;font-weight:600">Upload photos into</span><select class="in" id="up_fn" style="max-width:240px" title="New uploads from this browser go into this function gallery"></select></div>
 <label class="lg soft up" id="up"><input type="file" id="upf" accept="image/*" multiple hidden><span class="ic" style="font-size:26px">+</span><b>Drop photos here or click to choose</b><small>Preview only: files stay in this browser tab and are not uploaded anywhere yet. Server upload arrives with the backend. Your camera originals are never deleted.</small></label>
 <ul class="upq" id="upq"></ul><div class="phg" id="phg"></div><div id="ph_mw" class="row" style="justify-content:center;margin:12px 0"></div>
 <div class="lg soft cd" style="margin-top:22px"><h3 class="pf" style="margin:0 0 10px">Live upload: Canon EOS M50 Mark II</h3><ol class="lgl" style="padding-left:20px;list-style:decimal"><li>Install Canon Image Transfer Utility 2 on your laptop and pair the camera over Wi-Fi.</li><li>Choose a watch folder for incoming JPEGs.</li><li>Run the BlueFlame Uploader and point it to that folder (coming with the backend).</li><li>Photos appear here a short while later. Tested combinations will be documented; other cameras are not guaranteed.</li></ol></div></div>
@@ -782,7 +788,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com/e/"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% storage</label></div>
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Retention <span class="tag">UI only</span></h3><label class="f">Originals<select class="in" id="s_orig"><option>30 days after event</option><option>90 days after event</option><option>1 year after event</option><option>Until I delete</option></select></label><label class="f">Guest selfies<select class="in" id="s_ref"><option>Delete right after matching</option><option>1 hour</option><option>24 hours</option></select></label><label class="f">ZIP files<select class="in" id="s_zip"><option>24 hours</option><option>7 days</option></select></label></div></div>
 <div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password (min 10 chars)" autocomplete="new-password"><div class="err" id="pw_err" role="alert" aria-live="polite"></div><button type="button" class="gb" id="sp">Update password</button></div>
-<div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
+<div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><select class="in" id="tk_fn" style="max-width:220px" hidden title="Function for camera uploads"></select><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
 <div class="err" id="s_err" role="alert" aria-live="polite" style="margin-top:14px"></div>
 <div class="row" style="margin-top:8px"><button type="button" class="gb pr" id="ss">Save settings</button><button type="button" class="gb dg" id="sr">Clear demo data</button></div></div>
 <div class="vw" id="v_billing">
@@ -850,7 +856,7 @@ const svg=k=>`<svg viewBox="0 0 24 24">${IC[k]}</svg>`;
 /* n8n-style animated flow: dark node-editor look (reference-image design) */
 const NCAP=s=>String(s||"").replace(/^./,c=>c.toUpperCase()),NCFG=k=>{try{return cfg().event[k]}catch(e){return ""}};
 const NODES=[
-{id:"cam",ic:"cam",t:"Canon M50 II",s:"Capture",x:370,y:60,h:152,l:"Source",v:"Image Transfer Utility 2",v2:"JPEG · Wi-Fi",plus:"Adding more cameras is planned"},
+{id:"cam",ic:"cam",t:"Canon M50 II",s:"Capture",x:370,y:60,h:152,l:"Source",v:"Image Transfer Utility 2",v2:"JPEG · Wi-Fi",plus:"See Connect Camera for supported workflows"},
 {id:"upl",ic:"upl",t:"BlueFlame Uploader",s:"Wi-Fi transfer",x:370,y:246,h:152,l:"Watch folder",v:"Event photos folder",v2:"Retry · resume",plus:"Watching more folders is planned"},
 {id:"cld",ic:"cloud",t:"BlueFlame Cloud",s:"Private storage",x:370,y:432,h:124,l:"Storage",v:"Private · per event",tg:["Signed links",1]},
 {id:"ai",ic:"face",t:"AI Face Index",s:"Event-scoped",x:650,y:236,h:124,l:"Model",v:"Face vectors",tg:["Skip private photos",1]},
@@ -955,7 +961,7 @@ $("feat").innerHTML=`<div class="lg soft bc b1 rv"><div class="vz"><div class="f
 <div class="lg soft bc b2 rv" style="--d:1"><div class="vz upv"><i></i><i></i><i></i></div><div><h3>Live upload</h3><p>Built to bring photos in while the event is still on. Target: within minutes.</p></div></div>
 <div class="lg soft bc b3 rv" style="--d:2"><div class="vz"><div class="qrv">${QRV}</div></div><div><h3>QR galleries</h3><p>One QR per event or per function. Revocable whenever you like.</p></div></div>
 <div class="lg soft bc b4 rv" style="--d:3"><div class="vz dlv"><div class="bar2"><i></i></div><div class="fl"><span style="--i:0">photo_001.jpg</span><span style="--i:1">photo_014.jpg</span><span style="--i:2">photo_027.jpg</span></div></div><div><h3>Easy downloads</h3><p>Single photos or one ZIP, in the quality you choose.</p></div></div>`;
-const ST4=[["Create your event","Name it, pick single or multiple function galleries, set download quality."],["Upload photos","Bulk upload, or send live from your Canon M50 II."],["Share the QR","Print it on a table tent or poster. Revoke it anytime."],["Guests find themselves","One selfie, and each guest sees and downloads only their own photos."]];
+const ST4=[["Create your event","Name it, pick single or multiple function galleries, set download quality."],["Upload photos","Bulk upload, or send live from a compatible camera via FTP or a watched folder."],["Share the QR","Print it on a table tent or poster. Revoke it anytime."],["Guests find themselves","One selfie, and each guest sees and downloads only their own photos."]];
 $("steps").innerHTML=`<div class="tk"><div class="tkl"><i></i></div>${ST4.map((x,i)=>`<div class="tb" style="--i:${i}"><span class="num">${i+1}</span></div>`).join("")}</div><div class="how">${ST4.map((x,i)=>`<div class="lg soft st hov rv" style="--d:${i}"><span class="num n2">${i+1}</span><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</div>`;
 const CH=["Wedding","Reception","Engagement","Birthday","College event","Corporate","Family function","Photoshoot"],chs=a=>a.map(c=>`<span>${c}</span>`).join("");
 $("mq1").innerHTML=`<div>${chs(CH)}${chs(CH)}</div>`;$("mq2").innerHTML=`<div>${chs([...CH].reverse())}${chs([...CH].reverse())}</div>`;
@@ -1007,7 +1013,7 @@ testP:T("Take a photo with your camera. We'll wait for it here.","கேமர�
 waiting:T("Waiting for your photo…","உங்கள் புகைப்படத்திற்காகக் காத்திருக்கிறோம்…"),
 sim:T("Simulate test photo","சோதனை புகைப்படத்தை உருவகப்படுத்து"),demoOnly:T("Demo only","டெமோ மட்டும்"),
 got:T("Photo received!","புகைப்படம் வந்துவிட்டது!"),thumbAlt:T("Your test photo","உங்கள் சோதனை புகைப்படம்"),finish:T("Finish","முடி"),
-connTitle1:T("{c} is connected","{c} இணைக்கப்பட்டது"),connTitleN:T("Your cameras are connected","உங்கள் கேமராக்கள் இணைக்கப்பட்டன"),
+connTitle1:T("{c} transfer verified","{c} இணைக்கப்பட்டது"),connTitleN:T("Your camera transfers are verified","உங்கள் கேமராக்கள் இணைக்கப்பட்டன"),
 connP:T("The first camera now shows as the first step of your photo workflow.","முதல் கேமரா இப்போது உங்கள் புகைப்பட வேலைப்பாய்வின் முதல் படியாகக் காட்டப்படும்."),
 viewWf:T("See it in the workflow","வேலைப்பாய்வில் பார்"),add:T("Add another camera","மற்றொரு கேமராவைச் சேர்"),disc:T("Disconnect","இணைப்பைத் துண்டி"),
 discQ:T("Disconnect this camera? You can connect it again any time.","இந்த கேமராவின் இணைப்பைத் துண்டிக்கவா? எப்போது வேண்டுமானாலும் மீண்டும் இணைக்கலாம்."),
@@ -1029,13 +1035,1166 @@ brands:[
  {id:"5d4",name:"EOS 5D Mark IV",aka:["5div","5d4","5d mk iv"],pop:1,methods:["canon-direct","canon-app","canon-itu2","card"],officialUrl:"https://www.canon-europe.com/support/consumer/products/cameras/eos-5d-mark-iv.html"},
  {id:"90d",name:"EOS 90D",methods:["canon-app","canon-itu2","card"],officialUrl:"https://www.canon-europe.com/support/consumer/products/cameras/eos-90d.html"}]},
 {id:"sony",name:"Sony",models:[
- {id:"a7m5",name:"Alpha 7 V (ILCE-7M5)",aka:["a7v","a75","a7 5","ilce7m5"],pop:1,methods:["sony-wifi-sync","sony-cloud","sony-phone","sony-direct","sony-desktop","card"],officialUrl:"https://creatorscloud.sony.net/c-app/"},
- {id:"a7m4",name:"Alpha 7 IV (ILCE-7M4)",aka:["a7iv","a74","a7 4","ilce7m4"],pop:1,methods:["sony-cloud","sony-phone","sony-desktop","sony-direct","card"],officialUrl:"https://creatorscloud.sony.net/c-app/"},
- {id:"a7m3",name:"Alpha 7 III (ILCE-7M3)",aka:["a7iii","a73","a7 3","ilce7m3"],pop:1,methods:["sony-phone","sony-desktop","card"],officialUrl:G},
- {id:"a7rv",name:"Alpha 7R V (ILCE-7RM5)",aka:["a7r5","a7rv"],pop:1,methods:["sony-cloud","sony-direct","sony-desktop","card"],officialUrl:"https://creatorscloud.sony.net/c-app/"},
- {id:"a6700",name:"Alpha 6700 (ILCE-6700)",aka:["a6700"],pop:1,methods:["sony-cloud","sony-phone","sony-desktop","card"],officialUrl:"https://creatorscloud.sony.net/c-app/"},
- {id:"a6400",name:"Alpha 6400 (ILCE-6400)",aka:["a6400"],pop:1,methods:["sony-phone","sony-desktop","card"],officialUrl:G},
- {id:"zve10",name:"ZV-E10",aka:["zve10"],methods:["sony-phone","sony-desktop","card"],officialUrl:G}]},
+ {
+  "id": "a7m5",
+  "name": "Alpha 7 V (ILCE-7M5)",
+  "aka": [
+   "a7m5",
+   "ILCE-7M5",
+   "a7 V"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp_2540/v1/en/contents/FTP_function.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7m4",
+  "name": "Alpha 7 IV (ILCE-7M4)",
+  "aka": [
+   "a7m4",
+   "ILCE-7M4",
+   "a7 IV"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7m3",
+  "name": "Alpha 7 III (ILCE-7M3)",
+  "aka": [
+   "a7m3",
+   "ILCE-7M3",
+   "a7 III"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rm6",
+  "name": "Alpha 7R VI (ILCE-7RM6)",
+  "aka": [
+   "a7rm6",
+   "ILCE-7RM6",
+   "a7R VI"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rv",
+  "name": "Alpha 7R V (ILCE-7RM5)",
+  "aka": [
+   "a7rv",
+   "ILCE-7RM5",
+   "a7R V"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rm4",
+  "name": "Alpha 7R IV (ILCE-7RM4)",
+  "aka": [
+   "a7rm4",
+   "ILCE-7RM4",
+   "a7R IV"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rm4a",
+  "name": "Alpha 7R IVA (ILCE-7RM4A)",
+  "aka": [
+   "a7rm4a",
+   "ILCE-7RM4A",
+   "a7R IVA"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rm3",
+  "name": "Alpha 7R III (ILCE-7RM3)",
+  "aka": [
+   "a7rm3",
+   "ILCE-7RM3",
+   "a7R III"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rm3a",
+  "name": "Alpha 7R IIIA (ILCE-7RM3A)",
+  "aka": [
+   "a7rm3a",
+   "ILCE-7RM3A",
+   "a7R IIIA"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7rm2",
+  "name": "Alpha 7R II (ILCE-7RM2)",
+  "aka": [
+   "a7rm2",
+   "ILCE-7RM2",
+   "a7R II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7r",
+  "name": "Alpha 7R (ILCE-7R)",
+  "aka": [
+   "a7r",
+   "ILCE-7R",
+   "a7R"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7sm3",
+  "name": "Alpha 7S III (ILCE-7SM3)",
+  "aka": [
+   "a7sm3",
+   "ILCE-7SM3",
+   "a7S III"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7sm2",
+  "name": "Alpha 7S II (ILCE-7SM2)",
+  "aka": [
+   "a7sm2",
+   "ILCE-7SM2",
+   "a7S II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7s",
+  "name": "Alpha 7S (ILCE-7S)",
+  "aka": [
+   "a7s",
+   "ILCE-7S",
+   "a7S"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7m2",
+  "name": "Alpha 7 II (ILCE-7M2)",
+  "aka": [
+   "a7m2",
+   "ILCE-7M2",
+   "a7 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7",
+  "name": "Alpha 7 (ILCE-7)",
+  "aka": [
+   "a7",
+   "ILCE-7",
+   "a7"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7c",
+  "name": "Alpha 7C (ILCE-7C)",
+  "aka": [
+   "a7c",
+   "ILCE-7C",
+   "a7C"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7cm2",
+  "name": "Alpha 7C II (ILCE-7CM2)",
+  "aka": [
+   "a7cm2",
+   "ILCE-7CM2",
+   "a7C II"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp_2360/v1/en/contents/image_transfer.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a7cr",
+  "name": "Alpha 7CR (ILCE-7CR)",
+  "aka": [
+   "a7cr",
+   "ILCE-7CR",
+   "a7CR"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a1m2",
+  "name": "Alpha 1 II (ILCE-1M2)",
+  "aka": [
+   "a1m2",
+   "ILCE-1M2",
+   "a1 II"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a1",
+  "name": "Alpha 1 (ILCE-1)",
+  "aka": [
+   "a1",
+   "ILCE-1",
+   "a1"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a9m3",
+  "name": "Alpha 9 III (ILCE-9M3)",
+  "aka": [
+   "a9m3",
+   "ILCE-9M3",
+   "a9 III"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a9m2",
+  "name": "Alpha 9 II (ILCE-9M2)",
+  "aka": [
+   "a9m2",
+   "ILCE-9M2",
+   "a9 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a9",
+  "name": "Alpha 9 (ILCE-9)",
+  "aka": [
+   "a9",
+   "ILCE-9",
+   "a9"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": "https://helpguide.sony.net/di/ftp/v1/en/contents/TP1000228692.html",
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6700",
+  "name": "Alpha 6700 (ILCE-6700)",
+  "aka": [
+   "a6700",
+   "ILCE-6700",
+   "a6700"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6600",
+  "name": "Alpha 6600 (ILCE-6600)",
+  "aka": [
+   "a6600",
+   "ILCE-6600",
+   "a6600"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6500",
+  "name": "Alpha 6500 (ILCE-6500)",
+  "aka": [
+   "a6500",
+   "ILCE-6500",
+   "a6500"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6400",
+  "name": "Alpha 6400 (ILCE-6400)",
+  "aka": [
+   "a6400",
+   "ILCE-6400",
+   "a6400"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6400a",
+  "name": "Alpha 6400A (ILCE-6400A)",
+  "aka": [
+   "a6400a",
+   "ILCE-6400A",
+   "a6400A"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6300",
+  "name": "Alpha 6300 (ILCE-6300)",
+  "aka": [
+   "a6300",
+   "ILCE-6300",
+   "a6300"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6100",
+  "name": "Alpha 6100 (ILCE-6100)",
+  "aka": [
+   "a6100",
+   "ILCE-6100",
+   "a6100"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6100a",
+  "name": "Alpha 6100A (ILCE-6100A)",
+  "aka": [
+   "a6100a",
+   "ILCE-6100A",
+   "a6100A"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zve1",
+  "name": "ZV-E1 (ZV-E1)",
+  "aka": [
+   "zve1",
+   "ZV-E1",
+   "ZV-E1"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zve10",
+  "name": "ZV-E10 (ZV-E10)",
+  "aka": [
+   "zve10",
+   "ZV-E10",
+   "ZV-E10"
+  ],
+  "pop": 1,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zve10m2",
+  "name": "ZV-E10 II (ZV-E10M2)",
+  "aka": [
+   "zve10m2",
+   "ZV-E10M2",
+   "ZV-E10 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zv1",
+  "name": "ZV-1 (ZV-1)",
+  "aka": [
+   "zv1",
+   "ZV-1",
+   "ZV-1"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zv1a",
+  "name": "ZV-1A (ZV-1A)",
+  "aka": [
+   "zv1a",
+   "ZV-1A",
+   "ZV-1A"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zv1f",
+  "name": "ZV-1F (ZV-1F)",
+  "aka": [
+   "zv1f",
+   "ZV-1F",
+   "ZV-1F"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "zv1m2",
+  "name": "ZV-1 II (ZV-1M2)",
+  "aka": [
+   "zv1m2",
+   "ZV-1M2",
+   "ZV-1 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx1rm3",
+  "name": "RX1R III (DSC-RX1RM3)",
+  "aka": [
+   "rx1rm3",
+   "DSC-RX1RM3",
+   "RX1R III"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx1rm2",
+  "name": "RX1R II (DSC-RX1RM2)",
+  "aka": [
+   "rx1rm2",
+   "DSC-RX1RM2",
+   "RX1R II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx10m5",
+  "name": "RX10 V (DSC-RX10M5)",
+  "aka": [
+   "rx10m5",
+   "DSC-RX10M5",
+   "RX10 V"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx10m4",
+  "name": "RX10 IV (DSC-RX10M4)",
+  "aka": [
+   "rx10m4",
+   "DSC-RX10M4",
+   "RX10 IV"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx10m3",
+  "name": "RX10 III (DSC-RX10M3)",
+  "aka": [
+   "rx10m3",
+   "DSC-RX10M3",
+   "RX10 III"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx10m2",
+  "name": "RX10 II (DSC-RX10M2)",
+  "aka": [
+   "rx10m2",
+   "DSC-RX10M2",
+   "RX10 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx100m7",
+  "name": "RX100 VII (DSC-RX100M7)",
+  "aka": [
+   "rx100m7",
+   "DSC-RX100M7",
+   "RX100 VII"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx100m7a",
+  "name": "RX100 VII A (DSC-RX100M7A)",
+  "aka": [
+   "rx100m7a",
+   "DSC-RX100M7A",
+   "RX100 VII A"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx100m6",
+  "name": "RX100 VI (DSC-RX100M6)",
+  "aka": [
+   "rx100m6",
+   "DSC-RX100M6",
+   "RX100 VI"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx100m5",
+  "name": "RX100 V (DSC-RX100M5)",
+  "aka": [
+   "rx100m5",
+   "DSC-RX100M5",
+   "RX100 V"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx100m5a",
+  "name": "RX100 VA (DSC-RX100M5A)",
+  "aka": [
+   "rx100m5a",
+   "DSC-RX100M5A",
+   "RX100 VA"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx100m4",
+  "name": "RX100 IV (DSC-RX100M4)",
+  "aka": [
+   "rx100m4",
+   "DSC-RX100M4",
+   "RX100 IV"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx0",
+  "name": "RX0 (DSC-RX0)",
+  "aka": [
+   "rx0",
+   "DSC-RX0",
+   "RX0"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "rx0m2",
+  "name": "RX0 II (DSC-RX0M2)",
+  "aka": [
+   "rx0m2",
+   "DSC-RX0M2",
+   "RX0 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-desktop-wifi",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a99m2",
+  "name": "Alpha 99 II (ILCA-99M2)",
+  "aka": [
+   "a99m2",
+   "ILCA-99M2",
+   "a99 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a77m2",
+  "name": "Alpha 77 II (ILCA-77M2)",
+  "aka": [
+   "a77m2",
+   "ILCA-77M2",
+   "a77 II"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a99",
+  "name": "Alpha 99 (SLT-A99V)",
+  "aka": [
+   "a99",
+   "SLT-A99V",
+   "a99"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a77",
+  "name": "Alpha 77 (SLT-A77V)",
+  "aka": [
+   "a77",
+   "SLT-A77V",
+   "a77"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a58",
+  "name": "Alpha 58 (SLT-A58)",
+  "aka": [
+   "a58",
+   "SLT-A58",
+   "a58"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "hx95",
+  "name": "HX95 (DSC-HX95)",
+  "aka": [
+   "hx95",
+   "DSC-HX95",
+   "HX95"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "hx99",
+  "name": "HX99 (DSC-HX99)",
+  "aka": [
+   "hx99",
+   "DSC-HX99",
+   "HX99"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "wx700",
+  "name": "WX700 (DSC-WX700)",
+  "aka": [
+   "wx700",
+   "DSC-WX700",
+   "WX700"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "wx800",
+  "name": "WX800 (DSC-WX800)",
+  "aka": [
+   "wx800",
+   "DSC-WX800",
+   "WX800"
+  ],
+  "pop": 0,
+  "methods": [
+   "sony-desktop",
+   "sony-direct",
+   "card"
+  ],
+  "ftpGuide": null,
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a6000",
+  "name": "Alpha 6000 (ILCE-6000)",
+  "aka": [
+   "a6000",
+   "ILCE-6000"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a5100",
+  "name": "Alpha 5100 (ILCE-5100)",
+  "aka": [
+   "a5100",
+   "ILCE-5100"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a5000",
+  "name": "Alpha 5000 (ILCE-5000)",
+  "aka": [
+   "a5000",
+   "ILCE-5000"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a3500",
+  "name": "Alpha 3500 (ILCE-3500)",
+  "aka": [
+   "a3500",
+   "ILCE-3500"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "a3000",
+  "name": "Alpha 3000 (ILCE-3000)",
+  "aka": [
+   "a3000",
+   "ILCE-3000"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "nex7",
+  "name": "NEX-7 (NEX-7)",
+  "aka": [
+   "nex7",
+   "NEX-7"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ },
+ {
+  "id": "nex6",
+  "name": "NEX-6 (NEX-6)",
+  "aka": [
+   "nex6",
+   "NEX-6"
+  ],
+  "methods": [
+   "card"
+  ],
+  "officialUrl": "https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/"
+ }
+]},
 {id:"nikon",name:"Nikon",models:[
  {id:"z9",name:"Nikon Z9",aka:["z9"],pop:1,methods:["nikon-direct","nikon-phone","nikon-desktop","card"],officialUrl:"https://onlinemanual.nikonimglib.com/z9/en/"},
  {id:"z8",name:"Nikon Z8",aka:["z8"],pop:1,methods:["nikon-direct","nikon-phone","nikon-desktop","card"],officialUrl:"https://onlinemanual.nikonimglib.com/z8/en/"},
@@ -1045,10 +2204,10 @@ brands:[
  {id:"z50",name:"Nikon Z50",aka:["z50"],methods:["nikon-phone","nikon-desktop","card"],officialUrl:"https://onlinemanual.nikonimglib.com/z50/en/"},
  {id:"d850",name:"Nikon D850",aka:["d850"],pop:1,methods:["nikon-phone","nikon-desktop","card"],officialUrl:"https://downloadcenter.nikonimglib.com/en/products/359/D850.html"}]},
 {id:"fujifilm",name:"Fujifilm",models:[
- {id:"xt5",name:"Fujifilm X-T5",aka:["xt5","x-t5"],pop:1,methods:["fuji-app","fuji-direct","fuji-desktop","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/x-t5/"},
+ {id:"xt5",name:"Fujifilm X-T5",aka:["xt5","x-t5"],pop:1,methods:["fuji-app","fuji-desktop","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/x-t5/"},
  {id:"xh2s",name:"Fujifilm X-H2S / X-H2",aka:["xh2","xh2s"],pop:1,methods:["fuji-direct","fuji-app","fuji-desktop","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/x-h2s/"},
  {id:"xt4",name:"Fujifilm X-T4",aka:["xt4","x-t4"],pop:1,methods:["fuji-app","fuji-desktop","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/x-t4/"},
- {id:"xt30ii",name:"Fujifilm X-T30 II",aka:["xt30","xt30ii"],methods:["fuji-app","fuji-desktop","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/x-t30-2/"},
+ {id:"xt30ii",name:"Fujifilm X-T30 II",aka:["xt30","xt30ii"],methods:["fuji-app","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/x-t30-2/"},
  {id:"gfx100",name:"Fujifilm GFX 100 II",aka:["gfx100","gfx"],methods:["fuji-direct","fuji-app","fuji-desktop","card"],officialUrl:"https://fujifilm-dsc.com/en/manual/gfx100_2/"}]},
 {id:"panasonic",name:"Panasonic",models:[
  {id:"s5ii",name:"Lumix S5 II / S5 IIX",aka:["s5ii","s52","s5iix"],pop:1,methods:["panasonic-app","panasonic-desktop","card"],officialUrl:"https://panasonic.jp/support/global/cs/dsc/"},
@@ -1058,14 +2217,6 @@ brands:[
 {id:"other",name:T("Other","மற்றவை"),models:[]}
 ],
 methods:{
-"sony-wifi-sync":{kind:"direct",rank:0,difficulty:"easy",needs:["wifi","laptop"],label:T("5GHz Wi-Fi Auto-Sync (1.5s Live)","5GHz Wi-Fi ஆட்டோ-சின்க் (1.5 வினாடி லைவ்)"),
- desc:T("Click photo on Sony a7 V and it appears live on your website in 1.5–2.5 seconds via 5GHz Wi-Fi and Camera Remote SDK.","Sony a7 V-ல் படம் எடுத்த 1.5–2.5 வினாடிகளில் 5GHz Wi-Fi மற்றும் Camera Remote SDK மூலம் இணையதளத்தில் லைவாகத் தோன்றும்."),
- steps:[
- {illustration:"menu",officialUrl:"https://www.sony.net/disoft/help/",title:T("Step 1: Optimize Camera Image Quality (RAW+JPEG M/S)","படி 1: கேமரா படத் தரம் அமைத்தல் (RAW+JPEG M/S)"),text:T("On camera: Menu -> Shooting -> Image Quality/Rec -> Image Quality Settings: Set File Format to RAW & JPEG. Set JPEG Image Size to M (14M) or S (8M) and Quality to Fine. Under Network -> Transfer/Remote -> PC Remote Function, set 'Still Img. Save Dest.' to 'PC+Camera' and 'RAW+J Save Image' to 'JPEG Only'.","கேமராவில்: Menu -> Shooting -> Image Quality Settings: File Format-ஐ RAW & JPEG என வைக்கவும். JPEG Size-ஐ M (14M) அல்லது S (8M) எனவும் Quality-ஐ Fine எனவும் வைக்கவும். Network -> PC Remote Function-ல் Still Img. Save Dest-ஐ 'PC+Camera' எனவும் RAW+J Save Image-ஐ 'JPEG Only' எனவும் அமைக்கவும்."),tips:[T("RAW stays safe on your SD card; lightweight JPEG flies to the website in ~0.5s!","முழு RAW SD கார்டில் பத்திரமாக இருக்கும்; சிறிய JPEG 0.5 வினாடியில் இணையதளத்திற்குப் பறக்கும்!"),T("Set Setup -> Power Setting -> Auto Power OFF Temp to 'High' to prevent camera sleep during long shoots.","நீண்ட படப்பிடிப்பில் கேமரா ஆஃப் ஆகாமல் இருக்க Auto Power OFF Temp-ஐ 'High' என வைக்கவும்.")]},
- {illustration:"wifi",officialUrl:null,title:T("Step 2: Connect to Dedicated 5GHz Wi-Fi","படி 2: அதிவேக 5GHz Wi-Fi-யில் இணைத்தல்"),text:T("Enable a 5GHz Wi-Fi network (Windows Mobile Hotspot set to '5 GHz' band or high-speed venue router). On camera: Menu -> Network -> Wi-Fi -> Wi-Fi Connect -> On. Go to 'Access Point Set.', select your 5GHz hotspot/router and enter password. Then set PC Remote -> On with Connect Method as Access Point.","5GHz Wi-Fi நெட்வொர்க்கை இயக்கவும் (PC Mobile Hotspot-ல் 5 GHz பேண்ட் தேர்வு செய்யவும்). கேமராவில்: Menu -> Network -> Wi-Fi Connect ஆன் செய்யவும். Access Point Set சென்று உங்கள் 5GHz ஹாட்ஸ்பாட் கடவுச்சொல் கொடுத்து இணைக்கவும். PC Remote-ஐ On செய்து Connect Method-ஐ Access Point என வைக்கவும்."),tips:[T("Always prefer 5GHz over 2.4GHz to guarantee sub-second wireless transmission.","1 வினாடிக்குள் படம் வர எப்போதும் 2.4GHz-ஐ விட 5GHz Wi-Fi-யையே பயன்படுத்தவும்.")]},
- {illustration:"link",officialUrl:"https://support.d-imaging.sony.co.jp/app/sdk/en/index.html",title:T("Step 3: Pair Camera with Sony Remote SDK","படி 3: Sony Remote SDK-வுடன் கேமராவை இணைக்கவும்"),text:T("Extract Sony Camera Remote SDK on your PC. On camera: PC Remote Function -> Pairing. Run the SDK bridge/RemoteCli on PC and select 'ILCE-7M5'. Confirm 'OK' on camera screen when prompted. Set destination folder to './incoming_photos'.","உங்கள் கணினியில் Sony Camera Remote SDK-ஐ திறக்கவும். கேமராவில்: PC Remote -> Pairing தேர்வு செய்யவும். PC-ல் SDK-ஐ இயக்கி 'ILCE-7M5' தேர்வு செய்து, கேமராவில் 'OK' கொடுத்து இணைக்கவும். சேமிக்கும் ஃபோல்டரை './incoming_photos' என வைக்கவும்."),tips:[T("Allow Windows Defender Firewall access for private and public networks.","விண்டோஸ் ஃபயர்வால் அனுமதியை Private & Public இரண்டிற்கும் கொடுக்கவும்.")]},
- {illustration:"install",officialUrl:null,values:["code","folder"],title:T("Step 4: Run Auto-Watcher Bridge Pipeline","படி 4: ஆட்டோ-வாட்சர் பிரிட்ஜ் பைப்லைனை இயக்கவும்"),text:T("The file watcher listens to './incoming_photos'. As soon as a photo is written, it automatically hashes, uploads to the cloud and pushes to the live website instantly via WebSocket/SSE.","ஃபைல் வாட்சர் './incoming_photos' ஃபோல்டரைக் கண்காணிக்கும். படம் விழுந்தவுடன் தானாக இணையதளத்திற்கும் மேகக்கணிக்கும் உடனுக்குடன் அனுப்பிவிடும்."),tips:[T("VowLens backend auto-indexes faces right away when received!","படம் வந்தவுடன் முகங்களை VowLens கணினி தானாகவே பகுப்பாய்வு செய்துவிடும்!")]},
- {illustration:"press",officialUrl:null,title:T("Step 5: Fire Test Shutter & Verify Live Appearance","படி 5: சோதனை படம் எடுத்து லைவாகப் பார்க்கவும்"),text:T("Click a test photo on your Sony a7 V. Watch the photo appear in your live gallery and admin live feed in under 2 seconds! You are ready for live event delivery.","உங்கள் Sony a7 V-ல் ஒரு சோதனை படம் எடுக்கவும். 2 வினாடிகளுக்குள் லைவ் கேலரியிலும் அட்மின் திரையிலும் தோன்றுவதை உறுதிப்படுத்திக் கொள்ளுங்கள்! நிகழ்வு தயார்.")}]},
 "sony-cloud":{kind:"cloud",rank:1,difficulty:"easy",needs:["phone"],label:T("Creators' App / Cloud","கிரியேட்டர்ஸ் ஆப் / கிளவுட்"),
  desc:T("Camera auto-transfers photos to Sony Creators' App / Cloud; BlueFlame syncs them live.","கேமராவிலிருந்து படங்கள் Sony Creators' App / கிளவுடிற்கு உடனுக்குடன் வந்து BlueFlame-ல் இணையும்."),
  steps:[
@@ -1082,21 +2233,10 @@ methods:{
  {illustration:"press",officialUrl:G,title:T("Pair camera and phone","கேமராவையும் போனையும் இணைக்கவும்"),text:T("Follow prompts on camera and app until connected.","இணைக்கப்பட்டது என வரும் வரை இரண்டிலும் அனுமதி கொடுக்கவும்.")},
  {illustration:"wifi",officialUrl:"https://www.sony.net/iem/",title:T("Copy photos to phone","போனுக்கு நகலெடுக்கவும்"),text:T("In the app, select photos to copy to your phone album.","ஆப்பில் படங்களை போனுக்கு நகலெடுக்கவும்.")},
  {illustration:"link",officialUrl:null,go:"photos",title:T("Add them to BlueFlame","BlueFlame-ல் சேர்க்கவும்"),text:T("Open BlueFlame on this phone and add new photos from your gallery.","போனில் BlueFlame-ஐத் திறந்து கேலரியிலிருந்து சேர்க்கவும்.")}]},
-"sony-desktop":{kind:"laptop",rank:2,difficulty:"medium",needs:["laptop","wifi"],label:T("Laptop auto-folder (Sony)","லேப்டாப் ஆட்டோ-ஃபோல்டர் (Sony)"),
- desc:T("Sony desktop software saves photos to a folder; BlueFlame picks them up.","Sony மென்பொருள் லேப்டாப் ஃபோல்டரில் படங்களைச் சேமிக்கும்; BlueFlame எடுத்துக்கொள்ளும்."),
- steps:[
- {illustration:"install",officialUrl:"https://www.sony.net/disoft/help/",title:T("Install Imaging Edge Desktop","Imaging Edge Desktop-ஐ நிறுவவும்"),text:T("Download and install Imaging Edge Desktop on your laptop.","உங்கள் லேப்டாப்பில் Imaging Edge Desktop-ஐ நிறுவவும்.")},
- {illustration:"install",officialUrl:null,values:["code"],title:T("Install BlueFlame Uploader","BlueFlame Uploader-ஐ நிறுவவும்"),text:T("Install BlueFlame Uploader on the laptop and enter your pair code.","லேப்டாப்பில் BlueFlame Uploader-ஐ நிறுவி இணைப்புக் குறியீட்டை உள்ளிடவும்.")},
- {illustration:"menu",officialUrl:G,title:T("Allow PC connection on camera","கணினி இணைப்பை அனுமதிக்கவும்"),text:T("Turn on PC Remote or computer connection in camera menu.","கேமரா மெனுவில் PC Remote இணைப்பை ஆன் செய்யவும்.")},
- {illustration:"link",officialUrl:"https://www.sony.net/disoft/help/",title:T("Connect camera and laptop","கேமராவையும் லேப்டாப்பையும் இணைக்கவும்"),text:T("Connect via USB cable or Wi-Fi.","USB கேபிள் அல்லது Wi-Fi மூலம் இணைக்கவும்.")},
- {illustration:"link",officialUrl:"https://www.sony.net/disoft/help/",title:T("Pick destination folder","ஃபோல்டரைத் தேர்ந்தெடுங்கள்"),text:T("Set the same save folder in both Sony software and BlueFlame Uploader.","Sony மென்பொருளிலும் BlueFlame Uploader-லும் ஒரே ஃபோல்டரைத் தேர்வு செய்யவும்.")}]},
-"sony-direct":{kind:"direct",rank:3,difficulty:"medium",needs:["wifi"],label:T("Direct from camera (Sony FTP)","கேமராவிலிருந்து நேரடியாக (Sony FTP)"),
- desc:T("The camera sends photos straight to BlueFlame over Wi-Fi. Sony Alpha newer models only.","கேமரா Wi-Fi வழியாக நேரடியாக BlueFlame-க்கு அனுப்பும். Sony Alpha புதிய மாடல்கள் மட்டும்."),
- steps:[
- {illustration:"menu",officialUrl:G,title:T("Open camera network settings","கேமரா நெட்வொர்க் அமைப்புகள்"),text:T("Open Network -> FTP Transfer in your Sony camera menu.","கேமரா மெனுவில் Network -> FTP Transfer அமைப்பைத் திறக்கவும்.")},
- {illustration:"wifi",officialUrl:G,title:T("Connect camera to Wi-Fi","கேமராவை Wi-Fi-யுடன் இணைக்கவும்"),text:T("Join your phone hotspot or venue Wi-Fi network.","உங்கள் போன் ஹாட்ஸ்பாட் அல்லது Wi-Fi-யில் இணையுங்கள்.")},
- {illustration:"menu",officialUrl:G,values:["address","name","code","folder"],title:T("Enter FTP server details","FTP விவரங்களை உள்ளிடவும்"),text:T("Set Server Name, Host, Port 21/8080, User, and use the Pair code as Password.","வழங்கப்பட்ட Server முகவரி மற்றும் Pair code-ஐ பாஸ்வேர்டாக கேமராவில் உள்ளிடவும்.")},
- {illustration:"press",officialUrl:G,title:T("Turn on Auto FTP Transfer","தானியங்கி மாற்றத்தை ஆன் செய்யவும்"),text:T("Switch on 'FTP Transfer Func.' and 'Auto Transfer' in camera menu.","கேமரா மெனுவில் FTP Transfer மற்றும் Auto Transfer-ஐ ஆன் செய்யவும்.")}]},
+"sony-desktop":{kind:"laptop",rank:1,difficulty:"medium",needs:["laptop"],label:T("USB tethering (Sony Remote)","USB tethering (Sony Remote)"),desc:T("Use a data-capable USB cable and Sony Imaging Edge Desktop on supported models.","Use a data-capable USB cable and Sony Imaging Edge Desktop on supported models."),steps:[{illustration:"install",officialUrl:"https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/",title:T("Install Sony Imaging Edge Desktop","Install Sony Imaging Edge Desktop"),text:T("Check that Remote Shooting supports USB for your exact model.","Check that Remote Shooting supports USB for your exact model.")},{illustration:"link",officialUrl:"https://support.d-imaging.sony.co.jp/app/imagingedge/en/instruction/4_1_connection.php",title:T("Connect through USB","Connect through USB"),text:T("Select Remote Shooting or PC Remote on the camera and open Sony Remote. Follow the model-specific instructions.","Select Remote Shooting or PC Remote on the camera and open Sony Remote. Follow the model-specific instructions.")},{illustration:"link",officialUrl:"https://support.d-imaging.sony.co.jp/app/imagingedge/en/instruction/4_1_connection.php",title:T("Choose JPEG and destination folder","Choose JPEG and destination folder"),text:T("In Remote, choose a dedicated save folder and JPEG output. If the model offers camera + PC storage, keep the camera copy. The watcher reads JPEG only.","In Remote, choose a dedicated save folder and JPEG output. If the model offers camera + PC storage, keep the camera copy. The watcher reads JPEG only.")},{illustration:"install",officialUrl:null,title:T("Start the BlueFlame folder watcher","Start the BlueFlame folder watcher"),text:T("Copy the command below, replace the token and folder with the actual Sony save folder, then take a new JPEG. Keep Remote and the uploader running.","Copy the command below, replace the token and folder with the actual Sony save folder, then take a new JPEG. Keep Remote and the uploader running.")}]},
+"sony-desktop-wifi":{kind:"laptop",rank:2,difficulty:"medium",needs:["laptop"],label:T("Wi-Fi tethering (Sony Remote)","Wi-Fi tethering (Sony Remote)"),desc:T("Wireless remote shooting, only on models that support Wi-Fi in Imaging Edge Desktop.","Wireless remote shooting, only on models that support Wi-Fi in Imaging Edge Desktop."),steps:[{illustration:"install",officialUrl:"https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/",title:T("Check wireless Remote compatibility","Check wireless Remote compatibility"),text:T("Install Imaging Edge Desktop and check the model support table.","Install Imaging Edge Desktop and check the model support table.")},{illustration:"wifi",officialUrl:"https://support.d-imaging.sony.co.jp/app/imagingedge/en/instruction/4_1_connection.php",title:T("Connect to Wi-Fi","Connect to Wi-Fi"),text:T("Use Wi-Fi Direct or an access point depending on the camera. Follow Sony instructions for your model; confirm pairing in Remote.","Use Wi-Fi Direct or an access point depending on the camera. Follow Sony instructions for your model; confirm pairing in Remote.")},{illustration:"link",officialUrl:"https://support.d-imaging.sony.co.jp/app/imagingedge/en/instruction/4_1_connection.php",title:T("Choose JPEG and destination folder","Choose JPEG and destination folder"),text:T("In Remote, choose a dedicated save folder and JPEG output. If the model offers camera + PC storage, keep the camera copy. The watcher reads JPEG only.","In Remote, choose a dedicated save folder and JPEG output. If the model offers camera + PC storage, keep the camera copy. The watcher reads JPEG only.")},{illustration:"install",officialUrl:null,title:T("Start the BlueFlame folder watcher","Start the BlueFlame folder watcher"),text:T("Copy the command below, replace the token and folder with the actual Sony save folder, then take a new JPEG. Keep Remote and the uploader running.","Copy the command below, replace the token and folder with the actual Sony save folder, then take a new JPEG. Keep Remote and the uploader running.")}]},
+"sony-direct":{kind:"direct",rank:3,difficulty:"medium",needs:["wifi","laptop"],label:T("Camera FTP (if supported)","Camera FTP (if supported)"),desc:T("Use only if the camera has FTP Transfer and allows ordinary passive FTP on a trusted private LAN. Check the exact model and firmware.","Use only if the camera has FTP Transfer and allows ordinary passive FTP on a trusted private LAN. Check the exact model and firmware."),steps:[{illustration:"menu",officialUrl:"https://helpguide.sony.net/",title:T("Check camera FTP capability","Check camera FTP capability"),text:T("Find FTP Transfer in your camera network menu. If unavailable, use USB transfer or memory card instead. SFTP-only models need a different bridge.","Find FTP Transfer in your camera network menu. If unavailable, use USB transfer or memory card instead. SFTP-only models need a different bridge.")},{illustration:"wifi",officialUrl:null,title:T("Start the laptop bridge","Start the laptop bridge"),text:T("Run the command below on the camera laptop. Connect both camera and laptop to the same trusted router. If multiple adapters are present, use --pasv-ip with the laptop LAN IPv4.","Run the command below on the camera laptop. Connect both camera and laptop to the same trusted router. If multiple adapters are present, use --pasv-ip with the laptop LAN IPv4.")},{illustration:"menu",officialUrl:null,title:T("Configure FTP destination","Configure FTP destination"),text:T("Use the IP printed by the bridge, TCP port 2121, username vowlens, pair code as password, passive mode, destination / and JPEG only. Ordinary FTP is unencrypted; do not expose the port publicly.","Use the IP printed by the bridge, TCP port 2121, username vowlens, pair code as password, passive mode, destination / and JPEG only. Ordinary FTP is unencrypted; do not expose the port publicly."),values:["address","name","code","folder"]},{illustration:"press",officialUrl:null,title:T("Transfer one new JPEG","Transfer one new JPEG"),text:T("Start single-image or auto transfer as supported by your model; check the receiving terminal and then the verification screen.","Start single-image or auto transfer as supported by your model; check the receiving terminal and then the verification screen.")}]},
+"sony-both":{"kind":"direct","rank":4,"difficulty":"medium","needs":["wifi","laptop"],"label":{"en":"FTP + USB/Wi-Fi folder (combined)","ta":"FTP + USB/Wi-Fi folder (combined)"},"desc":{"en":"One uploader watches an FTP inbox and Sony Remote transfer folder. A single camera may not support both modes at the same time.","ta":"One uploader watches an FTP inbox and Sony Remote transfer folder. A single camera may not support both modes at the same time."},"steps":[{"illustration":"install","officialUrl":"https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/","title":{"en":"Prepare the Sony Remote folder","ta":"Prepare the Sony Remote folder"},"text":{"en":"Install Imaging Edge Desktop, connect via supported USB or Wi-Fi mode, and choose a dedicated JPEG output folder.","ta":"Install Imaging Edge Desktop, connect via supported USB or Wi-Fi mode, and choose a dedicated JPEG output folder."}},{"illustration":"wifi","officialUrl":"https://helpguide.sony.net/","title":{"en":"Prepare FTP if available","ta":"Prepare FTP if available"},"text":{"en":"Connect a compatible camera to a trusted LAN and configure passive JPEG FTP at the IP shown by the bridge. Two cameras can use separate sources.","ta":"Connect a compatible camera to a trusted LAN and configure passive JPEG FTP at the IP shown by the bridge. Two cameras can use separate sources."},"values":["address","name","code","folder"]},{"illustration":"link","officialUrl":null,"title":{"en":"Run combined uploader","ta":"Run combined uploader"},"text":{"en":"Copy the command and use the correct token and Sony Remote folder. Take a new JPEG from each source. Check Photos for both source labels.","ta":"Copy the command and use the correct token and Sony Remote folder. Take a new JPEG from each source. Check Photos for both source labels."}}]},
 "canon-app":{kind:"phone",rank:0,difficulty:"easy",needs:["phone"],label:T("Canon Camera Connect (App)","Canon கேமரா கனெக்ட் (ஆப்)"),
  desc:T("Auto-transfers photos to phone via Canon Camera Connect; BlueFlame syncs them.","Canon ஆப் வழியாக போனுக்கு படங்கள் தானாக வரும்; BlueFlame எடுத்துக்கொள்ளும்."),
  steps:[
@@ -1104,13 +2244,7 @@ methods:{
  {illustration:"menu",officialUrl:"https://cam.start.canon/",title:T("Start smartphone pairing on Canon","Canon-ல் போன் இணைப்பைத் தொடங்கவும்"),text:T("In camera menu, choose Wi-Fi/Bluetooth connection -> Connect to smartphone.","கேமரா மெனுவில் Connect to smartphone என்பதைத் தேர்வு செய்யவும்.")},
  {illustration:"press",officialUrl:"https://cam.start.canon/",title:T("Turn on auto transfer while shooting","படம் எடுக்கும்போதே தானியங்கி மாற்றம்"),text:T("In Camera Connect app, turn on 'Auto transfer' or import images as you shoot.","ஆப்பில் 'Auto transfer' ஆன் செய்யவும். படம் எடுக்கும்போதே போனுக்கு வரும்.")},
  {illustration:"link",officialUrl:null,go:"photos",title:T("Live Ingest on BlueFlame","BlueFlame நேரடி ஒத்திசைவு"),text:T("Open BlueFlame on this phone and turn on Live Ingest in the Photos tab.","இந்த போனில் BlueFlame-ஐத் திறந்து Live Ingest-ஐ ஆன் செய்யவும்.")}]},
-"canon-itu2":{kind:"laptop",rank:1,difficulty:"medium",needs:["laptop","wifi"],label:T("Laptop auto-folder (Canon ITU2)","லேப்டாப் ஆட்டோ-ஃபோல்டர் (Canon)"),
- desc:T("Canon Image Transfer Utility 2 saves photos to a folder; BlueFlame picks them up.","Canon மென்பொருள் லேப்டாப் ஃபோல்டரில் படங்களைச் சேமிக்கும்; BlueFlame எடுத்துக்கொள்ளும்."),
- steps:[
- {illustration:"install",officialUrl:"https://www.usa.canon.com/support",title:T("Install Image Transfer Utility 2","Image Transfer Utility 2-ஐ நிறுவவும்"),text:T("Download and install Image Transfer Utility 2 on your laptop.","உங்கள் லேப்டாப்பில் Image Transfer Utility 2-ஐ நிறுவவும்.")},
- {illustration:"wifi",officialUrl:"https://www.usa.canon.com/support",title:T("Connect to the same Wi-Fi","ஒரே Wi-Fi-யில் இணைக்கவும்"),text:T("Connect both camera and laptop to the same Wi-Fi network.","கேமராவையும் லேப்டாப்பையும் ஒரே Wi-Fi நெட்வொர்க்கில் இணைக்கவும்.")},
- {illustration:"menu",officialUrl:"https://cam.start.canon/",title:T("Start auto send on camera","கேமராவில் தானியங்கி அனுப்பலைத் தொடங்கவும்"),text:T("Select 'Send images to computer automatically' in camera Wi-Fi menu.","கேமராவில் படங்களை கணினிக்கு அனுப்பும் விருப்பத்தைத் தேர்வு செய்யவும்.")},
- {illustration:"install",officialUrl:null,values:["code"],title:T("Set folder & BlueFlame Uploader","ஃபோல்டர் மற்றும் BlueFlame Uploader"),text:T("Point BlueFlame Uploader at the same destination folder. Your pair code is below.","BlueFlame Uploader-லும் அதே ஃபோல்டரைக் குறிப்பிடவும்.")}]},
+"canon-itu2":{kind:"laptop",rank:1,difficulty:"medium",needs:["laptop"],label:T("Canon EOS Utility — watched folder","Canon EOS Utility — watched folder"),desc:T("Save a new JPEG to a laptop folder using compatible EOS Utility remote shooting.","Save a new JPEG to a laptop folder using compatible EOS Utility remote shooting."),steps:[{illustration:"install",officialUrl:"https://cam.start.canon/en/S002/manual/html/UG-09_RemoteShooting_0010.html",title:T("Install EOS Utility","Install EOS Utility"),text:T("Install the version compatible with your camera and computer from Canon support.","Install the version compatible with your camera and computer from Canon support.")},{illustration:"link",officialUrl:"https://cam.start.canon/en/S002/manual/html/UG-09_RemoteShooting_0010.html",title:T("Connect the camera","Connect the camera"),text:T("Use the model manual to enable supported USB or network remote shooting and open EOS Utility.","Use the model manual to enable supported USB or network remote shooting and open EOS Utility.")},{illustration:"menu",officialUrl:"https://cam.start.canon/en/S002/manual/html/UG-09_RemoteShooting_0010.html",title:T("Set the destination","Set the destination"),text:T("Choose JPEG capture and a dedicated event folder in remote shooting. Retain camera copies if supported.","Choose JPEG capture and a dedicated event folder in remote shooting. Retain camera copies if supported.")},{illustration:"install",officialUrl:null,title:T("Start the uploader","Start the uploader"),text:T("Use the same folder in the BlueFlame command and transfer a new JPEG.","Use the same folder in the BlueFlame command and transfer a new JPEG.")}]},
 "canon-direct":{kind:"direct",rank:2,difficulty:"medium",needs:["wifi"],label:T("Direct from camera (Canon FTP)","கேமராவிலிருந்து நேரடியாக (Canon FTP)"),
  desc:T("Canon camera uploads directly to BlueFlame over Wi-Fi. (EOS R5, R6, 5D IV, etc.)","கேமரா Wi-Fi வழியாக நேரடியாக BlueFlame-க்கு அனுப்பும். (EOS R5, R6, 5D IV முதலியன)."),
  steps:[
@@ -1125,12 +2259,7 @@ methods:{
  {illustration:"menu",officialUrl:"https://onlinemanual.nikonimglib.com/",title:T("Pair with camera","கேமராவுடன் இணைக்கவும்"),text:T("Open SnapBridge and follow prompts to pair with your Nikon camera via Bluetooth.","SnapBridge-ஐத் திறந்து Bluetooth வழியாக கேமராவை இணைக்கவும்.")},
  {illustration:"press",officialUrl:"https://snapbridge.nikon.com/",title:T("Enable Auto Link (2MP proxies)","தானியங்கி 2MP இணைப்பை ஆன் செய்யவும்"),text:T("Turn on 'Auto link' in SnapBridge to automatically import photos as you shoot.","படம் எடுக்கும்போதே படங்கள் போனுக்கு வர 'Auto link' அமைப்பை ஆன் செய்யவும்.")},
  {illustration:"link",officialUrl:null,go:"photos",title:T("Live Ingest on BlueFlame","BlueFlame நேரடி ஒத்திசைவு"),text:T("Open BlueFlame on this phone and enable Live Ingest in the Photos tab.","போனில் BlueFlame-ஐத் திறந்து Live Ingest ஆன் செய்யவும்.")}]},
-"nikon-desktop":{kind:"laptop",rank:1,difficulty:"medium",needs:["laptop","wifi"],label:T("Laptop auto-folder (Nikon WTU)","லேப்டாப் ஆட்டோ-ஃபோல்டர் (Nikon WTU)"),
- desc:T("Nikon Wireless Transmitter Utility saves photos to a folder; BlueFlame picks them up.","Nikon மென்பொருள் லேப்டாப் ஃபோல்டரில் படங்களைச் சேமிக்கும்; BlueFlame எடுத்துக்கொள்ளும்."),
- steps:[
- {illustration:"install",officialUrl:"https://downloadcenter.nikonimglib.com/",title:T("Install Wireless Transmitter Utility","Nikon WTU மென்பொருளை நிறுவவும்"),text:T("Download and install Nikon Wireless Transmitter Utility on your laptop.","லேப்டாப்பில் Nikon Wireless Transmitter Utility-ஐ நிறுவவும்.")},
- {illustration:"wifi",officialUrl:"https://onlinemanual.nikonimglib.com/",title:T("Connect to same Wi-Fi network","ஒரே Wi-Fi நெட்வொர்க்கில் இணையுங்கள்"),text:T("Connect both camera and laptop to the same Wi-Fi.","கேமராவையும் லேப்டாப்பையும் ஒரே Wi-Fi-யில் இணைக்கவும்.")},
- {illustration:"link",officialUrl:null,values:["code"],title:T("Set folder & BlueFlame Uploader","ஃபோல்டர் மற்றும் BlueFlame Uploader"),text:T("Point BlueFlame Uploader at the same folder where Nikon software saves photos.","Nikon மென்பொருள் சேமிக்கும் அதே ஃபோல்டரில் BlueFlame Uploader-ஐ இயக்கவும்.")}]},
+"nikon-desktop":{kind:"laptop",rank:1,difficulty:"medium",needs:["laptop"],label:T("Nikon tether software — watched folder","Nikon tether software — watched folder"),desc:T("Use compatible Nikon desktop transfer software and a dedicated save folder.","Use compatible Nikon desktop transfer software and a dedicated save folder."),steps:[{illustration:"install",officialUrl:"https://nikonimglib.com/nx_tether/onlinehelp/en/01_what_nx_tether_can_do_for_you_1.html",title:T("Check compatible software","Check compatible software"),text:T("NX Tether supports Z cameras; D850 requires another compatible Nikon transfer solution. Check the model documentation before installing.","NX Tether supports Z cameras; D850 requires another compatible Nikon transfer solution. Check the model documentation before installing.")},{illustration:"link",officialUrl:"https://nikonimglib.com/nx_tether/onlinehelp/en/01_what_nx_tether_can_do_for_you_1.html",title:T("Connect the camera","Connect the camera"),text:T("Use the manufacturer-supported cable or network transfer mode; wireless accessories may be required.","Use the manufacturer-supported cable or network transfer mode; wireless accessories may be required.")},{illustration:"menu",officialUrl:"https://nikonimglib.com/nx_tether/onlinehelp/en/01_what_nx_tether_can_do_for_you_1.html",title:T("Choose output folder","Choose output folder"),text:T("Set JPEG destination to a dedicated event folder and keep camera originals where supported.","Set JPEG destination to a dedicated event folder and keep camera originals where supported.")},{illustration:"install",officialUrl:null,title:T("Start the uploader","Start the uploader"),text:T("Watch that folder using the BlueFlame command, then take a new JPEG.","Watch that folder using the BlueFlame command, then take a new JPEG.")}]},
 "nikon-direct":{kind:"direct",rank:2,difficulty:"medium",needs:["wifi"],label:T("Direct from camera (Nikon Z9/Z8 FTP)","கேமராவிலிருந்து நேரடியாக (Nikon FTP)"),
  desc:T("Nikon camera transfers photos straight to BlueFlame over Wi-Fi. (Z9, Z8, D850).","Nikon கேமரா Wi-Fi வழியாக நேரடியாக BlueFlame-க்கு அனுப்பும். (Z9, Z8, D850)."),
  steps:[
@@ -1151,9 +2280,9 @@ methods:{
  {illustration:"wifi",officialUrl:"https://fujifilm-dsc.com/",title:T("Connect camera and laptop","கேமராவையும் லேப்டாப்பையும் இணைக்கவும்"),text:T("Connect them to the same Wi-Fi network.","இரண்டையும் ஒரே Wi-Fi நெட்வொர்க்கில் இணைக்கவும்.")},
  {illustration:"link",officialUrl:null,values:["code"],title:T("Set folder & BlueFlame Uploader","ஃபோல்டர் மற்றும் BlueFlame Uploader"),text:T("Set the same destination folder in BlueFlame Uploader. Your pair code is below.","BlueFlame Uploader-லும் அதே ஃபோல்டரைக் குறிப்பிடவும்.")}]},
 "fuji-direct":{kind:"direct",rank:2,difficulty:"medium",needs:["wifi"],label:T("Direct from camera (Fujifilm FTP)","கேமராவிலிருந்து நேரடியாக (Fujifilm FTP)"),
- desc:T("Fujifilm camera sends photos straight to BlueFlame. (X-T5, X-H2S, GFX 100 II).","Fujifilm கேமரா Wi-Fi வழியாக நேரடியாக BlueFlame-க்கு அனுப்பும். (X-T5, X-H2, GFX)."),
+ desc:T("Use the local FTP bridge on compatible models. X-H2S / X-H2 may require the optional FT-XH transmitter; verify the exact model.","Fujifilm கேமரா Wi-Fi வழியாக நேரடியாக BlueFlame-க்கு அனுப்பும். (X-T5, X-H2, GFX)."),
  steps:[
- {illustration:"menu",officialUrl:"https://fujifilm-dsc.com/",title:T("Open Network/FTP settings","நெட்வொர்க்/FTP அமைப்புகள்"),text:T("In camera menu, choose Network setting -> FTP transfer.","கேமரா மெனுவில் FTP transfer அமைப்பைத் தேர்ந்தெடுக்கவும்.")},
+ {illustration:"menu",officialUrl:"https://fujifilm-dsc.com/",title:T("Open Network/FTP settings","நெட்வொர்க்/FTP அமைப்புகள்"),text:T("For supported Fujifilm models, open the network/USB connection wizard and select FTP Transfer. X-H2S requires the optional FT-XH file transmitter.","கேமரா மெனுவில் FTP transfer அமைப்பைத் தேர்ந்தெடுக்கவும்.")},
  {illustration:"menu",officialUrl:"https://fujifilm-dsc.com/",values:["address","name","code","folder"],title:T("Enter FTP credentials","FTP விவரங்களை உள்ளிடவும்"),text:T("Enter the server address and pair code as password.","வழங்கப்பட்ட Server முகவரி மற்றும் Pair code-ஐ கேமராவில் உள்ளிடவும்.")},
  {illustration:"press",officialUrl:"https://fujifilm-dsc.com/",title:T("Enable automatic transfer","தானியங்கி மாற்றத்தை ஆன் செய்யவும்"),text:T("Turn on auto transfer and start shooting.","Auto transfer-ஐ ஆன் செய்து படம் எடுக்கத் தொடங்குங்கள்.")}]},
 "panasonic-app":{kind:"phone",rank:0,difficulty:"easy",needs:["phone"],label:T("Panasonic LUMIX Sync (App)","Panasonic லுமிக்ஸ் சிங்க் (ஆப்)"),
@@ -1167,50 +2296,36 @@ methods:{
  desc:T("LUMIX Tether saves photos to a folder; BlueFlame picks them up.","LUMIX Tether மென்பொருள் லேப்டாப் ஃபோல்டரில் படங்களைச் சேமிக்கும்; BlueFlame எடுத்துக்கொள்ளும்."),
  steps:[
  {illustration:"install",officialUrl:"https://panasonic.jp/support/global/cs/dsc/",title:T("Install LUMIX Tether","LUMIX Tether-ஐ நிறுவவும்"),text:T("Download and install LUMIX Tether on your Windows or Mac laptop.","உங்கள் லேப்டாப்பில் LUMIX Tether மென்பொருளை நிறுவவும்.")},
- {illustration:"link",officialUrl:"https://panasonic.jp/support/global/cs/dsc/",title:T("Connect camera to laptop","கேமராவையும் லேப்டாப்பையும் இணைக்கவும்"),text:T("Connect via USB cable or Wi-Fi.","USB கேபிள் அல்லது Wi-Fi மூலம் இணைக்கவும்.")},
+ {illustration:"link",officialUrl:"https://panasonic.jp/support/global/cs/dsc/",title:T("Connect camera to laptop","கேமராவையும் லேப்டாப்பையும் இணைக்கவும்"),text:T("Use the interface specified for your exact camera in the LUMIX Tether compatibility chart. USB is the usual option for these listed models; do not assume Wi-Fi is supported.","USB கேபிள் அல்லது Wi-Fi மூலம் இணைக்கவும்.")},
  {illustration:"link",officialUrl:null,values:["code"],title:T("Set folder & BlueFlame Uploader","ஃபோல்டர் மற்றும் BlueFlame Uploader"),text:T("Point BlueFlame Uploader at the same folder where LUMIX Tether saves photos.","LUMIX Tether சேமிக்கும் அதே ஃபோல்டரில் BlueFlame Uploader-ஐ இயக்கவும்.")}]},
 "card":{kind:"card",rank:9,difficulty:"easy",needs:["reader","laptop"],label:T("Card reader / bulk upload","கார்டு ரீடர் / மொத்தமாக பதிவேற்றம்"),
- desc:T("Works with every camera. Add photos in batches after shooting.","எல்லா கேமராவிலும் வேலை செய்யும். படம் எடுத்த பின் தொகுதியாகச் சேர்க்கலாம்."),
+ desc:T("Manual JPEG import using a memory card, not live tethering.","எல்லா கேமராவிலும் வேலை செய்யும். படம் எடுத்த பின் தொகுதியாகச் சேர்க்கலாம்."),
  steps:[
  {illustration:"card",officialUrl:null,title:T("Take out the memory card","மெமரி கார்டை வெளியே எடுக்கவும்"),text:T("Switch the camera off, then take out the memory card.","கேமராவை ஆஃப் செய்து, மெமரி கார்டை வெளியே எடுக்கவும்.")},
  {illustration:"card",officialUrl:null,title:T("Put it in a card reader","கார்டு ரீடரில் வைக்கவும்"),text:T("Plug the card reader into your laptop and open the card.","கார்டு ரீடரை லேப்டாப்பில் செருகி, கார்டைத் திறக்கவும்.")},
- {illustration:"link",officialUrl:null,go:"photos",title:T("Add the photos in BlueFlame","BlueFlame-ல் புகைப்படங்களைச் சேர்க்கவும்"),text:T("Open the Photos page and drop the files in.","புகைப்படப் பக்கத்தைத் திறந்து கோப்புகளை இழுத்து விடவும்.")}]}
+ {illustration:"link",officialUrl:null,go:"photos",title:T("Add the photos in BlueFlame","BlueFlame-ல் புகைப்படங்களைச் சேர்க்கவும்"),text:T("For this verification, start the watcher using a dedicated folder, then copy one new JPEG from the memory card into that folder. Do not delete the card original.","புகைப்படப் பக்கத்தைத் திறந்து கோப்புகளை இழுத்து விடவும்.")}]}
 }};
 
 
 /* ---- ConnectAPI: Connected to /api/connect/* with fallback to mock ---- */
-const ConnectAPI=(()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),DB={},A="ABCDEFGHJKMNPQRSTUVWXYZ23456789",
- pc=()=>{const r=crypto.getRandomValues(new Uint8Array(6));return "BF-"+[...r].map(b=>A[b%A.length]).join("").replace(/(...)(...)/,"$1-$2")};
- return{
- async createSession(i){
-  if(BACK){try{const res=await api("POST","/api/connect/sessions",i);if(res&&res.id)return res}catch(e){console.warn("Connect API fallback:",e)}}
-  await wait(600);const id="cs_"+Date.now().toString(36);DB[id]={state:"waiting",photoUrl:null};return{id,demo:true,pairCode:pc(),address:location.hostname||"send.your-domain.com",name:"blueflame",folder:"event-photos",...i};
- },
- async getStatus(id){
-  if(BACK&&id&&!(CX.sess&&CX.sess.demo)){try{return await api("GET","/api/connect/sessions/"+id)}catch(e){}}
-  await wait(120);const s=DB[id]||{state:"waiting",photoUrl:null};return{state:s.state,photoUrl:s.photoUrl};
- },
- async simulatePhoto(id){
-  if(BACK&&id&&!(CX.sess&&CX.sess.demo)){try{return await api("POST","/api/connect/sessions/"+id+"/simulate")}catch(e){}}
-  await wait(1400);DB[id]={state:"photo_received",photoUrl:PH("vl-test-"+id)};return this.getStatus(id);
- },
+const ConnectAPI={
+ async createSession(i){if(!BACK)throw new Error("Start the BlueFlame server first.");return api("POST","/api/connect/sessions",i)},
+ async getStatus(id){return api("GET","/api/connect/sessions/"+id,undefined,null,{silent:true,timeout:10000})},
  subscribe(id,cb){
-  if(BACK&&window.EventSource&&!HEALTH.vercel&&id&&!(CX.sess&&CX.sess.demo)){
-   try{
-    const es=new EventSource("/api/connect/sessions/"+id+"/stream");
-    es.onmessage=e=>{try{cb(JSON.parse(e.data))}catch(err){}};
-    return()=>{try{es.close()}catch(_){}};
-   }catch(e){}
-  }
-  let on=1;const t=setInterval(async()=>{const s=await this.getStatus(id);if(on)cb(s)},1500);return()=>{on=0;clearInterval(t)};
- }}})();
+  let on=true,timer=null,delay=1800;
+  const poll=async()=>{if(!on)return;try{const st=await this.getStatus(id);if(on){const hadError=!!CX.error;CX.error="";cb(st);delay=1800;if(hadError&&!CX.photo)paintTest()}}catch(e){if(on){CX.error=e.message;CX.checked=false;paintTest();delay=Math.min(15000,delay*2);if(e.status===404||e.status===401){CX.photo=null;CX.diagnostics={};paintTest();on=false;return}}}finally{if(on)timer=setTimeout(poll,delay)}};
+  poll();return()=>{on=false;clearTimeout(timer)};
+ }
+};
+
 
 /* ---- state ---- */
 const CX={st:0,dir:1,brand:null,model:null,unl:0,method:null,i:0,sess:null,photo:null,busy:0,q:"",init:0,unsub:null};
-let cams=ST.get("vl_cams",[]);
-const saveCams=()=>ST.set("vl_cams",cams),brandOf=id=>cameras.brands.find(b=>b.id===id),modelOf=(b,id)=>b&&b.models.find(m=>m.id===id),methodOf=id=>cameras.methods[id];
+let cams=[],cameraOwner="";
+function switchCameraOwner(uid){uid=String(uid||"");if(uid===cameraOwner)return;if(CX.unsub)CX.unsub();stopLesson();Object.assign(CX,{st:0,dir:1,brand:null,model:null,unl:0,method:null,i:0,sess:null,photo:null,busy:0,q:"",init:0,unsub:null,eventId:"",error:"",receipts:{},diagnostics:{},checked:false,receiptKey:""});cameraOwner=uid;cams=uid?ST.get("vl_cams_"+uid,[]).filter(c=>c.verified===true&&cameras.methods[c.method]):[];syncCamNode()}
+const saveCams=()=>{if(cameraOwner)ST.set("vl_cams_"+cameraOwner,cams)},brandOf=id=>cameras.brands.find(b=>b.id===id),modelOf=(b,id)=>b&&b.models.find(m=>m.id===id),methodOf=id=>cameras.methods[id];
 const camName=c=>{const b=brandOf(c.brand);if(!b)return"Camera";if(b.id==="other")return tt("otherCam");const m=modelOf(b,c.model);return tr(b.name)+" "+(m?m.name.replace(/\s*\(.*\)$/,""):"("+tt("otherModel")+")")};
-const methodsFor=()=>(CX.unl||!CX.model?["card"]:CX.model.methods).map(id=>[id,methodOf(id)]).filter(x=>x[1]).sort((a,b)=>a[1].rank-b[1].rank);
+const methodsFor=()=>{const list=(CX.unl||!CX.model?(["card"]):CX.model.methods).map(id=>[id,methodOf(id)]).filter(x=>x[1]&&["laptop","direct","card"].includes(x[1].kind));if(CX.brand?.id==="sony"&&list.some(x=>x[0]==="sony-desktop")&&list.some(x=>x[0]==="sony-direct"))list.push(["sony-both",methodOf("sony-both")]);if(!list.length)list.push(["card",methodOf("card")]);return list.sort((a,b)=>a[1].rank-b[1].rank)};
 const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,"");
 
 /* ---- icons + illustrations ---- */
@@ -1233,71 +2348,106 @@ const CHECK='<svg class="cx-ck" viewBox="0 0 100 100" aria-hidden="true"><circle
 
 /* ---- stages ---- */
 const E=esc,H=(k,v)=>`<h3 class="cx-h" tabindex="-1" data-focus>${E(tt(k,v))}</h3>`;
-const S0=()=>H("brandQ")+`<p class="cx-p">${tt("brandP")}</p><div class="cx-g">${cameras.brands.map(b=>`<button class="lg soft cx-card hov press" data-a="brand" data-id="${b.id}">${ic(b.id)}<span>${E(tr(b.name))}</span>${b.models.length||b.id==="other"?"":`<small>${tt("soon")}</small>`}</button>`).join("")}</div>`;
+const S0=()=>`<div class="cx-lead"><div><h2>Get your camera ready</h2><p>Select a camera, follow the visual guide, then verify a real photo transfer to your event. Available on every plan.</p><a class="gb sm" style="margin-top:12px" href="/camera-compatibility" target="_blank" rel="noopener">Browse compatibility</a></div><div class="cx-flow" aria-label="Camera to laptop to guest"><span>${ic("sony")}Camera</span><i aria-hidden="true">→</i><span>${ic("laptop")}Laptop uploader</span><i aria-hidden="true">→</i><span>${ic("phone")}Guest gallery</span></div></div>`+H("brandQ")+`<p class="cx-p">${tt("brandP")}</p><div class="cx-g">${cameras.brands.map(b=>`<button class="lg soft cx-card hov press" data-a="brand" data-id="${b.id}">${ic(b.id)}<span>${E(tr(b.name))}</span>${b.models.length||b.id==="other"?"":`<small>${tt("soon")}</small>`}</button>`).join("")}</div>`;
 const S1=()=>{const b=CX.brand,pop=b.models.filter(m=>m.pop);
  return H("modelQ",{b:tr(b.name)})+(b.models.length?`<input class="in" id="cxq" type="search" autocomplete="off" placeholder="${E(tt("search"))}" aria-label="${E(tt("search"))}" value="${E(CX.q)}">${pop.length?`<p class="cx-p" style="margin:16px 0 8px;font-weight:600">${tt("popular")}</p><div class="cx-chips">${pop.map(m=>`<button data-a="model" data-id="${m.id}">${E(m.name.replace(/\s*\(.*\)$/,""))}</button>`).join("")}</div>`:""}<div class="cx-ml" id="cxml"></div>`:`<p class="cx-p">${tt("noModels",{b:tr(b.name)})}</p>`)
  +`<details class="lg soft cx-help"><summary>${tt("where")}</summary><ul><li>${tt("w1")}</li><li>${tt("w2")}</li><li>${tt("w3")}</li></ul></details><div class="row" style="margin-top:14px"><button class="gb" data-a="back">${tt("back")}</button><button class="gb pr" data-a="unl">${tt("unl")}</button></div>`};
-const S2=()=>{const L=methodsFor();return H("methodQ")+`<p class="cx-p">${E(camName({brand:CX.brand.id,model:CX.model&&CX.model.id}))}${CX.unl?" · "+tt("unlNote"):""}</p>`
- +L.map(([id,m],i)=>`<button class="lg soft cx-m hov press${i===0?" rec":""}" data-a="method" data-id="${id}">${ic(m.kind)}<span class="cx-mb"><b>${E(tr(m.label))}</b><p>${E(tr(m.desc))}</p><span class="cx-bd">${i===0?`<span class="tag rc">${tt("rec")}</span>`:""}<span class="tag ${m.difficulty==="easy"?"ez":"md"}">${tt(m.difficulty==="easy"?"easy":"medium")}</span><span class="cx-nd">${tt("needs")}: ${m.needs.map(n=>tt("n_"+n)).join(" / ")}</span></span></span></button>`).join("")
+const S2=()=>{const L=methodsFor(), evs=events.filter(e=>e.status!=="Ended"&&!e.revoked);return H("methodQ")+`<label for="cxevent">Destination event</label><select id="cxevent" class="in"><option value="">Choose an event</option>${evs.map(e=>`<option value="${E(e.id)}"${CX.eventId===e.id?" selected":""}>${E(e.name)}</option>`).join("")}</select><p class="cx-p">Create an event first if none are listed. Only configured folder transfer, local FTP bridge and memory-card import are supported here. Vendor phone/cloud sync is not integrated.</p>`+`<p class="cx-p">${E(camName({brand:CX.brand.id,model:CX.model&&CX.model.id}))}${CX.unl?" · "+tt("unlNote"):""}</p>`
+ +L.map(([id,m],i)=>`<button class="lg soft cx-m hov press${i===0?" rec":""}" data-a="method" data-id="${id}">${ic(m.kind)}<span class="cx-mb"><b>${E(tr(m.label))}</b><p>${E(tr(m.desc))}</p><span class="cx-bd">${i===0&&id!=="card"?`<span class="tag rc">Check model support</span>`:""}<span class="tag ${m.difficulty==="easy"?"ez":"md"}">${tt(m.difficulty==="easy"?"easy":"medium")}</span><span class="cx-nd">${tt("needs")}: ${m.needs.map(n=>tt("n_"+n)).join(" / ")}</span></span></span></button>`).join("")
  +`<div class="row"><button class="gb" data-a="back">${tt("back")}</button></div>`};
 const vals=s=>{if(!s.values)return"";const v=CX.sess,M={code:["pair",v.pairCode],address:["addr",v.address],name:["nm",v.name],folder:["fld",v.folder]};
  return s.values.map(k=>`<div class="cx-val"><div><small>${tt(M[k][0])}</small><code>${E(M[k][1])}</code></div><button class="gb sm" data-a="copy" data-v="${E(M[k][1])}" aria-label="${E(tt("copy")+": "+tt(M[k][0]))}">${tt("copy")}</button></div>`).join("")+(v.demo?`<p class="cx-note">${tt("demoVals")}</p>`:"")};
-const S3=()=>{const m=methodOf(CX.method),n=m.steps.length,s=m.steps[CX.i],url=(CX.model&&CX.model.officialUrl&&s.officialUrl?CX.model.officialUrl:s.officialUrl);
+
+const vendorRefs={sony:'https://support.d-imaging.sony.co.jp/app/imagingedge/en/devices/',canon:'https://cam.start.canon/en/S002/manual/html/UG-09_RemoteShooting_0010.html',nikon:'https://nikonimglib.com/nx_tether/onlinehelp/en/01_what_nx_tether_can_do_for_you_1.html',fujifilm:'https://fujifilm-x.com/support/download/software/',panasonic:'https://av.jpn.support.panasonic.com/support/global/cs/soft/download/d_lumixtether2.html'};
+function guideSupport(){const b=CX.brand?.id, m=CX.model;const exact=b==='sony'&&m?.id==='a7m5';return '<div class="cx-guide"><h4>'+ (exact?'Model-specific Sony Alpha 7 V instructions':'Model-aware setup')+'</h4><p>'+ (exact?'USB / Remote Shooting and FTP menu instructions reference Sony’s ILCE-7M5 help guides. Physical hardware verification is pending.':'This is a workflow guide, not a physical-camera certification. Check your exact model, firmware and connection support in the manufacturer manual before enabling tethering.')+'</p>'+(m?.officialUrl?'<a href="'+E(m.officialUrl)+'" target="_blank" rel="noopener">Open model manual</a>':'')+(vendorRefs[b]?' · <a href="'+E(vendorRefs[b])+'" target="_blank" rel="noopener">Manufacturer software and compatibility</a>':'')+'</div>'}
+function uploaderPanel(){const cmd=cameraCommand();return '<details class="cx-guide" ' +(CX.st===4||CX.i===methodOf(CX.method).steps.length-1?'open':'')+'><summary>Get the BlueFlame uploader</summary><ol><li>Download the uploader ZIP on your camera laptop and extract it.</li><li>Install <a href="https://nodejs.org/en/download" target="_blank" rel="noopener">Node.js 18 or later</a>. Open PowerShell in the extracted folder.</li><li>'+(CX.method.includes('direct')||CX.method==='sony-both'?'Run <code>npm install</code> once to install the FTP bridge dependency.':'No extra packages are needed for the folder watcher.')+'</li><li>Create or reuse a camera uploader token from Settings. Keep it private.</li><li>Replace the token and, for folder transfer, the path in this command. Keep the terminal running.</li></ol><div class="row"><a class="gb sm pr" href="/blueflame-camera-uploader.zip" download>Download uploader ZIP</a><button class="gb sm" data-go="settings">Open uploader settings</button></div><pre>'+E(cmd)+'</pre><button class="gb sm" data-a="copy" data-v="'+E(cmd)+'">Copy setup command</button><p>Use a separate empty destination folder for this event. Existing files are skipped; transfer a new JPEG after the watcher starts. '+(!HEALTH.s3?'Shared cloud storage is not configured on this server. Remote guest access depends on where photos are stored.':'')+'</p></details>'}
+let lessonTimer=null,lessonIndex=0;
+function stopLesson(){clearTimeout(lessonTimer);lessonTimer=null;}
+function lessonPanel(){return '<details class="cx-guide" id="cxlesson"><summary>Animated setup walkthrough</summary><p>Illustrated tutorial for this method, not camera-screen footage. Play, pause or step through it independently of your actual setup.</p><div id="cxlessonbody" class="cx-lesson"></div><div class="row"><button class="gb sm" data-a="lesson-prev">Previous</button><button class="gb sm pr" data-a="lesson-play">Play walkthrough</button><button class="gb sm" data-a="lesson-next">Next</button></div></details>'}
+function lessonPaint(){const target=$("cxlessonbody"),steps=methodOf(CX.method)?.steps;if(!target||!steps)return;const step=resolvedGuideStep(lessonIndex).s;target.innerHTML='<div class="cx-lesson-progress" aria-live="polite">'+(lessonIndex+1)+' / '+steps.length+'</div><div class="lg soft cx-ill" aria-hidden="true"><svg viewBox="0 0 320 180">'+ILL[step.illustration]()+'</svg></div><h4>'+E(tr(step.title))+'</h4><p>'+E(tr(step.text))+'</p>';const btn=$("cxlesson")?.querySelector('[data-a="lesson-play"]');if(btn)btn.textContent=lessonTimer?'Pause walkthrough':'Play walkthrough';}
+function lessonPlay(){if(!$("cxlesson")?.open||CX.st!==3){stopLesson();return}lessonTimer=setTimeout(()=>{const steps=methodOf(CX.method).steps;if(lessonIndex>=steps.length-1){stopLesson();lessonPaint();return}lessonIndex++;lessonPlay();lessonPaint()},7500);lessonPaint()}
+function diagnosticRows(){const d=CX.diagnostics||{};const rows=[['Server status request',CX.checked?'Responding':'Checking'],['Destination event',d.event?'Found':'Waiting'],['Laptop uploader',d.uploaderAt?'Authenticated check-in':'Not confirmed'],['Photo transfer',d.transfer?'Received':'Waiting for JPEG'],['Preview / face processing',d.processing?'Processed':'Pending'],['Event publication',d.eventLive?'Live':'Not live'],['Guest matching eligibility',d.eventLive&&d.eligible?'Eligible':'Not confirmed']];return '<div class="cx-diag" aria-label="Connection diagnostics">'+rows.map(([label,v])=>'<div class="cx-diag-row"><span>'+E(label)+'</span><span class="'+(['Responding','Found','Authenticated check-in','Received','Processed','Live','Eligible'].includes(v)?'yes':'wait')+'">'+E(v)+'</span></div>').join('')+'</div>'}
+function troublePanel(){return '<details class="cx-guide" id="cxtrouble"><summary>Connection troubleshooting</summary><ul><li><b>Uploader not confirmed:</b> check the server URL, token, destination event and terminal output.</li><li><b>No photo received:</b> use JPEG output; confirm the new file appears in the watched folder or FTP inbox. Do not upload a previous event’s files.</li><li><b>FTP:</b> use the bridge’s printed LAN IP, port 2121, passive mode and pair password. Allow the bridge in the laptop firewall on a trusted private LAN only; never expose plain FTP to the internet.</li><li><b>Photo processed but guest not eligible:</b> publish the event, check privacy/moderation, and verify that a face was detected.</li><li><b>Session expired:</b> go back and start a new setup session. Previously uploaded photos are retained.</li></ul></details>'}
+
+function resolvedGuideStep(index){const m=methodOf(CX.method),s={...m.steps[index]};
+ let url=(CX.brand?.id==="sony"?(CX.method==="sony-direct"&&CX.model?.ftpGuide?CX.model.ftpGuide:s.officialUrl):(CX.model&&CX.model.officialUrl&&s.officialUrl?CX.model.officialUrl:s.officialUrl));
+ if(CX.brand?.id==="sony"&&CX.model?.id==="a7m5"&&CX.method==="sony-desktop"&&index===1){url="https://helpguide.sony.net/ilc/2540/v1/en/contents/0903_pc_remote_function.html";s.text=T("Connect a USB-C data cable, then select Remote Shoot/Trn. on the camera. Open Sony Remote; disconnect smartphone pairing first.","Connect a USB-C data cable, then select Remote Shoot/Trn. on the camera. Open Sony Remote; disconnect smartphone pairing first.")}
+ if(CX.brand?.id==="sony"&&CX.model?.id==="a7m5"&&CX.method==="sony-desktop-wifi"&&index===1){url="https://helpguide.sony.net/ilc/2540/v1/en/contents/0903_pc_remote_function.html";s.text=T("On the camera, open Network > Wi-Fi > Wi-Fi Connect and enable it. Connect the laptop to the same secured access point; follow the Remote Shoot Function guide.","On the camera, open Network > Wi-Fi > Wi-Fi Connect and enable it. Connect the laptop to the same secured access point; follow the Remote Shoot Function guide.")}
+ if(CX.brand?.id==="sony"&&CX.model?.id==="a7m5"&&CX.method==="sony-both"){
+  if(index===0){url="https://helpguide.sony.net/ilc/2540/v1/en/contents/0903_pc_remote_function.html";s.text=T("Connect the Alpha 7 V by data USB and select Remote Shoot/Trn., or use Remote Shooting via Wi-Fi. In Imaging Edge Desktop Remote, save JPEGs to the actual watched folder and keep the camera copy.","Connect the Alpha 7 V by data USB and select Remote Shoot/Trn., or use Remote Shooting via Wi-Fi. In Imaging Edge Desktop Remote, save JPEGs to the actual watched folder and keep the camera copy.")}
+  if(index===1){url="https://helpguide.sony.net/di/ftp_2540/v1/en/contents/FTP_server_registration.html";s.text=T("Network > FTP Transfer > FTP Transfer Func. > Server Setting. Use the bridge LAN IP, port 2121, username vowlens, the pair code, passive mode, and root directory. This bridge supports plain FTP only; use a trusted private LAN, never the public internet.","Network > FTP Transfer > FTP Transfer Func. > Server Setting. Use the bridge LAN IP, port 2121, username vowlens, the pair code, passive mode, and root directory. This bridge supports plain FTP only; use a trusted private LAN, never the public internet.")}
+  if(index===2){s.text=T("Start the combined command before shooting. Verify one new JPEG via Remote and one via FTP (switch camera modes if needed). The same JPEG from both paths counts for both receipts but is stored only once.","Start the combined command before shooting. Verify one new JPEG via Remote and one via FTP (switch camera modes if needed). The same JPEG from both paths counts for both receipts but is stored only once.")}
+ }
+
+ return {s,url};}
+const S3=()=>{const m=methodOf(CX.method),n=m.steps.length,{s,url}=resolvedGuideStep(CX.i);
  return `<div class="cx-top"><b>${tt("stepOf",{i:CX.i+1,n})}</b><span class="tag">${E(tr(m.label))}</span></div><div class="cx-prog" role="progressbar" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${CX.i+1}"><i style="width:${(CX.i+1)/n*100}%"></i></div>
 <div class="cx-two"><div class="lg soft cx-ill" aria-hidden="true"><svg viewBox="0 0 320 180">${ILL[s.illustration]()}</svg></div>
-<div class="lg soft cd" style="display:flex;flex-direction:column;gap:6px"><h3 class="cx-h" tabindex="-1" data-focus style="margin:0 0 4px">${E(tr(s.title))}</h3><p class="cx-p" style="margin:0 0 6px">${E(tr(s.text))}</p>${vals(s)}${s.go?`<button class="gb sm" data-go="${s.go}" style="align-self:flex-start;margin-top:8px">${tt("openPhotos")}</button>`:""}
+<div class="lg soft cd" style="display:flex;flex-direction:column;gap:6px"><h3 class="cx-h" tabindex="-1" data-focus style="margin:0 0 4px">${E(tr(s.title))}</h3><p class="cx-p" style="margin:0 0 6px">${E(tr(s.text))}</p>${vals(s)}${uploaderPanel()}${s.go?`<button class="gb sm" data-go="${s.go}" style="align-self:flex-start;margin-top:8px">${tt("openPhotos")}</button>`:""}
 <div class="row" style="margin-top:auto;padding-top:14px"><button class="gb" data-a="back">${tt("back")}</button><button class="gb pr" data-a="next">${tt(CX.i<n-1?"next":"nextTest")}</button></div>
 <div class="row"><button class="gb sm" data-a="stuck" aria-expanded="false" aria-controls="cxtips">${tt("stuck")}</button>${url?`<a class="gb sm" href="${E(url)}" target="_blank" rel="noopener">${tt("official")}</a>`:""}</div>
-<div class="cx-tips" id="cxtips" hidden><b>${tt("tipsT")}</b><ul>${[...(s.tips||[]),UI.tip1,UI.tip2,UI.tip3,UI.tip4].map(t=>`<li>${E(tr(t))}</li>`).join("")}</ul></div><p class="cx-note">${tt("verify")}</p></div></div>`};
+<div class="cx-tips" id="cxtips" hidden><b>${tt("tipsT")}</b><ul>${[...(s.tips||[]),UI.tip1,UI.tip2,UI.tip3,UI.tip4].map(t=>`<li>${E(tr(t))}</li>`).join("")}</ul></div><p class="cx-note">${tt("verify")}</p></div></div>${guideSupport()}${lessonPanel()}`};
 const RADAR='<svg viewBox="0 0 200 200" aria-hidden="true"><circle class="cx-rp" cx="100" cy="100" r="30"/><circle class="cx-rp b" cx="100" cy="100" r="30"/><circle class="cx-rp" style="animation-delay:.45s" cx="100" cy="100" r="30"/><g class="cx-sw"><path d="M100 100V22" stroke="var(--ac)" stroke-width="3" stroke-linecap="round" opacity=".5"/></g><circle class="cx-b" cx="100" cy="100" r="30"/><g transform="translate(76 76) scale(2)" fill="none" stroke="var(--ac)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">'+IC.cam+'</g></svg>';
-const S4=()=>`<div class="lg soft cx-test">${H("testQ")}<div id="cxt2" aria-live="polite" style="display:grid;place-items:center;gap:14px"></div></div>`;
+function cameraCommand(){
+ const v=CX.sess, base=location.origin, ftp=/direct/.test(CX.method)||CX.method==="sony-both", label=CX.brand.id+(CX.model?"-"+CX.model.id:"");
+ return ftp?'node ftp-bridge.js --server "'+base+'" --pass '+v.pairCode+' --session '+v.id+' --token YOUR_UPLOADER_TOKEN --event '+v.eventId+' --label '+(CX.method==='sony-both'?'Sony-FTP':label)+(CX.method==='sony-both'?' --watch "C:/CameraPhotos=Sony-USB"':''):
+ 'node watch-folder.js --server "'+base+'" --session '+v.id+' --token YOUR_UPLOADER_TOKEN --event '+v.eventId+' --watch "C:/CameraPhotos='+label+'"';
+}
+const S4=()=>'<div class="lg soft cx-test">'+H("testQ")+'<div id="cxt2" aria-live="polite" style="display:grid;place-items:center;gap:14px"></div></div>';
 function paintTest(){const t=$("cxt2");if(!t||CX.st!==4)return;
- t.innerHTML=CX.photo?`${CHECK}<p class="cx-p" style="margin:0;font-weight:700;color:var(--ink)">${tt("got")}</p><img class="cx-th" alt="${E(tt("thumbAlt"))}" src="${CX.photo}"><button class="gb pr" data-a="finish" data-focus2>${tt("finish")}</button>`
- :`${RADAR}<p class="cx-p" style="margin:0">${tt("testP")}<br><b>${tt("waiting")}</b></p><div class="row" style="justify-content:center"><button class="gb" data-a="back">${tt("back")}</button><button class="gb pr" data-a="sim"${CX.busy?" disabled":""}>${tt("sim")}</button></div><span class="tag">${tt("demoOnly")}</span>`;
- const f=t.querySelector("[data-focus2]");f&&f.focus({preventScroll:true})}
+ const cmd=cameraCommand(), progress=CX.method==='sony-both'?'<p>FTP: '+(CX.receipts?.ftp?'Received':'Waiting')+' · USB/Wi-Fi folder: '+(CX.receipts?.folder?'Received':'Waiting')+'</p>':'';
+ const keepOpen=$("cxtrouble")?.open;
+ t.innerHTML=(CX.photo?CHECK:RADAR)+progress+diagnosticRows()+(CX.photo?'<p class="cx-p">Photo transfer verified for this event. Guest readiness is reported separately above.</p><img class="cx-th" alt="Received event photo" src="'+E(CX.photo)+'"><button class="gb pr" data-a="finish">Save verified setup</button>':'<p class="cx-p">Waiting for a new photo through the selected transfer method. Demo images do not count.</p>'+uploaderPanel())+(CX.error?'<p role="alert">'+E(CX.error)+'</p>':'')+troublePanel()+'<button class="gb" data-a="back">Back to guide</button>';
+ if(keepOpen&&$("cxtrouble"))$("cxtrouble").open=true;
+}
+
 const S5=()=>`<div style="display:grid;place-items:center;gap:6px;text-align:center;margin-bottom:22px">${CHECK}${H(cams.length>1?"connTitleN":"connTitle1",{c:cams[0]?camName(cams[0]):""})}<p class="cx-p" style="margin:0">${tt("connP")}</p></div>`
  +cams.map((c,i)=>`<div class="lg soft cx-cl">${ic(c.brand)}<div><b>${E(camName(c))}</b><small>${E(tt("via",{m:tr(methodOf(c.method).label)}))}</small></div>${i===0?`<span class="tag">${tt("inWf")}</span>`:""}<button class="gb sm dg" data-a="disc" data-i="${i}">${tt("disc")}</button></div>`).join("")
  +`<div class="row" style="margin-top:16px"><button class="gb pr" data-go="overview">${tt("viewWf")}</button><button class="gb" data-a="add">${tt("add")}</button></div>`;
 
 function renderConnect(anim){const R=$("cx");if(!R)return;
+ stopLesson();
  if(!CX.init){CX.init=1;CX.st=cams.length?5:0}
  if(CX.st===5&&!cams.length)CX.st=0;
  R.innerHTML=`<div class="cx-top"><p class="cx-sub">${tt("sub")}</p><button class="gb sm" data-a="lang" lang="${LANG==="ta"?"en":"ta"}" aria-label="Language / மொழி">${LANG==="ta"?"English":"தமிழ்"}</button></div><ol class="cx-steps" aria-label="${E(tt("prog"))}">${UI.stages.map((s,i)=>`<li class="${i<CX.st?"dn":i===CX.st?"on":""}"${i===CX.st?' aria-current="step"':""}><i>${i<CX.st?"✓":i+1}</i><span>${E(tr(s))}</span></li>`).join("")}</ol><div class="cx-stage${anim?(CX.dir<0?" bk":""):" na"}">${[S0,S1,S2,S3,S4,S5][CX.st]()}</div>`;
- if(CX.st===1)fillModels();if(CX.st===4)paintTest();
+ if(CX.st===1)fillModels();if(CX.st===3){lessonIndex=CX.i;lessonPaint();$("cxlesson")?.addEventListener("toggle",e=>{if(!e.target.open){stopLesson();lessonPaint()}})}if(CX.st===4){paintTest();if(!CX.unsub&&CX.sess)CX.unsub=ConnectAPI.subscribe(CX.sess.id,gotPhoto)}
  if(anim){const f=R.querySelector("[data-focus]");f&&f.focus({preventScroll:true})}}
 function fillModels(){const L=$("cxml");if(!L||!CX.brand)return;const q=norm(CX.q),r=CX.brand.models.filter(m=>!q||[m.name,...(m.aka||[])].some(x=>norm(x).includes(q)));
  L.innerHTML=r.length?r.map(m=>`<button data-a="model" data-id="${m.id}">${E(m.name)}</button>`).join(""):`<p class="cx-p" style="margin:6px 4px">${tt("noMatch")}</p>`}
-function go(n){CX.dir=n>=CX.st?1:-1;if(CX.unsub){CX.unsub();CX.unsub=null}CX.st=n;
- if(n===4){CX.photo=null;CX.busy=0;CX.unsub=ConnectAPI.subscribe(CX.sess.id,s=>{if(s.state==="photo_received")gotPhoto(s)})}
+function go(n){CX.error="";CX.dir=n>=CX.st?1:-1;if(CX.unsub){CX.unsub();CX.unsub=null}CX.st=n;
+ if(n===4){CX.photo=null;CX.receiptKey="";CX.receipts={};CX.diagnostics={};CX.checked=false;CX.busy=0;CX.unsub=ConnectAPI.subscribe(CX.sess.id,gotPhoto)}
  renderConnect(true);scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth"})}
-function gotPhoto(s){if(CX.photo||CX.st!==4)return;CX.photo=s.photoUrl;if(CX.unsub){CX.unsub();CX.unsub=null}paintTest()}
+function gotPhoto(s){if(CX.st!==4)return;const key=JSON.stringify([s.state,s.receipts,s.diagnostics,s.photoUrl]);const recovered=!CX.checked;CX.checked=true;if(CX.receiptKey===key&&!recovered)return;CX.receiptKey=key;CX.receipts=s.receipts||{};CX.diagnostics=s.diagnostics||{};CX.photo=s.state==="photo_received"&&s.photoUrl?s.photoUrl:null;paintTest()}
 async function copyTxt(v){try{await navigator.clipboard.writeText(v)}catch(e){const t=document.createElement("textarea");t.value=v;t.style.cssText="position:fixed;opacity:0";document.body.appendChild(t);t.select();try{document.execCommand("copy")}catch(_){}t.remove()}toast(tt("copied"))}
 
 /* ---- first workflow node shows the connected camera ---- */
 const CAM0={t:NODES[0].t,v:NODES[0].v,v2:NODES[0].v2,plus:NODES[0].plus},INF0={...INFO.cam};
 function syncCamNode(){const c=cams[0],n=NODES[0];
- if(c){const m=methodOf(c.method);Object.assign(n,{t:camName(c),v:tr(m.label),v2:cams.length>1?tt("more",{n:cams.length-1}):tt("connected"),plus:"Add more cameras from the Connect camera page"});
-  INFO.cam={t:n.t,tag:"Connected",c:"ok",st:"Connected from the Connect camera page.",steps:m.steps.map(s=>s.title.en),i:"Your shots",o:"Photos arriving from your camera",note:"These steps are general. Always check your camera's own manual."}}
+ if(c){const m=methodOf(c.method);Object.assign(n,{t:camName(c),v:tr(m.label),v2:cams.length>1?tt("more",{n:cams.length-1}):"Transfer verified",plus:"Add more cameras from the Connect camera page"});
+  INFO.cam={t:n.t,tag:"Transfer verified",c:"ok",st:"A real photo was received previously. Keep the uploader running.",steps:m.steps.map(s=>s.title.en),i:"Your shots",o:"Photos arriving from your camera",note:"These steps are general. Always check your camera's own manual."}}
  else{Object.assign(n,CAM0);INFO.cam=INF0}
  document.querySelectorAll('[data-node="cam"]').forEach(el=>{el.setAttribute("aria-label",n.t+": show details");el.querySelector(".nw-h b").textContent=n.t;const f=el.querySelectorAll(".nw-f");if(f[0])f[0].textContent=n.v;if(f[1])f[1].textContent=n.v2;const p=el.querySelector(".nw-pl");if(p)p.dataset.plus=n.plus})}
 function setLang(){ST.set("vl_lang",LANG);$("cxnav").textContent=tt("nav");if($("vt")&&document.body.dataset.r==="app"&&$("v_connect").classList.contains("on"))$("vt").textContent=tt("nav");syncCamNode()}
 window.cxReset=()=>{cams=[];CX.init=0;syncCamNode()};
 
 const cxv=$("v_connect");
-cxv.addEventListener("input",e=>{if(e.target.id==="cxq"){CX.q=e.target.value;fillModels()}});
+cxv.addEventListener("change",e=>{if(e.target.id==="cxevent")CX.eventId=e.target.value});
+cxv.addEventListener("input",e=>{if(e.target.id==="cxq"){CX.q=e.target.value;fillModels()}if(e.target.id==="cxevent")CX.eventId=e.target.value});
 cxv.addEventListener("keydown",e=>{const k=e.key;if(!/^Arrow(Left|Right|Up|Down)$/.test(k)||!e.target.classList.contains("cx-card"))return;const L=[...cxv.querySelectorAll(".cx-card")],i=L.indexOf(e.target),d=/Right|Down/.test(k)?1:-1;e.preventDefault();L[(i+d+L.length)%L.length].focus()});
 cxv.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,id=b.dataset.id;
  if(a==="brand"){CX.brand=brandOf(id);CX.model=null;CX.unl=0;CX.q="";go(1)}
  else if(a==="model"){CX.model=modelOf(CX.brand,id);CX.unl=0;go(2)}
  else if(a==="unl"){CX.model=null;CX.unl=1;go(2)}
  else if(a==="method"){if(CX.busy)return;CX.busy=1;const s=document.querySelector(".cx-stage");s.setAttribute("aria-busy","true");s.innerHTML=`<div class="lg soft cx-test"><p class="cx-p" role="status" style="margin:0">${tt("loading")}</p></div>`;
-  try{CX.sess=await ConnectAPI.createSession({brand:CX.brand.id,model:CX.model&&CX.model.id,method:id});CX.method=id;CX.i=0;CX.busy=0;go(3)}catch(err){CX.busy=0;toast("Something went wrong. Please try again.");renderConnect()}}
+  try{if(!CX.eventId)throw new Error("Choose the destination event first.");CX.sess=await ConnectAPI.createSession({brand:CX.brand.id,model:CX.model&&CX.model.id,method:id,eventId:CX.eventId});CX.method=id;CX.i=0;CX.busy=0;go(3)}catch(err){CX.busy=0;toast(err.message||"Something went wrong. Please try again.");renderConnect()}}
  else if(a==="back"){if(CX.st===3&&CX.i>0){CX.i--;CX.dir=-1;renderConnect(true)}else{if(CX.st===4)CX.i=methodOf(CX.method).steps.length-1;go(CX.st-1)}}
  else if(a==="next"){const n=methodOf(CX.method).steps.length;if(CX.i<n-1){CX.i++;CX.dir=1;renderConnect(true)}else go(4)}
  else if(a==="stuck"){const p=$("cxtips");p.hidden=!p.hidden;b.setAttribute("aria-expanded",String(!p.hidden))}
+ else if(a==="lesson-play"){if(lessonTimer){stopLesson();lessonPaint()}else{if(lessonIndex===methodOf(CX.method).steps.length-1)lessonIndex=0;lessonPlay()}}
+ else if(a==="lesson-prev"||a==="lesson-next"){stopLesson();lessonIndex=Math.max(0,Math.min(methodOf(CX.method).steps.length-1,lessonIndex+(a==="lesson-next"?1:-1)));lessonPaint()}
  else if(a==="copy")copyTxt(b.dataset.v);
- else if(a==="sim"){if(CX.busy)return;CX.busy=1;paintTest();const s=await ConnectAPI.simulatePhoto(CX.sess.id);CX.busy=0;gotPhoto(s)}
- else if(a==="finish"){const c={id:CX.sess.id,brand:CX.brand.id,model:CX.model?CX.model.id:null,method:CX.method,at:Date.now()};cams=cams.filter(x=>!(x.brand===c.brand&&x.model===c.model&&x.method===c.method));cams.push(c);saveCams();syncCamNode();logA("Connected camera "+camName(c));go(5)}
+ else if(a==="sim"){return;}
+ else if(a==="finish"){if(!CX.photo)return;const c={verified:true,id:CX.sess.id,brand:CX.brand.id,model:CX.model?CX.model.id:null,method:CX.method,at:Date.now()};cams=cams.filter(x=>!(x.brand===c.brand&&x.model===c.model&&x.method===c.method));cams.push(c);saveCams();syncCamNode();logA("Connected camera "+camName(c));go(5)}
  else if(a==="add"){CX.brand=CX.model=CX.method=CX.sess=null;CX.unl=0;CX.q="";go(0)}
  else if(a==="disc")ask(tt("discQ"),()=>{const c=cams.splice(+b.dataset.i,1)[0];saveCams();syncCamNode();logA("Disconnected camera "+camName(c));toast(tt("discDone"));if(!cams.length){CX.st=0;CX.dir=-1}renderConnect(!cams.length)});
  else if(a==="lang"){LANG=LANG==="ta"?"en":"ta";setLang();renderConnect()}});
@@ -1312,15 +2462,17 @@ const RMETA={
  login:["Admin Sign In | BlueFlame","Sign in to your BlueFlame studio dashboard to manage events, live camera tethering, QR codes, and album proofing."],
 signup:["Create Studio Account | BlueFlame","Sign up for your own BlueFlame studio account. Get a unique permanent QR and private guest page."]
 };
-let cur=location.hash.slice(1)||"/";
+let cur=location.hash.slice(1)||"/", loginReturn="/app/overview";
+function postLogin(){const dest=loginReturn;loginReturn="/app/overview";nav(dest)}
 function setMeta(t,d){document.title=t;const m=document.querySelector('meta[name="description"]');if(m&&d)m.setAttribute("content",d)}
 function nav(p){cur=p;try{history.pushState(null,"","#"+p)}catch(e){}route()}
 function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"overview";
  if(!["home","pricing","login","signup","app"].includes(r))r="home";
- if(r==="app"&&!authed){nav("/login");return}
- if(r==="login"&&authed){nav("/app/overview");return}
- if(r==="signup"&&authed){nav("/app/overview");return}
+ if(r==="app"&&!authed){loginReturn=VT[v]?"/app/"+v:"/app/overview";nav("/login");return}
+ if(r==="login"&&authed){postLogin();return}
+ if(r==="signup"&&authed){postLogin();return}
  if(!VT[v])v="overview";
+ if(r!=="app"||v!=="connect"){stopLesson();if(CX.unsub){CX.unsub();CX.unsub=null}}
  document.body.dataset.r=r;["home","pricing","login","signup","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
  if(r==="app"){
   document.querySelectorAll(".vw").forEach(e=>e.classList.toggle("on",e.id==="v_"+v));
@@ -1365,7 +2517,7 @@ const getConsent=()=>{try{return JSON.parse(localStorage.getItem(CONSENT_KEY)||"
 let bfAnaOn=false;
 function bfTrack(name,props){
  const c=getConsent();if(!c||c.level!=="all"||!BACK)return;
- fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:name,path:location.pathname+(location.hash||""),props:props||{}}),keepalive:true}).catch(()=>{});
+ fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:name,path:location.pathname}),keepalive:true}).catch(()=>{});
 }
 function showConsent(force){
  if(!force&&getConsent()){if(getConsent().level==="all"&&!bfAnaOn){bfAnaOn=true;bfTrack("pageview",{route:cur})}return}
@@ -1373,7 +2525,7 @@ function showConsent(force){
  const d=document.createElement("aside");d.id="bf_consent_banner";d.className="bf-consent";d.setAttribute("role","dialog");d.setAttribute("aria-label","Cookie and Privacy Preferences");
  d.innerHTML=`<div><strong style="font-size:14px">Privacy &amp; Cookie Preferences</strong><p>BlueFlame uses essential cookies for admin sign-in and language settings. Optional analytics help improve speed and reliability — enabled only with your consent. <a href="/privacy" style="text-decoration:underline">Privacy Policy</a></p></div><div class="bf-consent-act"><button type="button" class="gb sm" id="bf_c_ess">Essential only</button><button type="button" class="gb sm pr" id="bf_c_all">Accept analytics</button></div>`;
  document.body.appendChild(d);
- const saveC=lv=>{try{localStorage.setItem(CONSENT_KEY,JSON.stringify({level:lv,ts:Date.now()}))}catch(e){}d.remove();if(lv==="all"&&!bfAnaOn){bfAnaOn=true;bfTrack("pageview",{route:cur})}};
+ const saveC=lv=>{try{localStorage.setItem(CONSENT_KEY,JSON.stringify({level:lv,ts:Date.now()}))}catch(e){}d.remove();if(lv==="all"&&!bfAnaOn){bfAnaOn=true;bfTrack("pageview")}else if(lv!=="all")bfAnaOn=false};
  $("bf_c_ess").onclick=()=>saveC("essential");$("bf_c_all").onclick=()=>saveC("all");
 }
 if($("adm_cookie_btn"))$("adm_cookie_btn").onclick=()=>showConsent(true);
@@ -1382,7 +2534,7 @@ showConsent(false);
 /* ===== pricing, Razorpay subscriptions & plan gating ===== */
 let spCycle="monthly",abCycle="monthly",BILLING=null,RZP_P=null;
 const planKey=()=>(BILLING&&BILLING.plan)||HEALTH.plan||"free";
-const planFeat=k=>{const f=(BILLING&&BILLING.features)||HEALTH.features;return f?f[k]:true};
+const planFeat=k=>{const f=(BILLING&&BILLING.features)||HEALTH.features;return f?f[k]:false};
 function applyPlanUI(){
   const p=planKey(),lbl=p==="studio"?"Studio Plan ✓":p==="pro"?"Pro Plan ✓":"Free Plan";
   const pill=$("plan_pill");
@@ -1562,9 +2714,9 @@ async function renderBilling(){
    $("ab_bm").setAttribute("aria-pressed",String(abCycle==="monthly"));$("ab_by").setAttribute("aria-pressed",String(abCycle==="annual"));
   }
   const list=[
-   {id:"free",nm:"Free",tag:"Starter",m:"₹0",y:"₹0",items:["1 active event · up to 250 photos/event","1 camera tether token","AI selfie matching (English & Tamil)","Basic Album Proofing grid"]},
-   {id:"pro",nm:"Pro",tag:"Popular",m:"₹1,499",y:"₹1,199",ft:1,items:["Unlimited active events · 5,000 photos/event","2 camera tether tokens","Custom studio watermark on preview & download","WhatsApp, Instagram & Website contact card","Lightroom Classic filter, CSV & Album ZIP"]},
-   {id:"studio",nm:"Studio",tag:"High Volume",m:"₹3,999",y:"₹3,199",items:["Unlimited events & unlimited photos","Cloudflare R2 / S3 storage (up to 25 MB)","Up to 20 multi-photographer camera tokens","PIN-protected client album proofing","White-label portal (hide BlueFlame branding)"]}
+   {id:"free",nm:"Free",tag:"Starter",m:"₹0",y:"₹0",items:["1 active event · up to 250 photos/event","1 camera tether token","AI selfie matching (English & Tamil)","Basic Album Proofing grid","Local storage; 4.2 MB per original"]},
+   {id:"pro",nm:"Pro",tag:"For Professionals",m:"₹1,499",y:"₹1,199",ft:1,items:["Unlimited active events · 5,000 photos/event","2 camera tether tokens","Custom studio watermark on preview & download","WhatsApp, Instagram & Website contact card","Lightroom Classic filter, CSV & Album ZIP","Shared R2 / S3 when configured (10 MB/photo)"]},
+   {id:"studio",nm:"Studio",tag:"High Volume",m:"₹3,999",y:"₹3,199",items:["Unlimited events & photos (storage limits apply)","Shared R2 / S3 storage when configured (25 MB/photo)","Up to 20 multi-photographer camera tokens","PIN-protected client album proofing","White-label portal (hide BlueFlame branding)"]}
   ];
   cardsEl.innerHTML=list.map(x=>{
    const curOn=x.id===p,pr=abCycle==="annual"?x.y:x.m,suf=pr==="₹0"?"/ month":(abCycle==="annual"?"/ mo billed yearly":"/ month");
@@ -1596,7 +2748,7 @@ function doLogin(){
  const v=validateLoginFields();if(!v)return;
  const m=$("l_m");if(!isOfflineDemo()||BACK){bLogin();return}
  if(Date.now()<lock){m.textContent="Too many attempts. Try again in "+Math.ceil((lock-Date.now())/1000)+"s.";return}
- if(v.em===DEMO_ADMIN.email&&v.pw.trim()===DEMO_ADMIN.password){authed=true;fails=0;m.textContent="";$("l_p").value="";nav("/app/overview")}
+ if(v.em===DEMO_ADMIN.email&&v.pw.trim()===DEMO_ADMIN.password){authed=true;fails=0;m.textContent="";$("l_p").value="";postLogin()}
  else{fails++;m.textContent="Email or password is incorrect.";if(fails>=3){lock=Date.now()+20000;fails=0;m.textContent="Too many attempts. Wait 20 seconds."}}
 }
 function validateSignupFields(){
@@ -1795,7 +2947,7 @@ async function openFeedbackModal(ev) {
 }
 
 /* ===== overview ===== */
-let lastOvSt=ST.get("vl_stats_cache",null),ovPollT=null,ovPollBusy=false,statsPrefetchP=null;
+let lastOvSt=null,ovPollT=null,ovPollBusy=false,statsPrefetchP=null;
 function paintOverview(st,animateNums){
  const live=events.filter(e=>e.status==="Live").length;
  const K=st?[["Total events",st.events,""],["Live events",st.live,""],["Photos uploaded",st.photos,fmtB(st.bytes)],["Faces indexed",st.faces,st.indexed+" of "+st.photos+" photos"],["Guest downloads",st.dl.single+st.dl.zip,st.dl.single+" single · "+st.dl.zip+" ZIP"],["Open reports",st.reportsOpen,""]]:(BACK?[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","…","Loading…"],["Faces indexed","…","Loading…"],["Guest downloads","…","Loading…"],["Open reports","…",""]]:[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","—","Needs backend"],["AI indexing","—","Needs backend"],["Guest downloads","—","Needs backend"],["Revenue","Coming Later",""]]);
@@ -1826,7 +2978,7 @@ function startOverviewPoll(){
   ovPollBusy=true;
   try{
    const st=await api("GET","/api/stats",undefined,null,{silent:true});
-   const prev=lastOvSt;lastOvSt=st;ST.set("vl_stats_cache",st);
+   const prev=lastOvSt;lastOvSt=st;
    paintOverview(st,false);
    diffOverviewEvents(prev,st);
   }catch(e){}finally{ovPollBusy=false}
@@ -2001,14 +3153,14 @@ async function api(m,p,b,raw,opts){
  if(!silent)netStart();
  try{
   const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
+  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
   return j;
  }catch(err){
   if(err&&err.name==="AbortError")throw new Error("Request timed out. Check your connection and try again.");
   throw err;
  }finally{if(timer)clearTimeout(timer);if(!silent)netEnd()}
 }
-async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;ST.set("vl_events_cache",events)}
+async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;switchCameraOwner(CURRENT_UID)}
 async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})])}
 async function bLogin(){
  const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
@@ -2023,10 +3175,10 @@ async function bLogin(){
   try{
    BACK=true;applyBackUI();authed=true;ST.set("vl_authed",true);$("l_p").value="";
    await afterLogin();
-   nav("/app/overview");
+   postLogin();
   }catch(er){
    if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Signed in, but browser did not keep the session cookie (check cookie/privacy settings)."}
-   else nav("/app/overview");
+   else postLogin();
   }
  });
 }
@@ -2042,14 +3194,14 @@ async function bSignup(){
   try{
    BACK=true;applyBackUI();authed=true;ST.set("vl_authed",true);$("s_p").value="";
    await afterLogin();
-   nav("/app/overview");
+   postLogin();
   }catch(er){
    if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Account created, but session cookie was not kept."}
-   else nav("/app/overview");
+   else postLogin();
   }
  });
 }
-async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){}authed=false;events=[];lastOvSt=null;ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
+async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){toast("Sign-out could not be confirmed. Retry when connected.");return}authed=false;events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
 /* events + QR */
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="pf"){pfEvSel=i;nav("/app/proofing");return}
@@ -2157,7 +3309,7 @@ async function loadProofingData() {
       grid.innerHTML = expData.photos.map((p, idx) => `
         <figure class="pi">
           <img alt="${esc(p.name)}" loading="lazy" src="/api/photos/${p.id}/thumb">
-          <span class="tag bd">#${idx + 1} · ${esc(p.name)}</span>
+          <span class="tag bd">${p.fn ? esc(p.fn) + " · " : ""}#${idx + 1} · ${esc(p.name)}</span>
           ${p.note ? `<div style="position:absolute;bottom:8px;left:8px;right:8px;background:rgba(0,0,0,.75);padding:4px 8px;border-radius:8px;font-size:11px;color:#fcd34d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Note: ${esc(p.note)}</div>` : ""}
         </figure>
       `).join("");
@@ -2362,24 +3514,31 @@ const tb=(c,q)=>new Promise(r=>c.toBlob(r,"image/jpeg",q));
 async function prepare(f){const bm=await createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(f));const web=fit(bm,1600),th=fit(bm,480);bm.close();return{canvas:web,web:await tb(web,.84),thumb:await tb(th,.8)}}
 const rawPost=(p,blob)=>fetch(p,{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream"},body:blob});
 /* photos */
-let phLoadedEid=null;
+let phLoadedEid=null,pfFn="";
+const fnOpts=(list,cur,blank)=>(blank?`<option value="">${esc(blank)}</option>`:"")+list.map(f=>`<option value="${esc(f)}" ${f===cur?"selected":""}>${esc(f)}</option>`).join("");
 async function bPhotos(){setTimeout(()=>loadFace().catch(()=>{}),800);const sel=$("ph_ev");$("ph_evw").hidden=false;
- if(!events.length){sel.innerHTML="";$("phc").textContent="";$("phg").innerHTML='<div class="lg soft empty"><h3 class="pf">Create an event first</h3><p>Photos belong to an event.</p><button type="button" class="gb pr" data-go="events">Create event</button></div>';return}
+ if(!events.length){sel.innerHTML="";$("phc").textContent="";$("ph_fn").hidden=true;$("up_fw").hidden=true;$("phg").innerHTML='<div class="lg soft empty"><h3 class="pf">Create an event first</h3><p>Photos belong to an event.</p><button type="button" class="gb pr" data-go="events">Create event</button></div>';return}
  if(pev>=events.length)pev=0;sel.innerHTML=events.map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join("");sel.value=pev;
- const ev=events[pev];
+ const ev=events[pev],fns=(ev.multi&&Array.isArray(ev.fns))?ev.fns.filter(Boolean):[];
+ if(!fns.includes(pfFn))pfFn="";
+ $("ph_fn").hidden=!fns.length;$("ph_fn").innerHTML=fnOpts(fns,pfFn,"All functions");$("ph_fn").value=pfFn;
+ $("up_fw").hidden=!fns.length;if(fns.length){const cur=$("up_fn").value;$("up_fn").innerHTML=fnOpts(fns,cur||fns[0],"");$("up_fn").value=fns.includes(cur)?cur:fns[0]}
  if(phLoadedEid!==ev.id||!phs.length)$("phg").innerHTML=spinHtml("Loading event photos…");
  try{phs=(await api("GET","/api/events/"+ev.id+"/photos")).photos;phLoadedEid=ev.id}catch(er){$("phg").innerHTML=errHtml(er.message,"ph_retry_btn");const rb=$("ph_retry_btn");if(rb)rb.onclick=bPhotos;toast(er.message);return}
- const L=phs.filter(p=>pf==="all"||p.priv);$("phc").textContent=phs.length+" photos · "+phs.filter(p=>p.priv).length+" private · "+phs.filter(p=>p.faces===null).length+" not indexed";
+ const base=phs.filter(p=>pf==="all"||p.priv),L=pfFn?base.filter(p=>(p.fn||"")===pfFn):base;
+ $("phc").textContent=phs.length+" photos · "+phs.filter(p=>p.priv).length+" private · "+phs.filter(p=>p.faces===null).length+" not indexed"+(fns.length?" · "+fns.length+" function"+(fns.length===1?"":"s"):"");
  $("ph_f").classList.toggle("pr",pf==="all");$("ph_p").classList.toggle("pr",pf==="priv");
- $("phg").innerHTML=L.slice(0,pgN).map(p=>{const i=phs.indexOf(p),fc=p.blocked?"BLOCKED":p.faces===null?"NOT INDEXED":p.faces+(p.faces===1?" FACE":" FACES");return `<figure class="pi${p.priv?" pvt":""}"><img alt="${esc(p.name)}" loading="lazy" src="/api/photos/${p.id}/${p.thumb?"thumb":"file"}"><span class="tag bd">${p.src?esc(p.src.toUpperCase())+" · ":""}${fc}${p.priv?" · PRIVATE":""}</span><div class="pa"><button type="button" class="gb" data-p="v" data-i="${i}">${p.priv?"Make public":"Private"}</button><button type="button" class="gb" data-p="d" data-i="${i}">Remove</button></div></figure>`}).join("")||'<div class="lg soft empty">No photos here yet.</div>';$("ph_mw").innerHTML=L.length>pgN?`<button type="button" class="gb" id="ph_more">Show more (${L.length-pgN} left)</button>`:"";const mb=$("ph_more");if(mb)mb.onclick=()=>{pgN+=150;bPhotos()}}
-$("ph_ev").onchange=e=>{pev=+e.target.value;pgN=150;bPhotos()};
+ $("phg").innerHTML=L.slice(0,pgN).map(p=>{const i=phs.indexOf(p),fc=p.blocked?"BLOCKED":p.faces===null?"NOT INDEXED":p.faces+(p.faces===1?" FACE":" FACES");const selFn=fns.length?`<select class="fnsel" data-fnsel="${i}" title="Function gallery">${fnOpts(fns,p.fn||"","No function")}</select>`:"";return `<figure class="pi${p.priv?" pvt":""}">${selFn}<img alt="${esc(p.name)}" loading="lazy" src="/api/photos/${p.id}/${p.thumb?"thumb":"file"}"><span class="tag bd">${p.fn?esc(p.fn)+" · ":""}${p.src?esc(p.src.toUpperCase())+" · ":""}${fc}${p.priv?" · PRIVATE":""}</span><div class="pa"><button type="button" class="gb" data-p="v" data-i="${i}">${p.priv?"Make public":"Private"}</button><button type="button" class="gb" data-p="d" data-i="${i}">Remove</button></div></figure>`}).join("")||'<div class="lg soft empty">No photos here yet.</div>';$("ph_mw").innerHTML=L.length>pgN?`<button type="button" class="gb" id="ph_more">Show more (${L.length-pgN} left)</button>`:"";const mb=$("ph_more");if(mb)mb.onclick=()=>{pgN+=150;bPhotos()}}
+$("ph_ev").onchange=e=>{pev=+e.target.value;pfFn="";pgN=150;bPhotos()};
+ $("ph_fn").onchange=e=>{pfFn=e.target.value;pgN=150;bPhotos()};
+ $("phg").addEventListener("change",async e=>{const s=e.target.closest("[data-fnsel]");if(!s)return;const p=phs[+s.dataset.fnsel];if(!p)return;try{await api("PATCH","/api/photos/"+p.id,{fn:s.value});p.fn=s.value;toast(s.value?"Moved to "+s.value:"Removed from function");bPhotos()}catch(er){toast(er.message);s.value=p.fn||""}});
 async function bPhg(e){const b=e.target.closest("[data-p]");if(!b)return;const p=phs[+b.dataset.i];
  if(b.dataset.p==="v"){return withBusy(b,"Updating…",async()=>{try{await api("PATCH","/api/photos/"+p.id,{priv:!p.priv});bPhotos()}catch(er){toast(er.message)}})}
  else ask("Remove this photo from the server? Your camera original is not touched.",()=>withBusy(b,"Removing…",async()=>{try{await api("DELETE","/api/photos/"+p.id);logA("Removed a photo from "+events[pev].name);bPhotos()}catch(er){toast(er.message)}}))}
 const lockDet=f=>{const q=DQ.then(f);DQ=q.catch(()=>{});return q};
 const pool=async(arr,n,f)=>{const out=new Array(arr.length);let i=0;await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{while(i<arr.length){const j=i++;out[j]=await f(arr[j],j)}}));return out};
 async function sha256(f){if(!(window.crypto&&crypto.subtle))return null;try{return[...new Uint8Array(await crypto.subtle.digest("SHA-256",await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return null}}
-async function bUpload(fs){if(!events.length){toast("Create an event first");return}const ev=events[pev],L=[...fs].filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=25e6);
+async function bUpload(fs){if(!events.length){toast("Create an event first");return}const ev=events[pev],fnUp=(ev.multi&&$("up_fn")&&!$("up_fw").hidden)?$("up_fn").value:"",L=[...fs].filter(f=>/^image\/(jpeg|png|webp)$/.test(f.type)&&f.size<=25e6);
  if(!L.length){toast("Choose JPEG, PNG or WebP images up to 25 MB");return}
  const ul=$("upq"),rows=L.map(f=>{const li=document.createElement("li");li.innerHTML=`<b>${esc(f.name)}</b><span>Waiting…</span>`;ul.prepend(li);return t=>{li.lastChild.textContent=t}});let n=0,dup=0,no=0,planShown=false;holdFlame(1);
  try{const hs=await pool(L,3,sha256);let have=new Set();if(hs.every(Boolean)){try{have=new Set((await api("POST","/api/events/"+ev.id+"/has",{hashes:hs})).have)}catch(e){}}
@@ -2387,17 +3546,17 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
    try{st("Preparing…");const pr=await prepare(f);st("Uploading and indexing…");
     const upl=(async()=>{
      if(HEALTH.s3&&planFeat("r2FullRes")&&hs[i]){
-      const pre=await api("POST","/api/events/"+ev.id+"/photos/presign",{name:f.name,size:f.size,mime:f.type,hash:hs[i]}).catch(er=>{if(er.status===409)return{dup:true};throw er});
+      const pre=await api("POST","/api/events/"+ev.id+"/photos/presign",{name:f.name,size:f.size,mime:f.type,hash:hs[i],fn:fnUp}).catch(er=>{if(er.status===409)return{dup:true};throw er});
       if(pre.dup)return null;
       if(pre.direct&&pre.uploadUrl){
        const upRes=await fetch(pre.uploadUrl,{method:"PUT",body:f});
        if(!upRes.ok)throw new Error("cloud upload failed ("+upRes.status+")");
-       const comp=await api("POST","/api/events/"+ev.id+"/photos/complete",{photoId:pre.photoId,name:f.name,size:f.size,mime:f.type,hash:hs[i]}).catch(er=>{if(er.status===409)return null;throw er});
+       const comp=await api("POST","/api/events/"+ev.id+"/photos/complete",{photoId:pre.photoId,uploadTicket:pre.uploadTicket,name:f.name,size:f.size,mime:f.type,hash:hs[i],fn:fnUp}).catch(er=>{if(er.status===409)return null;throw er});
        return comp?comp.photo.id:null;
       }
      }
       const payload = (HEALTH.vercel && (!HEALTH.s3 || !planFeat("r2FullRes")) && f.size > (HEALTH.maxDirectUpload || 4e6)) ? pr.web : f;
-      const r=await fetch("/api/events/"+ev.id+"/photos",{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(f.name)},body:payload});if(r.status===409)return null;if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"upload failed")}return(await r.json()).photo.id;
+      const r=await fetch("/api/events/"+ev.id+"/photos",{method:"POST",credentials:"same-origin",headers:{...XH,"Content-Type":"application/octet-stream","X-Filename":encodeURIComponent(f.name),"X-Function":encodeURIComponent(fnUp)},body:payload});if(r.status===409)return null;if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||"upload failed")}return(await r.json()).photo.id;
     })();
     const [pid,fc]=await Promise.all([upl,lockDet(()=>detectFaces(pr.canvas)).catch(()=>null)]);
     if(!pid){dup++;st("Duplicate, skipped");return}
@@ -2405,7 +3564,7 @@ async function bUpload(fs){if(!events.length){toast("Create an event first");ret
     if(fc){await api("POST","/api/photos/"+pid+"/faces",{faces:fc});st("Done · "+fc.length+(fc.length===1?" face":" faces"))}else{no++;st("Uploaded, not indexed (face model unavailable)")}n++}
    catch(er){st("Failed: "+er.message);if(!planShown&&er&&er.code==="PLAN_UPGRADE_REQUIRED"){planShown=true;handlePlanErr(er,er.message)}}})}
  finally{holdFlame(-1)}
- toast(n+" uploaded"+(dup?", "+dup+" duplicate"+(dup>1?"s":"")+" skipped":"")+(no?". Not indexed: check your internet, then press Index.":""));if(n)logA("Added "+n+" photo(s) to "+ev.name);bPhotos()}
+ toast(n+" uploaded"+(dup?", "+dup+" duplicate"+(dup>1?"s":"")+" skipped":"")+(no?". Not indexed: check your internet, then press Index.":""));if(n)logA("Added "+n+" photo(s) to "+ev.name+(fnUp?" · "+fnUp:""));bPhotos()}
 async function bIndexAll(){return withBusy($("ph_ix"),"Indexing…",async()=>{holdFlame(1);try{await bIdx()}finally{holdFlame(-1)}})}
 async function bIdx(){const todo=phs.filter(p=>p.faces===null),fm=$("ph_fm");if(!todo.length){toast("All photos are already indexed");return}fm.textContent="Loading face model…";
  try{await loadFace()}catch(er){fm.textContent="Face model could not load. Check your internet connection.";return}let n=0;
@@ -2416,8 +3575,8 @@ $("ph_ix").onclick=bIndexAll;
 /* ===== Live ingest: photos arriving from camera laptops get thumbnails + face codes made here, automatically ===== */
 let LIVEI=ST.get("vl_live",true),ingBusy=false,ingFail=new Map(),ingTimer=null;
 const setTag=t=>{const e=$("hdtag");if(e)e.textContent=t};
-async function ingestOne(p){holdFlame(1);try{setTag("Indexing…");const blob=await(await fetch("/api/photos/"+p.id+"/file",{credentials:"same-origin"})).blob();
-  let bm;try{bm=await createImageBitmap(blob,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(blob))}catch(e){await api("POST","/api/photos/"+p.id+"/faces",{faces:[]});return}
+async function ingestOne(p){holdFlame(1);try{setTag("Indexing…");const response=await fetch("/api/photos/"+p.id+"/file",{credentials:"same-origin",signal:AbortSignal.timeout(30000)});if(!response.ok)throw new Error("Photo download failed: "+response.status);const blob=await response.blob();
+  let bm;try{bm=await createImageBitmap(blob,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(blob))}catch(e){throw new Error("Photo could not be decoded; will retry") }
   const web=fit(bm,1600),th=fit(bm,480);bm.close();let fc=null;
   if(p.f){try{fc=await lockDet(()=>detectFaces(web))}catch(e){ingFail.set(p.id,Date.now()+60000);setTag("Face model unavailable");return}}
   const jobs=[];if(p.t)jobs.push(tb(th,.8).then(b=>rawPost("/api/photos/"+p.id+"/thumb",b)));if(p.w)jobs.push(tb(web,.84).then(b=>rawPost("/api/photos/"+p.id+"/web",b)));await Promise.all(jobs);
@@ -2431,8 +3590,10 @@ function startIngest(){if(!ingTimer)ingTimer=setInterval(ingestTick,2500);setTag
 $("ph_live").checked=LIVEI;$("ph_live").onchange=e=>{LIVEI=e.target.checked;ST.set("vl_live",LIVEI);setTag(LIVEI?"Connected · Live ingest":"Connected");toast(LIVEI?"Live ingest on. Keep this tab open during the event.":"Live ingest off")};
 /* camera uploader tokens */
 async function bTokens(){$("tkc").hidden=false;let ts=[];try{ts=(await api("GET","/api/auth/tokens")).tokens}catch(e){}
+ const fns=[];events.forEach(e=>{if(e.multi&&Array.isArray(e.fns))e.fns.forEach(f=>{if(f&&!fns.includes(f))fns.push(f)})});
+ $("tk_fn").hidden=!fns.length;$("tk_fn").innerHTML=fns.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join("");
  $("tk_list").innerHTML=ts.map(t=>`<li><b>${esc(t.label)}</b><span>${t.used?"last used "+new Date(t.used).toLocaleString():"never used"} · <a href="#" data-tk="${t.id}">Revoke</a></span></li>`).join("")||"<li>No tokens yet.</li>"}
-$("tk_new").onclick=()=>withBusy($("tk_new"),"Creating…",async()=>{try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});const ev=events.find(e=>e.status==="Live")||events[0],nm=ev?ev.name:"Event name",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}" --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
+$("tk_new").onclick=()=>withBusy($("tk_new"),"Creating…",async()=>{try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});const ev=events.find(e=>e.status==="Live")||events[0],nm=ev?ev.name:"Event name",fn=$("tk_fn")&&!$("tk_fn").hidden?$("tk_fn").value:"",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}"${fn?` --function "${fn}"`:""} --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
   $("tk_out").innerHTML=`<div class="lg soft" style="padding:14px 16px;border-radius:18px"><p style="margin:0 0 8px;font-size:13px;color:var(--ink2)">Copy this now. The token is shown only once. Change the folder paths to where Canon and Sony software save photos.</p><code style="display:block;font-size:12px;overflow-wrap:anywhere;margin-bottom:10px">${esc(cmd)}</code><button type="button" class="gb sm pr" id="tk_cp">Copy command</button></div>`;
   $("tk_cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>toast("Command copied"),()=>toast("Select and copy the command"))};$("tk_l").value="";bTokens()}catch(er){handlePlanErr(er,er.message)}});
 $("tk_list").onclick=async e=>{const b=e.target.closest("[data-tk]");if(!b)return;e.preventDefault();ask("Revoke this token? The laptop using it stops uploading.",async()=>{try{await api("DELETE","/api/auth/tokens/"+b.dataset.tk);bTokens()}catch(er){toast(er.message)}})};
@@ -2481,10 +3642,11 @@ function applyBackUI(){
  Object.assign(INFO.dl,{tag:"Working here",c:"ok",st:"Guests preview and download their matched photos.",note:"Guests open /live or /e/<token> for live matching and downloads."});
 }
 async function boot(){
- const forceDemo=new URLSearchParams(location.search).get("demo")==="1";let healthErr="";
+ const forceDemo=new URLSearchParams(location.search).get("demo")==="1";let healthErr="";try{localStorage.removeItem("vl_events_cache");localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_cams")}catch(e){}
  if(location.protocol!=="file:"&&!forceDemo){
   if(cur.startsWith("/app")&&ST.get("vl_authed",false)){
-   BACK=true;authed=true;events=ST.get("vl_events_cache",[]);applyBackUI();route();
+   // Do not render private cached event data until the server confirms the session.
+   authed=false;events=[];lastOvSt=null;
   }
   const [hRes,meRes]=await Promise.allSettled([api("GET","/api/health"),api("GET","/api/auth/me")]);
   if(hRes.status==="fulfilled"){
@@ -2509,7 +3671,7 @@ async function boot(){
     if(document.body.dataset.r==="app")route();
     return;
    }else{
-    authed=false;events=[];ST.set("vl_authed",false);
+    authed=false;events=[];lastOvSt=null;switchCameraOwner("");ST.set("vl_authed",false);
    }
   }else if(healthErr){
    authed=false;ST.set("vl_authed",false);

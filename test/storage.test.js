@@ -1,6 +1,8 @@
 'use strict';
 const assert = require('assert'), http = require('http');
 const s3 = require('../s3'), pgkv = require('../pgkv');
+const offline=process.argv.includes('--offline');
+const {createTransport}=require('./offline-transport');
 
 (async () => {
   console.log('Testing S3 and PGKV storage modules:');
@@ -52,7 +54,9 @@ const s3 = require('../s3'), pgkv = require('../pgkv');
       }
     });
 
-    await new Promise(r => mockS3.listen(19099, '127.0.0.1', r));
+    const originalFetch=global.fetch;
+    if(offline)global.fetch=createTransport((req,res)=>mockS3.emit('request',req,res));
+    else await new Promise((resolve,reject)=>{mockS3.once('error',reject);mockS3.listen(19099,'127.0.0.1',resolve)});
 
     try {
       const store = s3.createStore({
@@ -87,14 +91,14 @@ const s3 = require('../s3'), pgkv = require('../pgkv');
       assert.equal(objAfter, null);
       console.log('  ok  S3 store del successfully deletes object');
     } finally {
-      mockS3.close();
+      global.fetch=originalFetch;mockS3.close();
     }
   }
 
   // 3. PGKV error guidance check (when pg package is not installed)
-  {
+  if(!offline){
     try {
-      await pgkv.open('postgres://user:pass@localhost:5432/vowlens');
+      const db=await pgkv.open('postgres://user:pass@localhost:5432/vowlens');await db.close();
       console.log('  ok  pg package is installed and connected');
     } catch (err) {
       assert.match(err.message, /DATABASE_URL is set but the "pg" package is missing|connect ECONNREFUSED/);
@@ -103,4 +107,4 @@ const s3 = require('../s3'), pgkv = require('../pgkv');
   }
 
   console.log('\nAll storage adapter tests passed successfully!');
-})();
+})().catch(e=>{console.error(e);process.exit(1)});

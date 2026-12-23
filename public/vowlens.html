@@ -131,6 +131,12 @@ body.dl .ctc{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* results */
 .rh{padding:20px;display:flex;flex-direction:column;gap:14px}
+.fnbar{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;margin-bottom:12px;scrollbar-width:none}
+.fnbar::-webkit-scrollbar{display:none}
+.fnbtn{flex:0 0 auto;border:1px solid rgba(24,22,32,.12);background:rgba(255,255,255,.55);color:var(--ink);border-radius:999px;padding:9px 14px;font:600 13px/1 "Outfit",system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.fnbtn.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.fnc{display:inline-block;margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.08);font-size:11px}
+.fnbtn.on .fnc{background:rgba(255,255,255,.25)}
 .rh h2{margin:0;font-size:24px;letter-spacing:-.02em;line-height:1.2}
 .rr{display:flex;gap:8px}.rr .gb{flex:1}
 .grid{columns:2;column-gap:10px}
@@ -260,6 +266,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 .lbi{position:relative}
 .lbi.wm::after{content:attr(data-wm);position:fixed;bottom:92px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(15,14,30,.6);color:rgba(255,255,255,.92);font:600 12px Inter,system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;z-index:2}
 </style>
+<meta name="robots" content="noindex,nofollow">
 </head>
 <body data-s="home">
 <div id="bf_netbar" aria-hidden="true"><i></i></div>
@@ -323,6 +330,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 <!-- RESULTS -->
 <section class="scr" id="s_res"><div class="wrap">
   <div class="lg soft rh"><h2 id="found"></h2><div class="rr"><button class="gb sm" id="openFbBtn" style="background:rgba(255,193,7,0.15);color:#ffb300;border:1px solid rgba(255,193,7,0.3);font-weight:600">Rate</button><button class="gb" id="selB"></button><button class="gb" id="rst" data-i="start">Start over</button></div></div>
+  <div class="lg soft fnbar" id="fnbar" hidden></div>
   <div class="lg soft none" id="none" hidden><h3 data-i="nt"></h3><p data-i="nb"></p><div class="cb"><button class="gb pr" id="retry" data-i="retry">Try again</button></div></div>
   <div class="grid" id="grid"></div>
   <div class="lg soft ctc" id="c2"></div>
@@ -362,19 +370,20 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 
 <script>
 /* ============ CONFIG (edit me) ============ */
-const EVENT={name:"Priya & Arun Wedding",date:"14 Nov 2026",downloadQuality:"original",watermark:false,whiteLabel:false,studioName:""};
+const EVENT={name:"Priya & Arun Wedding",date:"14 Nov 2026",downloadQuality:"original",watermark:false,whiteLabel:false,studioName:"",multi:false,fns:[]};
 const CONTACT={name:"",phone:"",whatsapp:"",email:"",instagram:"",website:""};
 try{const c=JSON.parse(localStorage.getItem("blueflame_config")||"null");if(c){Object.assign(EVENT,c.event||{});Object.assign(CONTACT,c.contact||{})}}catch(e){} // set by admin (same origin)
 const DEMO_MATCHES=14; // DEMO: set 0 to preview the "no match" state
 
 /* ============ i18n ============ */
-const I={en:{h1:"Find your photos in seconds.",sub:"Only photos you appear in. Nothing else is shown.",s1t:"Take a selfie",s1d:"Face the camera in good light.",s2t:"We scan your face",s2d:"AI looks for you in this event's photos.",s3t:"Preview & download",s3d:"Pick your favourites and save them.",consent:"I agree to use my photo to find my photos.",take:"Take Selfie",gal:"or choose a photo from gallery",pt:"Your privacy, clearly.",p1:"We do not store your selfie or any photo you take or choose here.",p2:"Your selfie stays on your phone. Only a numeric face code is sent to find your matches, and it is not saved.",p3:"You will see only your own photos, never the full gallery.",p4:"Face matching may not be 100% perfect.",ct:"Need anything else? Contact the event team.",thx:"Thank you for being part of {e}.",call:"Call",wa:"WhatsApp",mail:"Email",ig:"Instagram",web:"Website",foot:"Powered by BlueFlame",back:"Back",h0:"Place your face in the oval",h1b:"Move a little closer",h2b:"Remove sunglasses / mask",h3b:"Hold still",hd:"Too dark, find more light",dt1:"Camera access needed",dt2:"Allow camera in your browser settings (Android: lock icon > Permissions. iPhone: Settings > Safari > Camera), or choose a photo from your gallery.",gal2:"Choose from gallery",sc1:"Detecting your face…",sc2:"Mapping your features…",sc3:"Searching event photos…",found:"We found {n} photos of you",sel:"Select",done:"Done",start:"Start over",dS:"Download ({n})",dA:"Download all (ZIP)",prep:"Preparing… {p}%",saved:"Download complete",notme:"This isn't me",rep:"Reported, thank you (demo)",fav:"♥ Favourite",unfav:"♡ Favourite",dl:"Download",nt:"We couldn't find you yet",nb:"Try another selfie, or the photographer may still be uploading.",retry:"Try again",close:"Close",big:"Photo",err:"Please choose an image under 15 MB"}};
+const I={en:{h1:"Find your photos in seconds.",sub:"Only photos you appear in. Nothing else is shown.",s1t:"Take a selfie",s1d:"Face the camera in good light.",s2t:"We scan your face",s2d:"AI looks for you in this event's photos.",s3t:"Preview & download",s3d:"Pick your favourites and save them.",consent:"I agree to use my photo to find my photos.",take:"Take Selfie",gal:"or choose a photo from gallery",pt:"Your privacy, clearly.",p1:"We do not store your selfie or any photo you take or choose here.",p2:"Your selfie stays on your phone. Only a numeric face code is sent to find your matches, and it is not saved.",p3:"You will see only your own photos, never the full gallery.",p4:"Face matching may not be 100% perfect.",ct:"Need anything else? Contact the event team.",thx:"Thank you for being part of {e}.",call:"Call",wa:"WhatsApp",mail:"Email",ig:"Instagram",web:"Website",foot:"Powered by BlueFlame",back:"Back",h0:"Place your face in the oval",h1b:"Move a little closer",h2b:"Remove sunglasses / mask",h3b:"Hold still",hd:"Too dark, find more light",dt1:"Camera access needed",dt2:"Allow camera in your browser settings (Android: lock icon > Permissions. iPhone: Settings > Safari > Camera), or choose a photo from your gallery.",gal2:"Choose from gallery",sc1:"Detecting your face…",sc2:"Mapping your features…",sc3:"Searching event photos…",found:"We found {n} photos of you",sel:"Select",done:"Done",start:"Start over",dS:"Download ({n})",dA:"Download all (ZIP)",prep:"Preparing… {p}%",saved:"Download complete",notme:"This isn't me",rep:"Reported, thank you (demo)",fav:"♥ Favourite",unfav:"♡ Favourite",dl:"Download",nt:"We couldn't find you yet",nb:"Try another selfie, or the photographer may still be uploading.",retry:"Try again",close:"Close",big:"Photo",err:"Please choose an image under 15 MB",allfn:"All photos"}};
 let L="en";
 const $=id=>document.getElementById(id);
 const T=(k,v={})=>(I[L][k]||I.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
 
 /* ============ state ============ */
 let stream=null,selfie=null,photos=[],sel=new Set(),fav=new Set(),selMode=false,downloaded=false,cur=0,busy=false,hT=null,hI=0,pct=null;
+let fnSel="",FN_COUNTS={},FN_TOTAL=0,demoAll=[];
 
 /* ============ helpers ============ */
 function show(s){document.body.dataset.s=s;document.querySelectorAll(".scr").forEach(e=>e.classList.toggle("on",e.id==="s_"+s));$("s_"+s).scrollTop=0;$("bar").classList.toggle("on",s==="res"&&photos.length>0);if(s!=="cam")stopCam()}
@@ -409,18 +418,37 @@ function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.lengt
  $("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
 function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | BlueFlame");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
 function wmLabel(){return "© "+(CONTACT.name||EVENT.studioName||EVENT.name||"BlueFlame")}
-function grid(){const g=$("grid");g.innerHTML="";photos.forEach((p,i)=>{const b=document.createElement("button");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="lazy" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;g.appendChild(b)});$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false}
+function grid(){const g=$("grid");g.innerHTML="";photos.forEach((p,i)=>{const b=document.createElement("button");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="lazy" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;g.appendChild(b)});$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false;renderFnTabs()}
+function fnList(){return (EVENT.fns||[]).filter(Boolean)}
+function fnCount(f){return LIVE?+(FN_COUNTS[f]||0):demoAll.filter(p=>p.fn===f).length}
+function renderFnTabs(){const bar=$("fnbar"),fs=fnList();if(!bar)return;if(!fs.length||(!LIVE&&!demoAll.length)||(LIVE&&!FN_TOTAL&&!photos.length)){bar.hidden=true;bar.innerHTML="";return}const total=LIVE?FN_TOTAL:demoAll.length;bar.hidden=false;bar.innerHTML=[{k:"",l:T("allfn"),n:total}].concat(fs.map(f=>({k:f,l:f,n:fnCount(f)}))).map(it=>`<button type="button" class="fnbtn${fnSel===it.k?" on":""}" data-fn="${esc(it.k)}">${esc(it.l)}<span class="fnc">${it.n}</span></button>`).join("")}
+function applyFn(){if(!LIVE){photos=fnSel?demoAll.filter(p=>p.fn===fnSel):demoAll.slice();sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd()}}
+let fnRequest=0,fnBusy=false;
+async function setFn(fn){
+ if(fn===fnSel&&!fnBusy)return;
+ if(!LIVE){fnSel=fn;applyFn();return}
+ if(!DESC||busy)return;
+ const request=++fnRequest,descriptor=DESC;
+ fnBusy=true;
+ try{
+  const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:descriptor,fn});
+  if(request!==fnRequest||descriptor!==DESC||document.body.dataset.s!=="res")return;
+  fnSel=r.fn||"";lastRev=r.rev??lastRev;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total??0;photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||""}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();
+ }catch(e){if(request===fnRequest)toast(e.code&&I.en[e.code]?T(e.code):e.status===429?T("slow"):e.message||T("err2"))}
+ finally{if(request===fnRequest)fnBusy=false}
+}
 function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",sel.has(i));e.classList.toggle("fv",fav.has(i))}}
 
 /* ============ camera ============ */
-function stopCam(){clearInterval(hT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("vid").srcObject=null}
+let cameraRequest=0;
+function stopCam(){cameraRequest++;clearInterval(hT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("vid").srcObject=null}
 Object.assign(I.en,{h0:"Face the camera in good light"});
 
 function updHint(k){$("hint").textContent=T(k||"h0")}
-async function openCam(){go("cam");$("deny").hidden=true;$("hint").hidden=false;
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false});const v=$("vid");v.srcObject=stream;await v.play();updHint("h0");const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
-  hT=setInterval(()=>{if(!stream)return;x.drawImage(v,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let t=0;for(let i=0;i<d.length;i+=4)t+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;updHint(t/576<55?"hd":"h0")},1000)} // DEMO checks: brightness only
- catch(e){$("deny").hidden=false;$("hint").hidden=true}}
+async function openCam(){stopCam();go("cam");const requestId=++cameraRequest;$("deny").hidden=true;$("hint").hidden=false;
+ try{if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error("Camera requires HTTPS (or localhost). Open the secure guest link.");const incoming=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false});if(requestId!==cameraRequest){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;const v=$("vid");v.srcObject=stream;await v.play();if(requestId!==cameraRequest)return;updHint("h0");const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
+  hT=setInterval(()=>{if(!stream||v.readyState<2)return;x.drawImage(v,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let t=0;for(let i=0;i<d.length;i+=4)t+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;updHint(t/576<55?"hd":"h0")},1000)} // DEMO checks: brightness only
+ catch(e){if(requestId!==cameraRequest)return;stopCam();$("deny").hidden=false;$("hint").hidden=true;toast(e.name==="NotAllowedError"?"Allow camera access in your browser settings and retry.":e.name==="NotFoundError"?"No camera detected. Connect a camera and retry.":e.name==="NotReadableError"?"Camera is busy. Close other camera apps and retry.":e.message||"Unable to open camera.")}}
 function capture(){const v=$("vid");if(!v.videoWidth)return;const k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement("canvas");c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);const x=c.getContext("2d");x.translate(c.width,0);x.scale(-1,1);x.drawImage(v,0,0,c.width,c.height);scan(c)}
 
 /* ============ scan (DEMO: no real AI) ============ */
@@ -430,7 +458,7 @@ function scan(src){let cv=null;if(src&&src.tagName==="CANVAS"){cv=src;src=cv.toD
  setTimeout(()=>{l[1].className="ok";l[2].className="on"},2500);
  setTimeout(()=>{l[2].className="ok"},3700); // DEMO timings, not real progress
  setTimeout(()=>{selfie=null;$("sImg").removeAttribute("src");/* TODO: connect API; selfie must never leave device unprocessed */
-  photos=Array.from({length:DEMO_MATCHES},(_,i)=>mk(i));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti()},4200)}
+  photos=Array.from({length:DEMO_MATCHES},(_,i)=>{const p=mk(i);p.fn=(EVENT.fns&&EVENT.fns.length)?EVENT.fns[i%EVENT.fns.length]:"";return p});demoAll=photos.slice();sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti()},4200)}
 function pickFile(f){if(!f)return;if(!/^image\//.test(f.type)||f.size>15e6){toast(T("err"));return}const r=new FileReader();r.onload=()=>scan(r.result);r.readAsDataURL(f)}
 
 /* ============ downloads ============ */
@@ -454,7 +482,8 @@ $("cb").onclick=()=>go("home");$("shut").onclick=capture;
 
 if($("openFbBtn"))$("openFbBtn").onclick=()=>openFb();
 $("selB").onclick=()=>{selMode=!selMode;$("s_res").classList.toggle("sm",selMode);if(!selMode){sel.clear();grid()}upd()};
-$("rst").onclick=()=>{clearInterval(liveT);DESC=null;photos=[];sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");$("grid").innerHTML="";go("home");upd()}; // keeps contact card once downloaded
+$("rst").onclick=()=>{clearInterval(liveT);DESC=null;photos=[];demoAll=[];fnSel="";FN_COUNTS={};FN_TOTAL=0;sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");$("grid").innerHTML="";go("home");upd()}; // keeps contact card once downloaded
+if($("fnbar"))$("fnbar").onclick=e=>{const b=e.target.closest("[data-fn]");if(!b)return;setFn(b.dataset.fn||"")};
 $("retry").onclick=()=>go("home");
 $("grid").onclick=e=>{const b=e.target.closest(".ph");if(!b)return;const i=+b.dataset.i;if(selMode){sel.has(i)?sel.delete(i):sel.add(i);mark(i);upd()}else openLb(i)};
 $("dS").onclick=()=>dl([...sel].sort((a,b)=>a-b));
@@ -507,13 +536,13 @@ async function scanLive(src,cv){selfie=src;$("sImg").src=src;const l=[...$("sl")
   const c=cv||await toCv(src,800);
   const d=(await Promise.all([faceCode(c),sl(650)]))[0];DESC=d;l[0].className="ok";l[1].className="ok";l[2].className="on";
   const r=(await Promise.all([gapi("POST","/api/e/"+TOKEN+"/match",{d}),sl(300)]))[0];l[2].className="ok";await sl(150);
-  selfie=null;$("sImg").removeAttribute("src");lastRev=r.rev||0;TICKET=r.k||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti();clearInterval(liveT);liveT=setInterval(liveRefresh,6000)}
+  selfie=null;$("sImg").removeAttribute("src");lastRev=r.rev||0;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total||0;fnSel=r.fn||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||""}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti();clearInterval(liveT);liveT=setInterval(liveRefresh,6000+Math.floor(Math.random()*3000))}
  catch(er){selfie=null;$("sImg").removeAttribute("src");go("home");toast(er.code&&I.en[er.code]?T(er.code):er.status===429?T("slow"):er.message||T("err2"))}
  finally{holdFlame(-1)}}
-async function liveRefresh(){if(liveBusy||document.hidden||document.body.dataset.s!=="res"||!DESC)return;liveBusy=true;
- try{const v=await gapi("GET","/api/e/"+TOKEN+"/rev",undefined,{silent:true});if(v.rev===lastRev)return;const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:DESC},{silent:true});lastRev=r.rev||v.rev;
-  const have=new Set(photos.map(p=>p.id)),add=(r.photos||[]).filter(x=>!have.has(x.id));photos.forEach(p=>p.isNew=false);
-  if(r.k)TICKET=r.k;if(add.length){add.forEach(x=>photos.push({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,isNew:true}));grid();upd();toast(T("newp",{n:add.length}));confetti()}}
+async function liveRefresh(){if(liveBusy||fnBusy||busy||$("lb").classList.contains("on")||document.hidden||document.body.dataset.s!=="res"||!DESC)return;liveBusy=true;const request=fnRequest,descriptor=DESC;
+ try{const v=await gapi("GET","/api/e/"+TOKEN+"/rev",undefined,{silent:true});if(v.rev===lastRev||request!==fnRequest||descriptor!==DESC)return;const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:descriptor,fn:fnSel},{silent:true});if(request!==fnRequest||descriptor!==DESC||busy||$("lb").classList.contains("on")||document.body.dataset.s!=="res")return;lastRev=r.rev??v.rev;FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total??0;
+  const oldIds=new Set(photos.map(p=>p.id)),selectedIds=new Set([...sel].map(i=>photos[i]?.id)),favoriteIds=new Set([...fav].map(i=>photos[i]?.id));
+  TICKET=r.k||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||"",isNew:!oldIds.has(x.id)}));sel.clear();fav.clear();photos.forEach((p,i)=>{if(selectedIds.has(p.id))sel.add(i);if(favoriteIds.has(p.id))fav.add(i)});const added=photos.filter(p=>p.isNew).length;grid();upd();if(added){toast(T("newp",{n:added}));confetti()}}
  catch(e){/* try again next time */}finally{liveBusy=false}}
 async function stampWatermark(blob){
   try{
@@ -529,7 +558,7 @@ async function stampWatermark(blob){
   }catch(e){return blob}
 }
 async function liveDl(ids){if(ids.length===1){const p=photos[ids[0]],r=await fetch(p.full+"&dl=1");if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}throw new Error(T("err2"))}let b=await r.blob();if(EVENT.watermark)b=await stampWatermark(b);save(b,(EVENT.whiteLabel?(EVENT.studioName||"Photo").replace(/[^\w\-]/g,"_"): "BlueFlame")+"_"+(p.name||"photo"));return}
- const r=await fetch("/api/e/"+TOKEN+"/zip",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({k:TICKET,ids:ids.map(i=>photos[i].id)})});if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}throw new Error(T("err2"))}save(await r.blob(),(EVENT.whiteLabel?"Photos":"BlueFlame_photos")+".zip")}
+ const r=await fetch("/api/e/"+TOKEN+"/zip",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({k:TICKET,ids:ids.map(i=>photos[i].id)})});if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}const problem=await r.json().catch(()=>null);throw new Error(problem?.error||T("err2"))}save(await r.blob(),(EVENT.whiteLabel?"Photos":"BlueFlame_photos")+".zip")}
 const esc = s => String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function bootLive(){
   const forceDemo = new URLSearchParams(location.search).get("demo") === "1";
@@ -585,7 +614,7 @@ async function bootLive(){
     const e = await gapi("GET","/api/e/"+TOKEN);
     LIVE = true;
     setTimeout(()=>loadFace().catch(()=>{}),400);
-    Object.assign(EVENT,{name:e.name,date:e.date,watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||""});
+    Object.assign(EVENT,{name:e.name,date:e.date,watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||"",multi:!!e.multi,fns:Array.isArray(e.fns)?e.fns:[]});
     Object.assign(CONTACT,e.contact||{});
     document.body.classList.add("live");
     $("closed").hidden = true;
@@ -623,7 +652,7 @@ const CONSENT_KEY="bf_cookie_consent_v1";
 const getConsent=()=>{try{return JSON.parse(localStorage.getItem(CONSENT_KEY)||"null")}catch(e){return null}};
 function gTrack(evName){
  const c=getConsent();if(!c||c.level!=="all")return;
- fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:evName,path:location.pathname}),keepalive:true}).catch(()=>{});
+ fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:evName,path:/^\/(e|live)\//.test(location.pathname)?"/guest-event":location.pathname}),keepalive:true}).catch(()=>{});
 }
 function showGuestConsent(force){
  if(!force&&getConsent()){if(getConsent().level==="all")gTrack("guest_view");return}

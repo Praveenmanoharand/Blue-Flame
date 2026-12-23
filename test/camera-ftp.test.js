@@ -1,0 +1,41 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {finished}=require('node:stream/promises');
+const {CameraFileSystem,MAX}=require('../camera-ftp-filesystem');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'blueflame-ftp-'));
+const jpeg=Buffer.from([255,216,1,2,3,255,217]);
+const hidden=()=>fs.readdirSync(dir).filter(n=>n.endsWith('.part'));
+async function send(name, bytes){
+ const {stream}=await receiver.write(name);const done=finished(stream);
+ stream.end(bytes);await done;
+}
+const receiver=new CameraFileSystem({}, {root:dir});
+(async()=>{
+ const {stream}=await receiver.write('DSC00001.JPG');const done=finished(stream);
+ stream.write(jpeg.subarray(0,3));
+ assert.equal(fs.existsSync(path.join(dir,'DSC00001.JPG')),false);
+ assert.equal(hidden().length,1);
+ stream.end(jpeg.subarray(3));await done;
+ assert.deepEqual(fs.readFileSync(path.join(dir,'DSC00001.JPG')),jpeg);assert.equal(hidden().length,0);
+ console.log('PASS: JPEG is published only after a complete transfer');
+ await send('DSC00001.JPG',Buffer.from([255,216,9,255,217]));
+ assert.deepEqual(fs.readFileSync(path.join(dir,'DSC00001.JPG')),jpeg);
+ assert.equal(fs.readdirSync(dir).filter(n=>n.endsWith('.JPG')).length,2);
+ console.log('PASS: duplicate camera filenames cannot overwrite originals');
+ await assert.rejects(send('partial.jpg',Buffer.from([255,216,4])),/Incomplete/);
+ await assert.rejects(receiver.write('movie.mp4'),/JPEG only/);
+ await assert.rejects(receiver.write('../outside.jpg'),/Invalid|outside/);
+ await assert.rejects(receiver.write('C:/outside.jpg'),/Invalid|outside/);
+ await assert.rejects(receiver.write('NUL.jpg'),/Invalid/);
+ await assert.rejects(receiver.write('resume.jpg',{start:2}),/Resume/);
+ assert.equal(hidden().length,0);
+ console.log('PASS: incomplete images, unsupported formats and unsafe paths rejected');
+ const oversize=await receiver.write('large.jpg');const rejected=assert.rejects(finished(oversize.stream),/25 MB/);oversize.stream.end(Buffer.alloc(MAX+1));await rejected;
+ const interrupted=await receiver.write('interrupted.jpg');const aborted=assert.rejects(finished(interrupted.stream),/interrupted/);interrupted.stream.write(jpeg.subarray(0,2));interrupted.stream.destroy(Error('interrupted'));await aborted;
+ assert.equal(hidden().length,0);assert.equal(fs.existsSync(path.join(dir,'interrupted.jpg')),false);
+ const writers=await Promise.all(Array.from({length:4},(_,i)=>receiver.write('burst'+i+'.jpg')));
+ await assert.rejects(receiver.write('overflow.jpg'),/busy/);
+ await Promise.all(writers.map(({stream})=>{const done=finished(stream);stream.end(jpeg);return done}));
+ await send('recovered.jpg',jpeg);
+ console.log('PASS: oversize and interrupted transfers cleaned; concurrency cap recovers');
+})().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{for(const n of fs.readdirSync(dir))fs.unlinkSync(path.join(dir,n));fs.rmdirSync(dir)});

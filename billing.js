@@ -102,7 +102,7 @@ function getEffectiveTier(db, nowMs = Date.now()) {
   /* If the subscription has expired, the effective tier is Free regardless of stored plan. */
   if (b.currentEnd && b.currentEnd <= nowMs) return 'free';
 
-  if (['active', 'authenticated', 'resumed'].includes(b.status)) return b.plan;
+  if (['active','resumed'].includes(b.status) && (!b.subscriptionId || b.currentEnd > nowMs)) return b.plan;
   if (b.status === 'cancelled' && b.currentEnd && b.currentEnd > nowMs) return b.plan;
   return 'free';
 }
@@ -145,6 +145,7 @@ function publicBillingSummary(db, nowMs = Date.now()) {
     currentStart: b.currentStart || 0,
     currentEnd: b.currentEnd || 0,
     cancelAtCycleEnd: !!b.cancelAtCycleEnd,
+    previousCancellationPending: !!b.previousCancellationPending,
     updatedAt: b.updatedAt || 0,
     history: (b.history || []).slice(0, 12)
   };
@@ -204,14 +205,20 @@ function createRazorpayClient({
       Authorization: `Basic ${auth}`,
       'Content-Type': 'application/json'
     };
-    const res = await fetchImpl(url, {
-      method,
-      headers,
-      body: payload !== undefined ? JSON.stringify(payload) : undefined
-    });
-    const text = await res.text();
+    let res, text;
+    try {
+      res = await fetchImpl(url, {
+        method, headers,
+        body: payload !== undefined ? JSON.stringify(payload) : undefined,
+        signal: AbortSignal.timeout(15000)
+      });
+      text = await res.text();
+    } catch (err) {
+      const timedOut = err.name === 'TimeoutError' || err.name === 'AbortError';
+      throw Object.assign(new Error(timedOut ? 'Payment provider timed out. Check subscription status before retrying.' : 'Payment provider unavailable. Please try again later.'), { status: timedOut ? 504 : 502 });
+    }
     let json = {};
-    try { json = text ? JSON.parse(text) : {}; } catch (e) { json = {}; }
+    try { json = text ? JSON.parse(text) : {}; } catch (e) { throw Object.assign(new Error('Unexpected payment provider response'), { status: 502 }); }
     if (!res.ok) {
       const desc = (json && json.error && (json.error.description || json.error.reason)) || `Razorpay HTTP ${res.status}`;
       const err = new Error(desc);
@@ -282,43 +289,25 @@ function recordBillingHistory(b, entry) {
 }
 
 function applyRemoteSubscription(b, sub, fallback = {}) {
-  const notes = (sub && sub.notes) || {};
-  const tier = ['pro', 'studio'].includes(notes.tier) ? notes.tier : (['pro', 'studio'].includes(fallback.tier) ? fallback.tier : b.plan);
-  const cycle = notes.cycle === 'annual' || fallback.cycle === 'annual' ? 'annual' : 'monthly';
-
-  const now = Date.now();
-
-  b.plan = ['pro', 'studio'].includes(tier) ? tier : 'free';
-  b.cycle = cycle;
-  b.status = (sub && sub.status) || fallback.status || b.status || 'active';
-  b.subscriptionId = (sub && sub.id) || fallback.subscriptionId || b.subscriptionId;
-  b.razorpayPlanId = (sub && sub.plan_id) || fallback.razorpayPlanId || b.razorpayPlanId;
-  if (fallback.paymentId) b.paymentId = fallback.paymentId;
-  if (notes.email || fallback.email) b.customerEmail = notes.email || fallback.email;
-  if (notes.studio || fallback.name) b.customerName = notes.studio || fallback.name;
-
-  /* --- Date validation: start / expiry / renewal --- */
-  if (sub && sub.current_start) b.currentStart = Number(sub.current_start) * 1000;
-  else if (!b.currentStart) b.currentStart = now;
-
-  if (sub && sub.current_end) b.currentEnd = Number(sub.current_end) * 1000;
-  else if (!b.currentEnd && ['active', 'authenticated'].includes(b.status)) {
-    /* Calculate expiry from now: monthly = 30 days, yearly = 365 days */
-    b.currentStart = now;
-    b.currentEnd = now + (cycle === 'annual' ? 365 : 30) * 86400e3;
-  }
-
-  /* Auto-pay renewal: if a payment was just confirmed, extend the expiry. */
-  if (fallback.paymentId && b.plan !== 'free') {
-    const extendMs = cycle === 'annual' ? 365 : 30;
-    const baseEnd = b.currentEnd && b.currentEnd > now ? b.currentEnd : now;
-    b.currentEnd = baseEnd + extendMs * 86400e3;
-    b.status = 'active';
-    b.cancelAtCycleEnd = false;
-  }
-
-  b.cancelAtCycleEnd = b.status === 'cancelled' && b.currentEnd > now;
-  b.updatedAt = now;
+  const notes=(sub&&sub.notes)||{};
+  const tier=['pro','studio'].includes(fallback.tier)?fallback.tier:['pro','studio'].includes(notes.tier)?notes.tier:b.plan;
+  const cycle=(fallback.cycle||notes.cycle||b.cycle)==='annual'?'annual':'monthly';
+  const id=sub?.id||fallback.subscriptionId||b.subscriptionId;
+  const changed=id!==b.subscriptionId;
+  if(changed){b.currentStart=0;b.currentEnd=0;b.paymentId='';b.lastWebhookAt=0;b.cancelAtCycleEnd=false;}
+  b.plan=['pro','studio'].includes(tier)?tier:'free';
+  b.cycle=cycle;b.status=sub?.status||fallback.status||b.status||'created';b.subscriptionId=id;
+  b.razorpayPlanId=sub?.plan_id||fallback.razorpayPlanId||b.razorpayPlanId;
+  if(fallback.paymentId)b.paymentId=fallback.paymentId;
+  if(fallback.email||notes.email)b.customerEmail=fallback.email||notes.email;
+  if(fallback.name||notes.studio)b.customerName=fallback.name||notes.studio;
+  // Provider period boundaries are authoritative; a retry or duplicate webhook
+  // must never add another 30/365 days to an already-paid period.
+  const start=Number(sub?.current_start),end=Number(sub?.current_end);
+  if(Number.isFinite(start)&&start>0)b.currentStart=start*1000;
+  if(Number.isFinite(end)&&end>0)b.currentEnd=end*1000;
+  b.cancelAtCycleEnd=b.status==='cancelled'&&b.currentEnd>Date.now();
+  b.updatedAt=Date.now();
 }
 
 module.exports = {

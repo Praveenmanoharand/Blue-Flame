@@ -1,6 +1,8 @@
 'use strict';
 const assert = require('assert'), http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const s3 = require('../s3');
+const offline=process.argv.includes('--offline');
+const {createTransport}=require('./offline-transport');
 
 async function callHandler(handler, { method = 'GET', url = '/', headers = {}, body = null }) {
   return new Promise((resolve, reject) => {
@@ -48,7 +50,9 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
       res.writeHead(200);
       res.end('ok');
     });
-    await new Promise(r => mock.listen(19100, '127.0.0.1', r));
+    const originalFetch=global.fetch;
+    if(offline)global.fetch=createTransport((req,res)=>mock.emit('request',req,res));
+    else await new Promise((resolve,reject)=>{mock.once('error',reject);mock.listen(19100,'127.0.0.1',resolve)});
     try {
       const store = s3.createStore({
         endpoint: 'http://127.0.0.1:19100',
@@ -70,7 +74,7 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
       assert.match(getUrl, /X-Amz-Signature=[a-f0-9]{64}/);
       console.log('  ok  S3 presignPut and presignGet generate valid signed URLs');
     } finally {
-      mock.close();
+      global.fetch=originalFetch;mock.close();
     }
   }
 
@@ -230,7 +234,8 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     console.log('  ok  Updated ADMIN_PASSWORD env var syncs cleanly on cold start');
   } finally {
     process.env = prevEnv;
+    await new Promise(r=>setTimeout(r,250));
     fs.rmSync(dataDir, { recursive: true, force: true });
   }
   console.log('\nAll Vercel serverless tests passed!');
-})();
+})().catch(e=>{console.error(e);process.exit(1)});

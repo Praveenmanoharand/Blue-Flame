@@ -26,7 +26,7 @@ const now = () => Date.now(), rid = n => crypto.randomBytes(n).toString('hex');
 /* ---------- storage: local db.json + faces.bin, or PostgreSQL (pgkv) + S3/R2 (s3) ---------- */
 let db = { secret: '', admin: null, users: [], events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {}, leads: [], analytics: {}, billing: billing.ensureBillingState({}) };
 const DBF = path.join(DATA, 'db.json'), FBIN = path.join(DATA, 'faces.bin'), REC = 560; /* record = 32 pid + 16 event + 128 float32 */
-let FACES = [], saveT = null, saveF = null, wDb = false, wFa = false, qDb = false, qFa = false;
+let FACES = [], saveT = null, saveF = null;
 let kvStore = null, kvInitP = null, dbLoadedTs = 0, facesLoadedTs = 0, kvLoadedOnce = false;
 
 function loadLocalFiles() {
@@ -131,31 +131,31 @@ async function writeAtomic(file, data) {
 }
 
 async function flushDb() {
-  if (wDb) { qDb = true; return; }
-  wDb = true;
-  try {
-    const str = JSON.stringify(db);
-    if (kvStore) dbLoadedTs = await kvStore.set('db', Buffer.from(str, 'utf8'));
-    try { await writeAtomic(DBF, str); } catch (e) { if (!kvStore) throw e; }
-  } catch (e) { console.error('save failed:', e.message); }
-  wDb = false;
-  if (qDb) { qDb = false; await flushDb(); }
+  const str = JSON.stringify(db);
+  if (kvStore) {
+    try { dbLoadedTs = await kvStore.set('db', Buffer.from(str, 'utf8')); }
+    catch (e) { kvLoadedOnce = false; console.error('database save failed:', e.code || e.message); throw new HE(503, 'database save failed; please retry'); }
+    return;
+  }
+  const pending = dbWrite.then(() => writeAtomic(DBF, str));
+  dbWrite = pending.catch(() => {});
+  await pending;
 }
 
 async function flushFaces() {
-  if (wFa) { qFa = true; return; }
-  wFa = true;
-  try {
-    const buf = facesBuf();
-    if (kvStore) facesLoadedTs = await kvStore.set('faces', buf);
-    try { await writeAtomic(FBIN, buf); } catch (e) { if (!kvStore) throw e; }
-  } catch (e) { console.error('save faces failed:', e.message); }
-  wFa = false;
-  if (qFa) { qFa = false; await flushFaces(); }
+  const buf = facesBuf();
+  if (kvStore) {
+    try { facesLoadedTs = await kvStore.set('faces', buf); }
+    catch (e) { kvLoadedOnce = false; console.error('face save failed:', e.code || e.message); throw new HE(503, 'database save failed; please retry'); }
+    return;
+  }
+  const pending = faceWrite.then(() => writeAtomic(FBIN, buf));
+  faceWrite = pending.catch(() => {});
+  await pending;
 }
-
-const save = () => { clearTimeout(saveT); saveT = setTimeout(flushDb, 100); };
-const saveFacesSoon = () => { clearTimeout(saveF); saveF = setTimeout(flushFaces, 200); };
+let dbWrite = Promise.resolve(), faceWrite = Promise.resolve();
+const save = () => { clearTimeout(saveT); saveT = setTimeout(() => flushDb().catch(e => console.error('save failed:', e.message)), 100); };
+const saveFacesSoon = () => { clearTimeout(saveF); saveF = setTimeout(() => flushFaces().catch(e => console.error('save faces failed:', e.message)), 200); };
 const flushSync = () => {
   try {
     fs.writeFileSync(DBF + '.tmp', JSON.stringify(db));
@@ -279,6 +279,25 @@ function ensureAdminAndSecret() {
     }
   }
 
+  // One-time migration from the old deployment-wide paid subscription.
+  // Retain the legacy snapshot for audit; never grant it to every studio.
+  if(!db.billingPerStudioV1){
+    const legacy=billing.ensureBillingState(db);
+    for(const u of db.users)if(u.billing===legacy)u.billing=JSON.parse(JSON.stringify(legacy));
+    const holder=(legacy.customerEmail&&db.users.find(u=>u.email===String(legacy.customerEmail).toLowerCase()))||
+      (!legacy.customerEmail?db.users.find(u=>u.email===ENV_ADMIN_EMAIL)||db.users[0]:null);
+    if(holder && (legacy.subscriptionId || ['pro','studio'].includes(legacy.plan))){
+      const existing=billing.ensureBillingState(holder);
+      if(!existing.subscriptionId && !['pro','studio'].includes(existing.plan)){
+        holder.billing=JSON.parse(JSON.stringify(legacy));holder.billing.pending={};
+      }
+    }
+    for(const [id,pending] of Object.entries(legacy.pending||{})){
+      const owner=db.users.find(u=>u.email===String(pending.email||'').toLowerCase());
+      if(owner)billing.ensureBillingState(owner).pending[id]=pending;
+    }
+    db.billingPerStudioV1=true;dirty=true;
+  }
   return dirty;
 }
 if (ensureAdminAndSecret() && !process.env.DATABASE_URL) save();
@@ -298,7 +317,7 @@ async function syncFromKv(force = false) {
         if (!db.connectSessions || typeof db.connectSessions !== 'object') db.connectSessions = {};
         billing.ensureBillingState(db);
         dbLoadedTs = row.ts;
-      } catch (e) { console.error('parse kv db failed:', e.message); }
+      } catch (e) { kvLoadedOnce = false; throw new Error('stored database is invalid'); }
     }
   }
   if (needFaces) {
@@ -315,15 +334,37 @@ async function syncFromKv(force = false) {
   kvLoadedOnce = true;
 }
 
+// A shared in-process refresh prevents a burst of guest polls from opening
+// hundreds of identical PostgreSQL queries. Do not refresh over a mutation's
+// uncommitted in-memory state; the PostgreSQL advisory lock covers other processes.
+let mutationTail = Promise.resolve(), syncRead = null, pendingMutations = 0;
+async function refreshForRequest() {
+  if (!process.env.DATABASE_URL) return;
+  while (true) {
+    const tail = mutationTail;
+    await tail;
+    if (tail !== mutationTail) continue;
+    if (!syncRead) syncRead = syncFromKv(false).finally(() => { syncRead = null; });
+    return syncRead;
+  }
+}
 async function mutateDb(fn, { saveFaces = false } = {}) {
   if (kvStore) {
-    return kvStore.withLock(async () => {
-      await syncFromKv(true);
-      const res = await fn();
-      await flushDb();
-      if (saveFaces) await flushFaces();
-      return res;
-    });
+    if (pendingMutations >= 128) throw new HE(503, 'server busy; please retry');
+    pendingMutations++;
+    const run = async () => {
+      if (syncRead) await syncRead;
+      return kvStore.withLock(async () => {
+        await syncFromKv(true);
+        const res = await fn();
+        await flushDb();
+        if (saveFaces) await flushFaces();
+        return res;
+      });
+    };
+    const task = mutationTail.then(run).catch(e => { kvLoadedOnce = false; throw e; });
+    mutationTail = task.catch(() => {});
+    try { return await task; } finally { pendingMutations--; }
   }
   const res = await fn();
   if (IS_VERCEL) {
@@ -348,19 +389,15 @@ async function commitDbAndFaces({ dbChanged = true, facesChanged = false } = {})
 
 /* ---------- helpers ---------- */
 class HE extends Error { constructor(c, m, extra) { super(m); this.c = c; if (extra && typeof extra === 'object') Object.assign(this, extra); } }
-/* Entitlements are per studio when the account has a permanent plan grant.
-   Accounts without a grant keep using the deployment-wide subscription. */
+// Each studio owns its own subscription, pending checkouts and history.
+const billingAccount = uid => (uid && (db.users||[]).find(u=>u.id===uid)) || {};
 const getPlanEnt = uid => {
-  const u = uid ? (db.users || []).find(x => x.id === uid) : null;
-  const tier = u && (u.planOverride === 'pro' || u.planOverride === 'studio') ? u.planOverride : '';
-  if (tier) {
-    const grant = { billing: { plan: tier, status: 'active', cycle: 'monthly', currentEnd: 0, subscriptionId: '', history: [], razorpayPlans: {}, pending: {} } };
-    const ent = billing.getEntitlements(grant, { isVercel: IS_VERCEL, hasS3: !!s3Store });
-    ent.planOverride = true;
-    if (ent.subscription) ent.subscription.planOverride = true;
-    return ent;
-  }
-  return billing.getEntitlements(db, { isVercel: IS_VERCEL, hasS3: !!s3Store });
+  const u = billingAccount(uid);
+  const tier = u.planOverride==='pro'||u.planOverride==='studio'?u.planOverride:'';
+  const account=tier?{billing:{plan:tier,status:'active',cycle:'monthly',currentEnd:0,history:[]}}:u;
+  const ent=billing.getEntitlements(account,{isVercel:IS_VERCEL,hasS3:!!s3Store});
+  if(tier){ent.planOverride=true;ent.subscription.planOverride=true;}
+  return ent;
 };
 const planErr = (msg, requiredPlan, currentPlan) => new HE(403, msg, { code: 'PLAN_UPGRADE_REQUIRED', requiredPlan, currentPlan });
 const rzpClient = () => billing.createRazorpayClient({
@@ -380,7 +417,15 @@ const send = (res, code, obj, h) => {
   res.writeHead(code, hd);
   res.end(b);
 };
+let activeBodyBytes = 0;
+const BODY_BUDGET = 96 * 1024 * 1024;
 const body = (req, max) => new Promise((ok, no) => {
+  if (activeBodyBytes + max > BODY_BUDGET) { req.resume(); return no(new HE(503, 'server busy; retry shortly')); }
+  activeBodyBytes += max;
+  let released = false;
+  const release = () => { if (!released) { released = true; activeBodyBytes -= max; } };
+  req.once('end', release); req.once('close', release); req.once('error', release);
+  req.once('aborted', () => { release(); no(new HE(400, 'upload interrupted')); });
   let n = 0, big = false; const a = [];
   req.on('data', c => { n += c.length; if (n > max) { big = true; a.length = 0; } else if (!big) a.push(c); });
   req.on('end', () => big ? no(new HE(413, 'file too large')) : ok(Buffer.concat(a)));
@@ -503,6 +548,8 @@ const bearerOf = req => {
   if (!m) return null;
   const h = sha(m[1]), t = (db.tokens || []).find(x => x.h === h);
   if (!t) return null;
+  const allowed=(db.tokens||[]).filter(x=>(x.uid||'')===(t.uid||'')).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens);
+  if(!allowed.some(x=>x.id===t.id))return null;
   if (!t.used || now() - t.used > 60e3) { t.used = now(); save(); }
   return { scope: 'upload', email: (t.email || (db.admin && db.admin.email) || ''), uid: t.uid || '', tid: t.id };
 };
@@ -510,8 +557,8 @@ const bearerOf = req => {
 const adminOf = req => {
   const key = req.headers['x-admin-key'];
   if (key && ((ENV_ADMIN_PW && key === ENV_ADMIN_PW) || (process.env.ADMIN_KEY && key === process.env.ADMIN_KEY))) {
-    const u = db.users.find(x => x.email === ((db.admin && db.admin.email) || ENV_ADMIN_EMAIL || 'admin'));
-    return { email: (db.admin && db.admin.email) || ENV_ADMIN_EMAIL || 'admin', uid: u ? u.id : '', scope: 'all' };
+    const u = db.users.find(x => x.email === ENV_ADMIN_EMAIL) || db.users[0];
+    return u ? { email:u.email, uid:u.id, scope:'all' } : null;
   }
   const cks = (req.headers.cookie || '').split(/;\s*/);
   for (const c of cks) {
@@ -598,7 +645,12 @@ const getUserSettings = (uid) => {
   const u = getUser(uid);
   return (u && u.settings) || { base: '', warn: true };
 };
-const pp = p => ({ id: p.id, eid: p.eid, src: p.src || '', name: p.name, size: p.size, priv: p.priv, blocked: p.blocked, faces: p.faces, thumb: p.t, web: p.w, created: p.created });
+const pp = p => ({ storage:p.storage||'legacy', id: p.id, eid: p.eid, src: p.src || '', name: p.name, size: p.size, priv: p.priv, blocked: p.blocked, faces: p.faces, thumb: p.t, web: p.w, created: p.created, fn: p.fn || '' });
+const normFns = v => Array.isArray(v) ? [...new Set(v.slice(0, 20).map(x => clean(x, 40)).filter(Boolean))] : [];
+const fnOf = (ev, v) => {
+  const f = clean(v, 40);
+  return f && ev && Array.isArray(ev.fns) && ev.fns.includes(f) ? f : '';
+};
 function mimeOf(b) {
   if (b.length > 12) {
     if (b[0] === 0xFF && b[1] === 0xD8) return 'image/jpeg';
@@ -607,11 +659,11 @@ function mimeOf(b) {
   }
   return null;
 }
-const rmFiles = id => {
+const rmFiles = (id, storage=db.photos.find(p=>p.id===id)?.storage) => {
   ['', '.t', '.w'].forEach(x => {
     try { fs.unlinkSync(path.join(PH, id + x)); } catch (e) { /* already gone */ }
-    if (s3Store) s3Store.del(id + x).catch(() => {});
-    if (kvStore) kvStore.delBlob(id + x).catch(() => {});
+    if (storage!=='local' && s3Store) s3Store.del(id + x).catch(() => {});
+    if (!storage && kvStore) kvStore.delBlob(id + x).catch(() => {});
   });
 };
 
@@ -640,6 +692,7 @@ function checkRetention() {
   if (changed) { reindex(); save(); saveFacesSoon(); }
 }
 if (!IS_VERCEL) setInterval(checkRetention, 3600e3).unref();
+if (!IS_VERCEL) setInterval(pruneConnectSessions, 3600e3).unref();
 
 /* ---------- router ---------- */
 const R = [];
@@ -661,8 +714,9 @@ route('GET', '/api/health', {}, c => {
     pg: !!kvStore || !!process.env.DATABASE_URL,
     pgConnected: !!kvStore,
     dbOk: !c.kvErr,
-    dbError: c.kvErr ? (c.kvErr.message || 'database unavailable') : null,
+    dbError: c.kvErr ? 'database unavailable' : null,
     s3: !!s3Store,
+    photoStorage: ent.features.r2FullRes && s3Store ? 'shared' : IS_VERCEL ? 'unavailable' : 'local',
     analytics: true,
     plan: ent.plan,
     features: ent.features,
@@ -797,7 +851,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
         date: clean(b.date, 20),
         venue: clean(b.venue, 80),
         multi,
-        fns: multi && Array.isArray(b.fns) ? b.fns.slice(0, 20).map(x => clean(x, 40)).filter(Boolean) : [],
+        fns: multi ? normFns(b.fns) : [],
         status: 'Draft',
         token: rid(12),
         revoked: false,
@@ -833,6 +887,13 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
         ev.status = b.status;
       }
       if (b.name !== undefined) ev.name = clean(b.name, 80) || ev.name;
+      if (b.multi !== undefined || b.fns !== undefined) {
+        ev.multi = b.multi !== undefined ? !!b.multi : !!ev.multi;
+        ev.fns = ev.multi ? normFns(b.fns !== undefined ? b.fns : ev.fns) : [];
+        const keep = new Set(ev.fns);
+        db.photos.filter(p => p.eid === ev.id).forEach(p => { if (p.fn && !keep.has(p.fn)) p.fn = ''; });
+        touch(ev.id);
+      }
       return ev;
     });
     send(c.res, 200, { event: evPub(e, getBaseUrl(c.req, c.s && c.s.uid)) });
@@ -1019,7 +1080,8 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
   if (!s3Store || !ent.features.r2FullRes) return send(c.res, 200, { direct: false, r2PlanRequired: true });
   const photoId = 'p_' + rid(8);
   const uploadUrl = s3Store.presignPut(photoId, { expires: 300 });
-  send(c.res, 200, { direct: true, photoId, uploadUrl });
+  const uploadTicket=signTok({scope:'photo_upload',id:photoId,eid:e.id,uid:c.s.uid||'',hash,size,exp:now()+10*60e3});
+  send(c.res, 200, { direct: true, photoId, uploadUrl, uploadTicket });
 });
 route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 2e4);
@@ -1030,20 +1092,34 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
   if (!/^p_[a-f0-9]{16}$/.test(id)) throw new HE(400, 'invalid photoId');
   const entNow = getPlanEnt(c.s && c.s.uid);
   if (!hash || size <= 0 || size > entNow.features.maxUploadBytes) throw new HE(400, 'invalid metadata or size exceeds plan limit');
+  const ticket=verifyTok(b.uploadTicket);
+  if(!ticket||ticket.scope!=='photo_upload'||ticket.id!==id||ticket.eid!==c.p.id||ticket.uid!==(c.s.uid||'')||ticket.hash!==hash||ticket.size!==size||ticket.exp<now())throw new HE(403,'Invalid or expired upload receipt. Start the upload again.');
+  if(!entNow.features.r2FullRes)throw planErr('Shared photo storage requires Pro or Studio.','pro',entNow.plan);
+  if(!s3Store)throw new HE(503,'Shared photo storage is not configured');
+  let obj;
+  try{obj=await s3Store.open(id)}catch(e){throw new HE(503,'Could not verify uploaded photo. Retry shortly.')}
+  if(!obj)throw new HE(503,'Uploaded photo is missing; start transfer again.');
+  const digest=crypto.createHash('sha256');let received=0,head=Buffer.alloc(0);
+  try{
+    for await(const chunk of obj.stream){received+=chunk.length;if(received>size)throw Error('size mismatch');digest.update(chunk);if(head.length<16)head=Buffer.concat([head,chunk.subarray(0,16-head.length)]);}
+  }catch(e){obj.stream.destroy();throw new HE(422,'Uploaded photo could not be verified; start transfer again.')}
+  if(received!==size||digest.digest('hex')!==hash||mimeOf(head)!==mt)throw new HE(422,'Uploaded photo content does not match; start transfer again.');
   const out = await mutateDb(() => {
     const e = getEv(c.p.id);
     if (!e) throw new HE(404, 'no such event');
     if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
     const ent = getPlanEnt(c.s && c.s.uid);
     /* R2/S3 full-res storage is available only to Pro and Studio plans */
-    if (!ent.features.r2FullRes && s3Store) throw planErr('Cloudflare R2 / S3 full-res storage requires the Pro or Studio plan.', 'pro', ent.plan);
+    if (!ent.features.r2FullRes) throw planErr('Cloudflare R2 / S3 full-res storage requires the Pro or Studio plan.', 'pro', ent.plan);
+    if (!s3Store) throw new HE(503,'Shared photo storage is not configured');
     const dup = db.photos.find(p => p.eid === e.id && p.hash === hash);
     if (dup) return { dup };
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached. Upgrade your plan for more.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
-    const p = { id, eid: e.id, name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), created: now() };
+    const p = { id, eid: e.id, storage:'s3', name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), fn: fnOf(e, b.fn), created: now() };
     db.photos.push(p);
+    recordCameraReceipt(c, p);
     return { p, e };
   });
   if (out.dup) return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
@@ -1055,35 +1131,51 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   if (!e) throw new HE(404, 'no such event');
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
   const ent0 = getPlanEnt(c.s && c.s.uid);
-  if (ent0.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent0.features.maxPhotosPerEvent) {
-    throw planErr(`Photo limit (${ent0.features.maxPhotosPerEvent} per event on ${ent0.spec.name}) reached. Upgrade your plan for more.`, ent0.plan === 'free' ? 'pro' : 'studio', ent0.plan);
-  }
+  const storage=ent0.features.r2FullRes && s3Store ? 's3' : 'local';
+  if(IS_VERCEL && storage==='local') throw new HE(503,'Photo storage is not available on this hosted server. Use the laptop uploader or configure shared R2/S3 on a paid plan.');
   const buf = await body(c.req, ent0.effectiveMaxUploadBytes), mt = mimeOf(buf);
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
   const existingDup = db.photos.find(p => p.eid === e.id && p.hash === hash);
-  if (existingDup) return send(c.res, 409, { error: 'duplicate', id: existingDup.id });
+  if (existingDup) {
+    // Confirm an identical JPEG arriving via the second transfer path
+    // using its received bytes; retain just one photo in the gallery.
+    if(c.req.headers['x-connect-session']){
+      await mutateDb(()=>{
+        const dup=db.photos.find(p=>p.eid===e.id && p.hash===hash);
+        if(!dup)throw new HE(503,'Photo changed; retry transfer.');
+        recordCameraReceipt(c,dup,c.req.headers['x-source']);
+      });
+    }
+    return send(c.res,409,{error:'duplicate',id:existingDup.id});
+  }
+  if (ent0.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === e.id).length >= ent0.features.maxPhotosPerEvent) {
+    throw planErr(`Photo limit (${ent0.features.maxPhotosPerEvent} per event on ${ent0.spec.name}) reached. Upgrade your plan for more.`, ent0.plan === 'free' ? 'pro' : 'studio', ent0.plan);
+  }
+
   let nm = 'photo';
   try { nm = decodeURIComponent(c.req.headers['x-filename'] || 'photo'); } catch (er) { /* keep default */ }
+  let fnHdr = '';
+  try { fnHdr = decodeURIComponent(String(c.req.headers['x-function'] || '')); } catch (er) { /* ignore bad header */ }
   const id = 'p_' + rid(8);
-  if (s3Store) await s3Store.put(id, buf);
-  else if (kvStore && IS_VERCEL) await kvStore.putBlob(id, buf);
-  if (!IS_VERCEL || (!s3Store && !kvStore)) await fs.promises.writeFile(path.join(PH, id), buf);
+  if (storage==='s3') await s3Store.put(id, buf);
+  else await fs.promises.writeFile(path.join(PH, id), buf);
   const out = await mutateDb(() => {
     const evNow = getEv(c.p.id);
     if (!evNow) throw new HE(404, 'no such event');
     const ent = getPlanEnt(c.s && c.s.uid);
     const dup = db.photos.find(p => p.eid === evNow.id && p.hash === hash);
-    if (dup) return { dup };
+    if (dup) { recordCameraReceipt(c,dup,c.req.headers['x-source']); return { dup }; }
     if (ent.features.maxPhotosPerEvent !== null && db.photos.filter(p => p.eid === evNow.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
-    const p = { id, eid: evNow.id, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), created: now() };
+    const p = { id, eid: evNow.id, storage, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), fn: fnOf(evNow, fnHdr), created: now() };
     db.photos.push(p);
+    recordCameraReceipt(c, p);
     return { p, e: evNow };
   });
   if (out.dup) {
-    rmFiles(id);
+    rmFiles(id,storage);
     return send(c.res, 409, { error: 'duplicate', id: out.dup.id });
   }
   broadcastFlow({ type: 'uploaded', eid: out.e.id, photo: out.p.name, size: buf.length, message: `${out.p.name} received from camera` });
@@ -1140,9 +1232,10 @@ for (const k of ['thumb', 'web']) route('POST', '/api/photos/:pid/' + k, { auth:
   const buf = await body(c.req, k === 'thumb' ? 1e6 : 8e6);
   if (mimeOf(buf) !== 'image/jpeg') throw new HE(415, 'JPEG only');
   const suf = (k === 'thumb' ? '.t' : '.w');
-  if (s3Store) await s3Store.put(p0.id + suf, buf);
-  else if (kvStore && IS_VERCEL) await kvStore.putBlob(p0.id + suf, buf);
-  if (!IS_VERCEL || (!s3Store && !kvStore)) await fs.promises.writeFile(path.join(PH, p0.id + suf), buf);
+  const cloud=p0.storage==='s3'||(!p0.storage && !fs.existsSync(path.join(PH,p0.id)) && getPlanEnt(c.s.uid).features.r2FullRes && !!s3Store);
+  if(cloud){if(!s3Store)throw new HE(503,'Shared photo storage is unavailable');await s3Store.put(p0.id+suf,buf);}
+  else if(IS_VERCEL)throw new HE(503,'Photo is stored on the laptop. Generate previews there.');
+  else await fs.promises.writeFile(path.join(PH,p0.id+suf),buf);
   await mutateDb(() => {
     const p = getPh(c.p.pid);
     if (!p) throw new HE(404, 'no such photo');
@@ -1180,6 +1273,7 @@ route('PATCH', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
     const evT = getEv(target.eid);
     if (!evT || (evT.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this photo');
     if (b.priv !== undefined) { target.priv = !!b.priv; touch(target.eid); }
+    if (b.fn !== undefined) { target.fn = fnOf(evT, b.fn); touch(target.eid); }
     return target;
   });
   send(c.res, 200, { photo: pp(p) });
@@ -1214,6 +1308,7 @@ async function servePhoto(c, p, k, name, dl, quality) {
     fs.createReadStream(fp).pipe(c.res);
     return;
   }
+  if(p.storage==='local')throw new HE(404,'Photo is stored on the photographer’s laptop and unavailable on this server');
   if (s3Store) {
     if (IS_VERCEL && (k === 'file' || dl)) {
       const url = s3Store.presignGet(f, { expires: 300, disposition: safeDisp, contentType: mt });
@@ -1412,7 +1507,6 @@ route('POST', '/api/leads', {}, async c => {
 /* ---------- Razorpay Subscriptions & Entitlements ---------- */
 route('GET', '/api/billing/status', {}, c => {
   /* Auto-expire check: downgrade to Free if subscription has lapsed */
-  billing.checkAndExpireSubscription(db);
   const ent = getPlanEnt(c.s && c.s.uid);
   const rzp = rzpClient();
   const isAdmin = !!(c.s && c.s.scope === 'all');
@@ -1451,6 +1545,11 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   if (me && (me.planOverride === 'pro' || me.planOverride === 'studio')) {
     throw new HE(400, `This account already has a permanent ${me.planOverride === 'pro' ? 'Pro' : 'Studio'} plan.`);
   }
+  const own=billing.ensureBillingState(billingAccount(c.s.uid));
+  if(own.previousCancellationPending)throw new HE(409,'Resolve the previous subscription cancellation with Refresh Billing before subscribing again.');
+  const effective=getPlanEnt(c.s.uid).plan;
+  if(effective===tier)throw new HE(409,'This plan is already active. Manage your current subscription instead.');
+  if(billing.PLAN_ORDER[effective]>billing.PLAN_ORDER[tier])throw new HE(409,'Cancel your current plan and wait until its paid period ends before purchasing a lower plan.');
   const name = clean(b.name || (getUserSettings(c.s.uid || '').name) || 'BlueFlame Studio', 80) || 'BlueFlame Studio';
   const email = clean(b.email || c.s.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid work email address');
@@ -1485,7 +1584,7 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   }
 
   await mutateDb(() => {
-    const st = billing.ensureBillingState(db);
+    const st = billing.ensureBillingState(billingAccount(c.s.uid));
     st.pending[sub.id] = { tier, cycle, razorpayPlanId: sub.plan_id || rzpPlanId, name, email, createdAt: now() };
     const keys = Object.keys(st.pending);
     while (keys.length > 25) delete st.pending[keys.shift()];
@@ -1509,65 +1608,31 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
 });
 
 route('POST', '/api/billing/verify', { auth: 1, adminOnly: 1 }, async c => {
-  const b = await jbody(c.req, 2e4);
-  const paymentId = clean(b.razorpay_payment_id, 80);
-  const subscriptionId = clean(b.razorpay_subscription_id, 80);
-  const signature = clean(b.razorpay_signature, 200);
-  const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
-  if (!paymentId || !subscriptionId || !signature) throw new HE(400, 'Missing Razorpay payment confirmation fields');
-  if (!billing.verifyCheckoutSignature({ paymentId, subscriptionId, signature, keySecret })) {
-    throw new HE(400, 'Invalid Razorpay signature. Payment verification failed.');
-  }
-
-  /* Auto-expire check before processing renewal */
-  billing.checkAndExpireSubscription(db);
-
-  const rzp = rzpClient();
-  let remoteSub = null;
-  if (rzp.configured) {
-    remoteSub = await rzp.fetchSubscription(subscriptionId).catch(() => null);
-  }
-
-  let oldSubToCancel = '';
-  const summary = await mutateDb(() => {
-    const st = billing.ensureBillingState(db);
-    const pend = st.pending[subscriptionId] || {};
-    const tier = ['pro', 'studio'].includes(b.plan) ? b.plan : (['pro', 'studio'].includes(pend.tier) ? pend.tier : st.plan);
-    const cycle = b.cycle === 'annual' || pend.cycle === 'annual' ? 'annual' : 'monthly';
-    if (!['pro', 'studio'].includes(tier)) throw new HE(400, 'Could not determine subscription plan');
-
-    if (st.subscriptionId && st.subscriptionId !== subscriptionId && ['active', 'authenticated'].includes(st.status)) {
-      oldSubToCancel = st.subscriptionId;
-    }
-
-    const effectiveRemote = remoteSub && ['active', 'authenticated', 'charged'].includes(remoteSub.status)
-      ? remoteSub
-      : { ...(remoteSub || {}), id: subscriptionId, status: 'active' };
-    billing.applyRemoteSubscription(st, effectiveRemote, {
-      tier,
-      cycle,
-      razorpayPlanId: pend.razorpayPlanId || st.razorpayPlanId,
-      paymentId,
-      name: clean(b.name || pend.name, 80),
-      email: clean(b.email || pend.email, 120)
-    });
+  const b=await jbody(c.req,2e4);
+  const paymentId=clean(b.razorpay_payment_id,80),subscriptionId=clean(b.razorpay_subscription_id,80);
+  if(!billing.verifyCheckoutSignature({paymentId,subscriptionId,signature:clean(b.razorpay_signature,200),keySecret:process.env.RAZORPAY_KEY_SECRET||''}))throw new HE(400,'Invalid Razorpay signature.');
+  const own=billing.ensureBillingState(billingAccount(c.s.uid));
+  if(own.subscriptionId===subscriptionId && billing.getEffectiveTier(billingAccount(c.s.uid))!=='free')return send(c.res,200,{ok:true,billing:billing.publicBillingSummary(billingAccount(c.s.uid)),entitlements:getPlanEnt(c.s.uid)});
+  if(!own.pending[subscriptionId])throw new HE(403,'This checkout does not belong to your studio.');
+  const rzp=rzpClient();
+  let remote;try{remote=await rzp.fetchSubscription(subscriptionId)}catch(e){throw new HE(503,'Payment provider unavailable. Check your subscription status before retrying.')}
+  const pending=own.pending[subscriptionId];
+  if(remote.id!==subscriptionId||remote.plan_id!==pending.razorpayPlanId)throw new HE(409,'Subscription does not match the selected plan.');
+  if(remote.status!=='active'||!Number.isFinite(Number(remote.current_end))||Number(remote.current_end)*1000<=now())throw new HE(409,'Payment is not active yet. Wait for confirmation and check billing status.');
+  let oldSubToCancel='';
+  const summary=await mutateDb(()=>{
+    const account=billingAccount(c.s.uid),st=billing.ensureBillingState(account),pend=st.pending[subscriptionId];
+    if(st.subscriptionId===subscriptionId && billing.getEffectiveTier(account)!=='free')return billing.publicBillingSummary(account);
+    if(!pend||pend.razorpayPlanId!==remote.plan_id)throw new HE(403,'Checkout no longer belongs to your studio.');
+    if(st.subscriptionId&&st.subscriptionId!==subscriptionId&&['active','authenticated'].includes(st.status))oldSubToCancel=st.subscriptionId;
+    billing.applyRemoteSubscription(st,remote,{tier:pend.tier,cycle:pend.cycle,razorpayPlanId:pend.razorpayPlanId,paymentId,name:pend.name,email:pend.email});
     delete st.pending[subscriptionId];
-    billing.recordBillingHistory(st, {
-      event: 'checkout_verified',
-      plan: st.plan,
-      cycle: st.cycle,
-      subscriptionId,
-      paymentId,
-      status: st.status
-    });
-    return billing.publicBillingSummary(db);
+    billing.recordBillingHistory(st,{event:'checkout_verified',plan:st.plan,cycle:st.cycle,subscriptionId,paymentId,status:st.status});
+    return billing.publicBillingSummary(account);
   });
-
-  if (oldSubToCancel && rzp.configured) {
-    await rzp.cancelSubscription(oldSubToCancel, { atCycleEnd: false }).catch(() => {});
-  }
-
-  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
+  let previousCancellationPending=false;
+  if(oldSubToCancel){try{await rzp.cancelSubscription(oldSubToCancel,{atCycleEnd:false})}catch(e){previousCancellationPending=true;await mutateDb(()=>{const st=billing.ensureBillingState(billingAccount(c.s.uid));st.previousCancellationPending=oldSubToCancel;});}}
+  send(c.res,200,{ok:true,billing:summary,entitlements:getPlanEnt(c.s.uid),previousCancellationPending});
 });
 
 route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
@@ -1577,13 +1642,14 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
   }
   const b = await jbody(c.req, 1e4);
   const immediate = !!b.immediate;
-  const st0 = billing.ensureBillingState(db);
-  billing.checkAndExpireSubscription(st0);
+  const st0 = billing.ensureBillingState(billingAccount(c.s.uid));
+  billing.checkAndExpireSubscription(billingAccount(c.s.uid));
   const subId = st0.subscriptionId;
   if (!subId) throw new HE(400, 'No active Razorpay subscription to cancel');
 
   const rzp = rzpClient();
   let remoteSub = null;
+  if(!rzp.configured)throw new HE(503,'Payment provider is not configured; cancellation could not be confirmed.');
   if (rzp.configured) {
     try {
       remoteSub = await rzp.cancelSubscription(subId, { atCycleEnd: !immediate });
@@ -1595,7 +1661,8 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
   }
 
   const summary = await mutateDb(() => {
-    const st = billing.ensureBillingState(db);
+    const st = billing.ensureBillingState(billingAccount(c.s.uid));
+    if(st.subscriptionId!==subId)throw new HE(409,'Subscription changed; refresh and retry.');
     st.status = 'cancelled';
     if (immediate) {
       st.plan = 'free';
@@ -1614,23 +1681,29 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
       subscriptionId: subId,
       status: st.status
     });
-    return billing.publicBillingSummary(db);
+    return billing.publicBillingSummary(billingAccount(c.s.uid));
   });
 
   send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
 });
 
 route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
-  const st0 = billing.ensureBillingState(db);
-  if (!st0.subscriptionId) return send(c.res, 200, { ok: true, billing: billing.publicBillingSummary(db), entitlements: getPlanEnt(c.s && c.s.uid) });
+  const st0 = billing.ensureBillingState(billingAccount(c.s.uid));
+  if (!st0.subscriptionId) return send(c.res, 200, { ok: true, billing: billing.publicBillingSummary(billingAccount(c.s.uid)), entitlements: getPlanEnt(c.s && c.s.uid) });
   const rzp = rzpClient();
   if (!rzp.configured) throw new HE(503, 'Razorpay keys are not configured');
+  if(st0.previousCancellationPending){
+    const old=st0.previousCancellationPending;
+    try{await rzp.cancelSubscription(old,{atCycleEnd:false});}catch(e){if(!/already cancelled/i.test(e.message||''))throw new HE(502,'Previous subscription cancellation is still unconfirmed. Retry Refresh Billing or contact support.');}
+    await mutateDb(()=>{const st=billing.ensureBillingState(billingAccount(c.s.uid));if(st.previousCancellationPending===old)delete st.previousCancellationPending;});
+  }
   const remoteSub = await rzp.fetchSubscription(st0.subscriptionId);
   const summary = await mutateDb(() => {
-    const st = billing.ensureBillingState(db);
-    billing.checkAndExpireSubscription(st);
+    const st = billing.ensureBillingState(billingAccount(c.s.uid));
+    billing.checkAndExpireSubscription(billingAccount(c.s.uid));
+    if(st.subscriptionId!==remoteSub.id)throw new HE(409,'Subscription changed; refresh and retry.');
     billing.applyRemoteSubscription(st, remoteSub, { tier: st.plan, cycle: st.cycle });
-    return billing.publicBillingSummary(db);
+    return billing.publicBillingSummary(billingAccount(c.s.uid));
   });
   send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
 });
@@ -1647,64 +1720,40 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
   const evt = String(payload.event || '');
   const sub = payload.payload && payload.payload.subscription && payload.payload.subscription.entity;
   const pay = payload.payload && payload.payload.payment && payload.payload.payment.entity;
-  if (sub && sub.id) {
-    await mutateDb(() => {
-      const st = billing.ensureBillingState(db);
-      const pend = st.pending[sub.id] || {};
-
-      /* --- Auto-pay renewal: subscription.charged extends the expiry --- */
-      if (evt === 'subscription.charged' && pay && pay.id) {
-        const cycle = (pend && pend.cycle) || st.cycle || 'monthly';
-        const extendMs = cycle === 'annual' ? 365 : 30;
-        const now = Date.now();
-        const baseEnd = st.currentEnd && st.currentEnd > now ? st.currentEnd : now;
-        st.currentEnd = baseEnd + extendMs * 86400e3;
-        st.status = 'active';
-        st.cancelAtCycleEnd = false;
-        st.updatedAt = now;
-        st.paymentId = pay.id;
-        billing.recordBillingHistory(st, {
-          event: 'subscription_renewed',
-          plan: st.plan,
-          cycle: cycle,
-          subscriptionId: sub.id,
-          paymentId: pay.id,
-          status: 'active'
-        });
-        delete st.pending[sub.id];
-        send(c.res, 200, { ok: true });
-        return;
-      }
-
-      /* --- Normal subscription update / activation --- */
-      billing.applyRemoteSubscription(st, sub, {
-        tier: pend.tier,
-        cycle: pend.cycle,
-        paymentId: pay && pay.id
-      });
-      if (['subscription.halted', 'subscription.completed'].includes(evt)) {
-        st.plan = 'free';
-        st.cancelAtCycleEnd = false;
-      }
-      delete st.pending[sub.id];
-      billing.recordBillingHistory(st, {
-        event: evt || 'webhook',
-        plan: st.plan,
-        cycle: st.cycle,
-        subscriptionId: sub.id,
-        paymentId: (pay && pay.id) || '',
-        status: st.status
-      });
+  if(sub&&sub.id){
+    await mutateDb(()=>{
+      const owner=(db.users||[]).find(u=>{const st=billing.ensureBillingState(u);return st.subscriptionId===sub.id||!!st.pending[sub.id]});
+      if(!owner)return;
+      const st=billing.ensureBillingState(owner),pend=st.pending[sub.id];
+      const eventId=clean(c.req.headers['x-razorpay-event-id'],120)||crypto.createHash('sha256').update(rawBuf).digest('hex');
+      st.webhookIds=Array.isArray(st.webhookIds)?st.webhookIds:[];
+      if(st.webhookIds.includes(eventId))return;
+      // A pending checkout cannot displace another paid subscription merely on authentication.
+      if(pend && st.subscriptionId!==sub.id && st.subscriptionId && getPlanEnt(owner.id).plan!=='free')return;
+      if(pend && sub.plan_id && sub.plan_id!==pend.razorpayPlanId)return;
+      if(pend && !['subscription.activated','subscription.charged'].includes(evt))return;
+      const timestamp=Number(payload.created_at)||0;
+      if(timestamp && st.lastWebhookAt && timestamp<st.lastWebhookAt)return;
+      if(sub.id===st.subscriptionId&&['cancelled','halted','completed'].includes(st.status)&&!timestamp&&evt==='subscription.charged')return;
+      billing.applyRemoteSubscription(st,sub,{tier:pend?.tier||st.plan,cycle:pend?.cycle||st.cycle,paymentId:pay?.id});
+      if(['subscription.halted','subscription.completed'].includes(evt)){st.status=evt.split('.')[1];st.cancelAtCycleEnd=false;}
+      if(timestamp)st.lastWebhookAt=timestamp;
+      st.webhookIds.push(eventId);st.webhookIds=st.webhookIds.slice(-100);
+      if(sub.status==='active')delete st.pending[sub.id];
+      billing.recordBillingHistory(st,{event:evt||'webhook',plan:st.plan,cycle:st.cycle,subscriptionId:sub.id,paymentId:pay?.id||'',status:st.status});
     });
   }
-  send(c.res, 200, { ok: true });
+  send(c.res,200,{ok:true});
 });
 
 route('POST', '/api/analytics', {}, async c => {
   if (!rl('ana:' + ip(c.req), 120, 60e3)) return send(c.res, 200, { ok: true });
   const b = await jbody(c.req, 4e3).catch(() => ({}));
-  const evName = clean(b.event || 'pageview', 60);
-  const pth = clean(b.path || '/', 120);
+  const allowedEvents = new Set(['pageview','plan_free','open_plan_modal','plan_submit','plan_success','cta_click','guest_view','guest_match','guest_download']);
+  const evName=allowedEvents.has(b.event)?b.event:'other';
+  const rawPath=String(b.path||'/').split(/[?#]/)[0].replace(/\/+$/, '')||'/';
+  const publicPaths=new Set(['/','/admin','/pricing','/privacy','/terms','/cookies','/support','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/live','/guest','/proof','/guest-event','/proof-event']);
+  const pth=publicPaths.has(rawPath)?rawPath:/^\/(e|live)\//.test(rawPath)?'/guest-event':/^\/(proof|select)\//.test(rawPath)?'/proof-event':'/other';
   const day = new Date().toISOString().slice(0, 10);
   await mutateDb(() => {
     if (!db.analytics || typeof db.analytics !== 'object') db.analytics = {};
@@ -1725,6 +1774,21 @@ const genPairCode = () => {
   for (let i = 0; i < 6; i++) s += A[b[i] % A.length];
   return 'BF-' + s.slice(0, 3) + '-' + s.slice(3);
 };
+function recordCameraReceipt(c, p, sourceOverride) {
+  const sess = db.connectSessions[String(c.req.headers['x-connect-session'] || '')];
+  if (!sess || sess.uid !== (c.s.uid || '') || sess.eventId !== p.eid || sess.created < now() - 7200e3) return;
+  if(sess.method==='sony-both'){
+    const source=String(sourceOverride||p.src||'').toLowerCase();
+    const kind=source==='sony-ftp'?'ftp':source==='sony-usb'?'folder':null;
+    if(!kind)return;
+    sess.receipts=sess.receipts||{};
+    sess.receipts[kind]={photoId:p.id,receivedAt:now()};
+    sess.state=sess.receipts.ftp&&sess.receipts.folder?'photo_received':'partial';
+  }else sess.state = 'photo_received';
+  sess.photoId=p.id;
+  sess.photoUrl = '/api/photos/' + p.id + '/file';
+  sess.receivedAt = now();
+}
 function pruneConnectSessions() {
   const cutoff = now() - 7200e3;
   for (const [k, v] of Object.entries(db.connectSessions || {})) {
@@ -1735,16 +1799,20 @@ route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const id = 'cs_' + rid(6);
   const uid = c.s.uid || '';
-  const host = (c.req.headers.host || 'send.vowlens.local').split(':')[0];
+  const eventId = clean(b.eventId, 32);
+  const event = eventId && getEv(eventId);
+  if (eventId && (!event || (event.ownerId || '') !== uid)) throw new HE(404, 'no such event');
   const sess = await mutateDb(() => {
     pruneConnectSessions();
+    if(Object.values(db.connectSessions).filter(x=>x.uid===uid).length>=320)throw new HE(429,'Too many active setup sessions. Wait for old sessions to expire.');
     const s = {
       id,
       uid,
       pairCode: genPairCode(),
-      address: host,
-      name: 'blueflame',
-      folder: 'event-photos',
+      eventId: eventId || null,
+      address: 'Laptop LAN IPv4 (run ipconfig)',
+      name: 'vowlens',
+      folder: '/',
       brand: clean(b.brand, 32),
       model: clean(b.model, 40),
       method: clean(b.method, 32),
@@ -1757,16 +1825,29 @@ route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   });
   send(c.res, 201, sess);
 });
+// A startup receipt comes from the actual token-authenticated laptop uploader.
+route('POST', '/api/connect/sessions/:id/checkin', { auth: 'u', adminOnly: 1 }, async c => {
+  if(c.s.scope!=='upload')throw new HE(403,'camera uploader token required');
+  const b=await jbody(c.req,1000);
+  await mutateDb(()=>{const s=db.connectSessions?.[c.p.id];if(!s||s.uid!==c.s.uid||s.eventId!==b.eventId||s.created<now()-7200e3)throw new HE(404,'camera session expired or wrong event');s.uploaderAt=now();});
+  send(c.res,200,{ok:true});
+});
+function cameraDiagnostics(s){
+  const e=getEv(s.eventId),p=s.photoId&&db.photos.find(x=>x.id===s.photoId&&x.eid===s.eventId);
+  return {server:true,event:!!e,uploaderAt:s.uploaderAt||0,transfer:s.state==='photo_received',processing:!!(p&&p.t&&p.w&&Array.isArray(p.faces)),eventLive:!!(e&&e.status==='Live'&&!e.revoked),eligible:!!(p&&!p.priv&&!p.blocked&&Array.isArray(p.faces)&&p.faces.length),storage:p?.storage||null};
+}
 route('GET', '/api/connect/sessions/:id', { auth: 1, adminOnly: 1 }, c => {
   const uid = c.s.uid || '';
   const s = db.connectSessions && db.connectSessions[c.p.id];
-  if (!s || (s.uid || '') !== uid) throw new HE(404, 'no such session');
-  send(c.res, 200, { id: s.id, state: s.state, photoUrl: s.photoUrl });
+  if (!s || (s.uid || '') !== uid || s.created < now() - 7200e3) throw new HE(404, 'camera session expired or not found');
+  const missing=s.state==='photo_received'&&s.photoId&&!db.photos.some(p=>p.id===s.photoId&&p.eid===s.eventId);
+  const diagnostics=cameraDiagnostics(s);if(missing)diagnostics.transfer=false;
+  send(c.res, 200, { id: s.id, state: missing?'waiting':s.state, photoUrl: missing?null:s.photoUrl, receipts:missing?{}:s.receipts||{}, diagnostics, expiresAt:s.created+7200e3 });
 });
 route('GET', '/api/connect/sessions/:id/stream', { auth: 1, adminOnly: 1 }, c => {
   const uid = c.s.uid || '';
   const s = db.connectSessions && db.connectSessions[c.p.id];
-  if (!s || (s.uid || '') !== uid) throw new HE(404, 'no such session');
+  if (!s || (s.uid || '') !== uid || s.created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
   c.res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache, no-transform',
@@ -1792,45 +1873,58 @@ route('POST', '/api/connect/sessions/:id/simulate', { auth: 1, adminOnly: 1 }, a
   const uid = c.s.uid || '';
   const s = await mutateDb(() => {
     const sess = db.connectSessions && db.connectSessions[c.p.id];
-    if (!sess || (sess.uid || '') !== uid) throw new HE(404, 'no such session');
-    const recent = db.photos.slice().reverse().find(p => p.t);
-    sess.state = 'photo_received';
+    if (!sess || (sess.uid || '') !== uid || sess.created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
+    const recent = db.photos.slice().reverse().find(p => p.t && p.eid === sess.eventId);
+    if (sess.state === 'photo_received' || sess.state === 'partial') return sess;
+    sess.state = 'simulated';
     sess.photoUrl = recent ? `/api/photos/${recent.id}/thumb` : 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300"><rect width="400" height="300" fill="%232b274c"/><text x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" fill="%23b6abf5" font-family="sans-serif" font-size="20">Test Photo Received %E2%9C%93</text></svg>';
     return sess;
   });
   pushConnectClients(s.id, { state: s.state, photoUrl: s.photoUrl });
   send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl });
 });
-route('POST', '/api/connect/sessions/:id/photo', { adminOnly: 1 }, async c => {
+route('POST', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '';
-  if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid) throw new HE(404, 'no such session');
+  if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid || db.connectSessions[c.p.id].created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
+  if (['photo_received','partial'].includes(db.connectSessions[c.p.id].state)) throw new HE(409,'A real camera receipt already exists; simulated photos cannot replace it.');
   const buf = await body(c.req, 25e6);
   const mt = mimeOf(buf);
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
-  const fname = 'test_' + c.p.id + '.jpg';
-  if (s3Store) await s3Store.put(fname, buf);
-  else if (kvStore && IS_VERCEL) await kvStore.putBlob(fname, buf);
-  if (!IS_VERCEL || (!s3Store && !kvStore)) await fs.promises.writeFile(path.join(PH, fname), buf);
+  const ts = now();
+  const fname = 'connect_' + c.p.id + '_' + ts + '.jpg';
+  if (s3Store && getPlanEnt(uid).features.r2FullRes) await s3Store.put(fname, buf);
+  else if(IS_VERCEL) throw new HE(503,'Demo photos require storage on the laptop or configured paid shared storage.');
+  else await fs.promises.writeFile(path.join(PH, fname), buf);
   const s = await mutateDb(() => {
     const sess = db.connectSessions && db.connectSessions[c.p.id];
-    if (!sess) throw new HE(404, 'no such session');
-    sess.state = 'photo_received';
-    sess.photoUrl = `/api/connect/sessions/${sess.id}/photo`;
+    if (!sess || sess.uid !== uid || sess.created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
+    if (['photo_received','partial'].includes(sess.state)) throw new HE(409,'A real camera receipt already exists; simulated photos cannot replace it.');
+    sess.state = 'simulated';
+    sess.photoUrl = `/api/connect/sessions/${sess.id}/photo?ts=${ts}`;
+    sess.photos = sess.photos || [];
+    sess.photos.push({ id: fname, url: sess.photoUrl, size: buf.length, mime: mt, receivedAt: ts });
+    if (sess.photos.length > 50) sess.photos = sess.photos.slice(-50);
     return sess;
   });
-  pushConnectClients(s.id, { state: s.state, photoUrl: s.photoUrl });
-  send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl });
+  pushConnectClients(s.id, { state: s.state, photoUrl: s.photoUrl, photos: s.photos });
+  send(c.res, 200, { ok: true, state: s.state, photoUrl: s.photoUrl, photoId: fname });
 });
 route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '';
-  if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid) throw new HE(404, 'no such session');
-  const fname = 'test_' + c.p.id + '.jpg';
+  if (!db.connectSessions || !db.connectSessions[c.p.id] || (db.connectSessions[c.p.id].uid || '') !== uid || db.connectSessions[c.p.id].created < now()-7200e3) throw new HE(404, 'camera session expired or not found');
+  const sess = db.connectSessions[c.p.id];
+  const ts = c.q.get('ts');
+  if (ts && !/^\d{13}$/.test(ts)) throw new HE(400, 'invalid timestamp');
+  const fname = ts ? `connect_${c.p.id}_${ts}.jpg` : (sess.photos && sess.photos[sess.photos.length - 1] ? sess.photos[sess.photos.length - 1].id : `test_${c.p.id}.jpg`);
+  if (!(sess.photos || []).some(p => p.id === fname)) throw new HE(404, 'no such test photo');
+  /* local disk */
   const fp = path.join(PH, fname);
   if (fs.existsSync(fp)) {
     c.res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-cache', ...SEC });
     fs.createReadStream(fp).pipe(c.res);
     return;
   }
+  /* S3 / R2 */
   if (s3Store) {
     const obj = await s3Store.open(fname).catch(() => null);
     if (obj && obj.stream) {
@@ -1839,6 +1933,7 @@ route('GET', '/api/connect/sessions/:id/photo', { auth: 1, adminOnly: 1 }, async
       return;
     }
   }
+  /* Vercel KV */
   if (kvStore) {
     const buf = await kvStore.getBlob(fname).catch(() => null);
     if (buf) {
@@ -1868,6 +1963,8 @@ route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
   send(c.res, 200, {
     name: e.guest.name || e.name,
     date: e.guest.date,
+    multi: !!e.multi,
+    fns: (e.multi && Array.isArray(e.fns)) ? e.fns : [],
     contact,
     watermark: !!(e.guest.watermark && ent.features.watermark),
     whiteLabel: !!(ent.features.whiteLabel && (e.guest.whiteLabel || !!(ownerSettings && ownerSettings.whiteLabel))),
@@ -1885,6 +1982,8 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   const b = await jbody(c.req, 5e4), d = b.d;
   if (!Array.isArray(d) || d.length !== 128 || !d.every(Number.isFinite)) throw new HE(400, 'bad face code');
   const TH = ({ strict: .48, balanced: .55, lenient: .62 })[e0.guest.strictness] || .55, T2 = TH * TH;
+  const fns = (e0.multi && Array.isArray(e0.fns)) ? e0.fns : [];
+  const wantFn = fns.includes(clean(b.fn, 40)) ? clean(b.fn, 40) : '';
   const ok = new Map(db.photos.filter(p => p.eid === e0.id && !p.priv && !p.blocked).map(p => [p.id, p])), best = new Map();
   for (const f of FI.get(e0.id) || []) {
     if (!ok.has(f.pid)) continue;
@@ -1892,7 +1991,11 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
     for (let i = 0; i < 128; i++) { const x = fd[i] - d[i]; s += x * x; if (s > T2) break; }
     if (s <= T2 && (!best.has(f.pid) || s < best.get(f.pid))) best.set(f.pid, s);
   }
-  const ids = [...best.entries()].sort((a, b2) => a[1] - b2[1]).slice(0, 300).map(x => x[0]);
+  const allIds = [...best.entries()].sort((a, b2) => a[1] - b2[1]).map(x => x[0]);
+  const ids = (wantFn ? allIds.filter(id => (ok.get(id).fn || '') === wantFn) : allIds).slice(0, 300);
+  const fnCounts = {};
+  for (const fn of fns) fnCounts[fn] = 0;
+  for (const id of allIds) { const p = ok.get(id); if (p && p.fn && fnCounts[p.fn] !== undefined) fnCounts[p.fn]++; }
   const e = await mutateDb(() => {
     const target = guestEv(c);
     target.stats.searches++;
@@ -1901,14 +2004,17 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   });
   broadcastFlow({ type: 'scan', eid: e.id, guest: ip(c.req), message: 'Guest scanned QR and searched face' });
   if (ids.length) broadcastFlow({ type: 'matched', eid: e.id, count: ids.length, message: `${ids.length} photo${ids.length === 1 ? '' : 's'} matched for guest` });
-  if (!ids.length) return send(c.res, 200, { photos: [], rev: e.rev || 0 });
+  if (!ids.length) return send(c.res, 200, { photos: [], rev: e.rev || 0, fn: wantFn, total: allIds.length, fnCounts });
   const k = rid(16), exp = now() + 8 * 3600e3;
   TK.set(k, { t: e.token, ids: new Set(ids), exp });
   if (kvStore) await kvStore.set('tk_' + k, Buffer.from(JSON.stringify({ t: e.token, ids, exp }), 'utf8'));
   send(c.res, 200, {
     k,
     rev: e.rev || 0,
-    photos: ids.map(id => ({ id, name: ok.get(id).name, thumb: `/api/e/${e.token}/p/${id}?k=${k}&s=t`, view: `/api/e/${e.token}/p/${id}?k=${k}&s=w`, full: `/api/e/${e.token}/p/${id}?k=${k}&s=f` }))
+    fn: wantFn,
+    total: allIds.length,
+    fnCounts,
+    photos: ids.map(id => ({ id, name: ok.get(id).name, fn: ok.get(id).fn || '', thumb: `/api/e/${e.token}/p/${id}?k=${k}&s=t`, view: `/api/e/${e.token}/p/${id}?k=${k}&s=w`, full: `/api/e/${e.token}/p/${id}?k=${k}&s=f` }))
   });
 });
 
@@ -1968,15 +2074,16 @@ route('POST', '/api/e/:t/zip', { guestOnly: 1 }, async c => {
   const e0 = guestEv(c);
   const b = await jbody(c.req, 2e4);
   await checkTicket(e0, b.k);
-  const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))].slice(0, 150) : [];
+  const ids = Array.isArray(b.ids) ? [...new Set(b.ids.map(String))] : [];
+  if (ids.length > 300) throw new HE(413, 'Select at most 300 photos per ZIP download.');
   const files = [];
   for (const id of ids) {
     await checkTicket(e0, b.k, id);
     const p = getPh(id);
-    if (!p || p.eid !== e0.id || p.priv || p.blocked) continue;
+    if (!p || p.eid !== e0.id || p.priv || p.blocked) throw new HE(409, 'Some selected photos are no longer available. Refresh and try again.');
     const useW = e0.guest.downloadQuality === 'compressed' && p.w;
     const keyName = p.id + (useW ? '.w' : '');
-    files.push({ name: String(files.length + 1).padStart(3, '0') + '_' + p.name.replace(/[^\w.\- ]/g, '_'), path: path.join(PH, keyName), s3Key: keyName });
+    files.push({ name: String(files.length + 1).padStart(3, '0') + '_' + p.name.replace(/[^\w.\- ]/g, '_'), path: path.join(PH, keyName), s3Key: keyName, size: p.size, storage:p.storage });
   }
   if (!files.length) throw new HE(400, 'no photos selected');
   await mutateDb(() => {
@@ -2081,11 +2188,11 @@ route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => 
   const selPhotos = db.photos.filter(p => p.eid === e.id && selSet.has(p.id));
   const lrAllowed = !!ent.features.lightroomExport;
   const lrNames = lrAllowed ? selPhotos.map(p => p.name.replace(/\.[^/.]+$/, '')) : [];
-  const csvRows = ['Index,Photo Name,Photo ID,Note'];
+  const csvRows = ['Index,Photo Name,Photo ID,Function,Note'];
   if (lrAllowed) {
     selPhotos.forEach((p, idx) => {
       const note = (pf.photoNotes && pf.photoNotes[p.id]) || '';
-      csvRows.push(`${idx + 1},"${p.name.replace(/"/g, '""')}","${p.id}","${note.replace(/"/g, '""')}"`);
+      csvRows.push(`${idx + 1},"${p.name.replace(/"/g, '""')}","${p.id}","${(p.fn || '').replace(/"/g, '""')}","${note.replace(/"/g, '""')}"`);
     });
   }
   send(c.res, 200, {
@@ -2100,7 +2207,7 @@ route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => 
     lightroomQuery: lrAllowed ? lrNames.join(', ') : '',
     filenames: lrAllowed ? selPhotos.map(p => p.name) : [],
     csv: lrAllowed ? csvRows.join('\n') : '',
-    photos: selPhotos.map(p => ({ id: p.id, name: p.name, note: (pf.photoNotes && pf.photoNotes[p.id]) || '' }))
+    photos: selPhotos.map(p => ({ id: p.id, name: p.name, fn: p.fn || '', note: (pf.photoNotes && pf.photoNotes[p.id]) || '' }))
   });
 });
 
@@ -2121,10 +2228,8 @@ route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c 
     const useW = (quality === 'compressed' || (!fs.existsSync(path.join(PH, p.id)) && !s3Store && !kvStore)) && p.w;
     const keyName = p.id + (useW ? '.w' : '');
     const filePath = path.join(PH, keyName);
-    if (fs.existsSync(filePath) || s3Store || kvStore) {
-      const safeName = `${String(i + 1).padStart(3, '0')}_${p.name.replace(/[^\w.\- ]/g, '_')}`;
-      files.push({ name: safeName, path: filePath, s3Key: keyName });
-    }
+    const safeName = `${String(i + 1).padStart(3, '0')}_${p.name.replace(/[^\w.\- ]/g, '_')}`;
+    files.push({ name: safeName, path: filePath, s3Key: keyName, size: p.size, storage:p.storage });
   }
   if (!files.length) throw new HE(404, 'selected photo files missing on disk');
   const zipName = `${(e.name || 'Event').replace(/[^\w\-]/g, '_')}_Album_Selection.zip`;
@@ -2179,16 +2284,19 @@ route('POST', '/api/proof/:token/select', { guestOnly: 1 }, async c => {
     if (!ev || ev.revoked) throw new HE(404, 'gallery not found');
     const target = getProofing(ev);
     if (!target.enabled) throw new HE(403, 'gallery disabled');
-    if (target.status === 'submitted') throw new HE(400, 'selection already submitted');
+    if (target.status === 'submitted' || target.status === 'approved') throw new HE(409, 'selection already submitted');
     if (target.pin && c.q.get('pin') !== target.pin) throw new HE(403, 'PIN required');
+    const validIds = new Set(db.photos.filter(p => p.eid === ev.id && !p.priv && !p.blocked).map(p => p.id));
     if (Array.isArray(b.selectedIds)) {
-      const validIds = new Set(db.photos.filter(p => p.eid === ev.id).map(p => p.id));
-      target.selectedIds = b.selectedIds.filter(id => validIds.has(id));
+      const unique=[...new Set(b.selectedIds)];
+      if(unique.some(id=>!validIds.has(id)))throw new HE(409,'One or more selected photos are no longer available.');
+      if(target.allowExtras===false && unique.length>(target.targetCount||100))throw new HE(400,'Selection exceeds the album photo limit.');
+      target.selectedIds=unique;
     }
     if (b.photoNotes && typeof b.photoNotes === 'object') {
       target.photoNotes = {};
       for (const [k, v] of Object.entries(b.photoNotes)) {
-        if (typeof v === 'string' && v.trim()) target.photoNotes[k] = clean(v, 200);
+        if (validIds.has(k) && typeof v === 'string' && v.trim()) target.photoNotes[k] = clean(v, 200);
       }
     }
     return { e: ev, pf: target };
@@ -2204,15 +2312,19 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
     if (!ev || ev.revoked) throw new HE(404, 'gallery not found');
     const target = getProofing(ev);
     if (!target.enabled) throw new HE(403, 'gallery disabled');
+    if (target.status === 'submitted' || target.status === 'approved') throw new HE(409, 'selection already submitted');
     if (target.pin && c.q.get('pin') !== target.pin) throw new HE(403, 'PIN required');
+    const validIds = new Set(db.photos.filter(p => p.eid === ev.id && !p.priv && !p.blocked).map(p => p.id));
     if (Array.isArray(b.selectedIds)) {
-      const validIds = new Set(db.photos.filter(p => p.eid === ev.id).map(p => p.id));
-      target.selectedIds = b.selectedIds.filter(id => validIds.has(id));
+      const unique=[...new Set(b.selectedIds)];
+      if(unique.some(id=>!validIds.has(id)))throw new HE(409,'One or more selected photos are no longer available.');
+      if(target.allowExtras===false && unique.length>(target.targetCount||100))throw new HE(400,'Selection exceeds the album photo limit.');
+      target.selectedIds=unique;
     }
     if (b.photoNotes && typeof b.photoNotes === 'object') {
       target.photoNotes = {};
       for (const [k, v] of Object.entries(b.photoNotes)) {
-        if (typeof v === 'string' && v.trim()) target.photoNotes[k] = clean(v, 200);
+        if (validIds.has(k) && typeof v === 'string' && v.trim()) target.photoNotes[k] = clean(v, 200);
       }
     }
     if (b.clientNotes !== undefined) target.clientNotes = clean(b.clientNotes, 1000);
@@ -2226,20 +2338,32 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
 
 /* streaming ZIP (reads from local disk or S3/R2 stream) */
 const CT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+let activeZips=0;
+const ZIP_MAX_BYTES=256*1024*1024;
 async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
+  if(files.length>65535 || files.reduce((n,f)=>n+(Number(f.size)||0),0)>ZIP_MAX_BYTES) throw new HE(413,'ZIP exceeds the 256 MB download limit. Select fewer photos and retry.');
+  if(activeZips>=2)throw new HE(503,'Download queue is busy; please retry shortly.');
+  activeZips++;
+  try { return await writeZip(res,files,zipName); } finally { activeZips--; }
+}
+async function writeZip(res, files, zipName) {
   const streams = [];
   for (const f of files) {
     if (fs.existsSync(f.path)) {
       streams.push({ name: f.name, open: () => fs.createReadStream(f.path) });
-    } else if (s3Store && f.s3Key) {
+    } else if (f.storage!=='local' && s3Store && f.s3Key) {
       const obj = await s3Store.open(f.s3Key);
-      if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream });
-    } else if (kvStore && f.s3Key) {
+      if (obj && obj.stream) streams.push({ name: f.name, open: () => obj.stream, close: () => obj.stream.destroy() });
+    } else if (!f.storage && kvStore && f.s3Key) {
       const buf = await kvStore.getBlob(f.s3Key).catch(() => null);
       if (buf) streams.push({ name: f.name, open: async function* () { yield buf; } });
     }
   }
   if (!streams.length) throw new HE(404, 'photo files missing');
+  if (streams.length !== files.length) {
+    for (const stream of streams) if (stream.close) stream.close();
+    throw new HE(503, 'some photo files are unavailable; please retry');
+  }
   res.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${zipName}"`, 'Cache-Control': 'no-store', ...SEC });
   const cd = []; let off = 0;
   const W = b => { off += b.length; return new Promise(r => (res.write(b) ? r() : res.once('drain', r))); };
@@ -2265,7 +2389,7 @@ async function zipTo(res, files, zipName = 'BlueFlame_photos.zip') {
 }
 
 /* ---------- static files (public/) ---------- */
-const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream' };
+const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream', '.zip':'application/zip' };
 const s3Csp = s3Store && s3Store.endpointOrigin ? ' ' + s3Store.endpointOrigin : '';
 const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://*.razorpay.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com${s3Csp}; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SC = new Map();
@@ -2290,6 +2414,7 @@ function resolveStaticFile(pn) {
     if (APP_MODE === 'admin') return null;
     return 'proof.html';
   }
+  if (p === '/camera-compatibility' || p === '/camera-compatibility.html') return 'camera-compatibility.html';
   if (p === '/pricing' || p === '/pricing.html') return 'pricing.html';
   if (p === '/privacy' || p === '/privacy.html') return 'privacy.html';
   if (p === '/terms' || p === '/terms.html') return 'terms.html';
@@ -2300,7 +2425,8 @@ function resolveStaticFile(pn) {
   if (p === '/guest/terms' || p === '/guest/terms.html') return 'guest-terms.html';
   if (p === '/guest/support' || p === '/guest/support.html') return 'guest-support.html';
   if (p === '/guest/cookies' || p === '/guest/cookies.html') return 'guest-cookies.html';
-  if (p === '/404' || p === '/404.html') return '404.html';
+  if (p === '/404' || p === '/404.html') return null;
+  if (/^\/(?:blueflame-admin|vowlens)-\d+\.html$/i.test(p)) return null;
   return pn.slice(1);
 }
 
@@ -2310,7 +2436,7 @@ function send404(req, res, pn) {
   const wantsHtml = (!ext || ext === '.html') && !cleanPn.includes('..') && !cleanPn.startsWith('/data');
   const p404 = path.join(PUB, '404.html');
   if (wantsHtml && fs.existsSync(p404)) {
-    const raw = fs.readFileSync(p404);
+    const raw = htmlMetadata(fs.readFileSync(p404),'404.html',req);
     res.writeHead(404, {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': raw.length,
@@ -2324,6 +2450,18 @@ function send404(req, res, pn) {
   return res.end('Not found');
 }
 
+function htmlMetadata(raw, file, req) {
+  let origin='';
+  for(const value of [process.env.PUBLIC_SITE_URL,process.env.VERCEL_URL?'https://'+process.env.VERCEL_URL:'', 'http://'+String(req.headers.host||'')]) {
+    try {const u=new URL(value);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||! /^[a-zA-Z0-9.:[\]-]+$/.test(u.host))continue;origin=u.origin;break;}catch{}
+  }
+  if(!origin)return raw;
+  let html=raw.toString('utf8').replace(/(property="og:image" content=")\/og-image\.png"/g,'$1'+origin+'/og-image.png"');
+  const routes={'blueflame-admin.html':'/admin','camera-compatibility.html':'/camera-compatibility','pricing.html':'/pricing','privacy.html':'/privacy','terms.html':'/terms','cookies.html':'/cookies','support.html':'/support','guest-privacy.html':'/guest/privacy','guest-terms.html':'/guest/terms','guest-cookies.html':'/guest/cookies','guest-support.html':'/guest/support'};
+  if(routes[file]&&!/name="robots"[^>]*noindex/.test(html)&&!html.includes('rel="canonical"'))html=html.replace('</head>','<link rel="canonical" href="'+origin+routes[file]+'">\n</head>');
+  return Buffer.from(html);
+}
+
 function serveStatic(req, res, pn) {
   let f = resolveStaticFile(pn);
   if (!f) return send404(req, res, pn);
@@ -2334,16 +2472,19 @@ function serveStatic(req, res, pn) {
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
   if (ext === '.html') h['Content-Security-Policy'] = CSP;
-  const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}"`; h.ETag = etag;
+  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')).digest('hex').slice(0,12) : '';
+  const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
   if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
-  let c = SC.get(fp); if (!c || c.etag !== etag) { const raw = fs.readFileSync(fp); c = { etag, raw, gz: null, br: null }; SC.set(fp, c); }
+  const cacheKey=fp+variant;
+  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = fs.readFileSync(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
   const ae = String(req.headers['accept-encoding'] || ''); let bodyBuf = c.raw; h.Vary = 'Accept-Encoding';
   if (/\bbr\b/.test(ae)) { c.br = c.br || zlib.brotliCompressSync(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
   else if (/\bgzip\b/.test(ae)) { c.gz = c.gz || zlib.gzipSync(c.raw, { level: 8 }); bodyBuf = c.gz; h['Content-Encoding'] = 'gzip'; }
   h['Content-Length'] = bodyBuf.length; res.writeHead(200, h); res.end(bodyBuf);
 }
 
+let activeUploads=0;
 async function handle(req, res, overrideUrl) {
   let u = new URL(overrideUrl || req.url || '/', 'http://x');
   const __p = u.searchParams.get('__p');
@@ -2357,7 +2498,7 @@ async function handle(req, res, overrideUrl) {
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
   let kvErr = null;
   try {
-    await syncFromKv(false);
+    await refreshForRequest();
   } catch (err) {
     kvErr = err;
     if (pn !== '/api/health') return send(res, 503, { error: 'database unavailable' });
@@ -2373,10 +2514,14 @@ async function handle(req, res, overrideUrl) {
     if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
     const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback')) || (req.method === 'POST' && (pn === '/api/billing/webhook' || pn === '/api/billing/webhook/'));
     if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
+    const heavyUpload = req.method === 'POST' && /^\/api\/events\/[^/]+\/photos$/.test(pn);
+    if (heavyUpload && activeUploads >= 6) { req.resume(); return send(res, 503, {error:'upload queue busy; retry shortly'}, {'Retry-After':'3'}); }
+    if (heavyUpload) activeUploads++;
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
     catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); console.error(e); return send(res, 500, { error: 'server error' }); }
+    finally { if (heavyUpload) activeUploads--; }
   }
-  send(res, 404, IS_VERCEL ? { error: 'not found', v: 'd3', pn, reqUrl: req.url, ov: overrideUrl || null } : { error: 'not found' });
+  send(res, 404, { error: 'not found' });
 }
 
 let server = null;

@@ -2,7 +2,11 @@
 /* Run:  node test/api.test.js     (starts its own server on port 18080 with a temp data folder) */
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-')), PORT = 18080, B = `http://localhost:${PORT}`;
-const start = () => spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: DATA, ADMIN_PASSWORD: 'correct-horse-12', ADMIN_EMAIL: 'admin@test.io' }, stdio: 'ignore' });
+const offline = process.argv.includes('--offline');
+let handler;
+const onlineFetch=global.fetch;
+const fetch=(...a)=>offline?require('./offline-transport').createTransport(handler)(...a):onlineFetch(...a);
+const start = () => { if(offline){Object.assign(process.env,{DATA_DIR:DATA,ADMIN_EMAIL:'admin@test.io',ADMIN_PASSWORD:'correct-horse-12'});for(const k of ['DATABASE_URL','S3_BUCKET','VERCEL','APP_MODE'])delete process.env[k];delete require.cache[require.resolve('../server')];handler=require('../server').handle;return {kill(){}};} return spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, PORT, DATA_DIR: DATA, ADMIN_PASSWORD: 'correct-horse-12', ADMIN_EMAIL: 'admin@test.io' }, stdio: 'ignore' }); };
 let srv = start();
 const sleep = ms => new Promise(r => setTimeout(r, ms)); let cookie = '', pass = 0;
 const H = (extra = {}) => ({ 'X-Requested-With': 'blueflame', ...(cookie ? { Cookie: cookie } : {}), ...extra });
@@ -138,12 +142,12 @@ const vec = (base, noise = 0) => Array.from({ length: 128 }, (_, i) => Math.sin(
 
     const sim = await J('POST', `/api/connect/sessions/${sid}/simulate`);
     assert.equal(sim.r.status, 200);
-    assert.equal(sim.j.state, 'photo_received');
+    assert.equal(sim.j.state, 'simulated');
 
     const uph = await raw('POST', `/api/connect/sessions/${sid}/photo`, jpeg('test-cam'));
     assert.equal(uph.status, 200);
     const uphData = await uph.json();
-    assert.equal(uphData.state, 'photo_received');
+    assert.equal(uphData.state, 'simulated');
 
     const getph = await J('GET', `/api/connect/sessions/${sid}/photo`);
     assert.equal(getph.r.status, 200);

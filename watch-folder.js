@@ -11,38 +11,38 @@
      --server URL      your BlueFlame server (default http://localhost:8080)
      --token  TOKEN    uploader token (create it in Admin > Settings > Camera uploader)
      --event  NAME|ID  event to upload into (name match, or the id)
+     --function NAME   optional function gallery to put these photos in (e.g. "Haldi")
      --watch  DIR[=Label]  folder to watch, repeat for more cameras. Label shows on the photos
      --backfill        also upload photos already in the folders (default: only NEW photos)
      --concurrency N   parallel uploads (default 2)                                        */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const args = process.argv.slice(2), opt = { watch: [] };
+const args = process.argv.slice(2), opt = { watch: [], replay: [] };
 for (let i = 0; i < args.length; i++) {
   const a = args[i]; if (!a.startsWith('--')) continue; const k = a.slice(2);
   if (k === 'backfill') { opt.backfill = true; continue; }
-  const v = args[++i]; if (k === 'watch') opt.watch.push(v); else opt[k] = v;
+  const v = args[++i]; if (k === 'watch') opt.watch.push(v); else if(k==='replay-folder')opt.replay.push(path.resolve(v)); else opt[k] = v;
 }
 const SERVER = (opt.server || process.env.VOWLENS_SERVER || 'http://localhost:8080').replace(/\/$/, '');
 const TOKEN = opt.token || process.env.VOWLENS_TOKEN || '', EVENT = opt.event || process.env.VOWLENS_EVENT || '';
+const FN = opt.function || process.env.VOWLENS_FUNCTION || '';
 const CONC = Math.max(1, Math.min(6, +opt.concurrency || 2));
 const OK_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']), MAX = 25e6;
 const log = (...a) => console.log(new Date().toLocaleTimeString([], { hour12: false }), ...a);
-const H = (extra = {}) => ({ Authorization: 'Bearer ' + TOKEN, 'X-Requested-With': 'blueflame', ...extra });
+const H = (extra = {}) => ({ Authorization: 'Bearer ' + TOKEN, 'X-Requested-With': 'blueflame', ...(opt.session ? {'X-Connect-Session': opt.session} : {}), ...extra });
+const request = (url, init = {}) => fetch(url, {...init, signal: AbortSignal.timeout(60000)});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (!TOKEN || !EVENT || !opt.watch.length) {
-  console.log(`\nUsage:\n  node watch-folder.js --token vlu_xxxx --event "Event name" --watch "D:\\Canon=Canon" --watch "D:\\Sony=Sony" [--server http://localhost:8080] [--backfill]\n\nCreate the token in the admin site: Settings > Camera uploader.\n`);
+  console.log(`\nUsage:\n  node watch-folder.js --token vlu_xxxx --event "Event name" [--function "Haldi"] --watch "D:\\Canon=Canon" --watch "D:\\Sony=Sony" [--server http://localhost:8080] [--backfill]\n\nCreate the token in the admin site: Settings > Camera uploader.\n`);
   process.exit(1);
 }
-const folders = opt.watch.map(w => { const i = w.lastIndexOf('='); const dir = path.resolve(i > 0 && !/^[a-zA-Z]:[\\/]?$/.test(w.slice(0, i)) ? w.slice(0, i) : w), label = i > 0 && !/^[a-zA-Z]:[\\/]?$/.test(w.slice(0, i)) ? w.slice(i + 1) : path.basename(dir); return { dir, label: label.slice(0, 24) }; });
+const folders = opt.watch.map(w => { const i = w.lastIndexOf('='); const raw = i > 0 ? w.slice(0, i) : w; const isDrive = /^[a-zA-Z]:[\\/]?$/.test(raw); const dir = path.resolve(i > 0 && !isDrive ? raw : w), label = i > 0 && !isDrive ? w.slice(i + 1) : path.basename(dir); return { dir, label: label.slice(0, 24), replay: opt.replay.includes(dir) }; });
 for (const f of folders) if (!fs.existsSync(f.dir) || !fs.statSync(f.dir).isDirectory()) { console.error('Folder not found: ' + f.dir); process.exit(1); }
 
-const STATE = path.join(process.cwd(), '.vowlens-watch-state.json'); let state = { done: {} };
-try { state = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch (e) { /* fresh start */ }
-const saveState = () => { try { fs.writeFileSync(STATE, JSON.stringify(state)); } catch (e) { /* ignore */ } };
 const keyOf = (fp, st) => `${fp}|${st.size}|${Math.round(st.mtimeMs)}`;
 
 async function api(m, p, body) {
-  const r = await fetch(SERVER + p, { method: m, headers: H(body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+  const r = await request(SERVER + p, { method: m, headers: H(body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
   let j = null; try { j = await r.json(); } catch (e) { /* not json */ } if (!r.ok) { const er = new Error((j && j.error) || 'HTTP ' + r.status); er.status = r.status; throw er; } return j;
 }
 function walk(dir, depth = 0, out = []) {
@@ -60,10 +60,15 @@ function jpegComplete(fp, size) { if (!/\.jpe?g$/i.test(fp)) return true; try { 
   let ev;
   try {
     const list = (await api('GET', '/api/events')).events, q = EVENT.toLowerCase();
-    ev = list.find(e => e.id === EVENT) || list.filter(e => e.name.toLowerCase() === q)[0] || list.filter(e => e.name.toLowerCase().includes(q))[0];
+    ev = list.find(e => e.id === EVENT) || (list.filter(e => e.name.toLowerCase() === q).length === 1 ? list.find(e => e.name.toLowerCase() === q) : null) || (list.filter(e => e.name.toLowerCase().includes(q)).length === 1 ? list.find(e => e.name.toLowerCase().includes(q)) : null);
     if (!ev) { console.error('Event not found: "' + EVENT + '". Events on this server:\n' + list.map(e => '  - ' + e.name + '  [' + e.status + ']').join('\n')); process.exit(1); }
   } catch (e) { console.error('Could not reach BlueFlame: ' + e.message + (e.status === 401 ? ' (check the token)' : '')); process.exit(1); }
-  log(`Connected. Event: "${ev.name}" (${ev.status}).`); folders.forEach(f => log(`Watching  ${f.dir}   [${f.label}]`));
+if(opt.session){try{await api('POST','/api/connect/sessions/'+encodeURIComponent(opt.session)+'/checkin',{eventId:ev.id});log('Setup session check-in confirmed.');}catch(e){console.warn('Setup diagnostic unavailable: '+e.message+' (photo upload may still work).');}}
+const scope = crypto.createHash('sha256').update(JSON.stringify([SERVER, ev.id, FN, folders.map(f=>f.dir).sort()])).digest('hex').slice(0,16);
+const STATE = path.join(process.cwd(), '.vowlens-watch-state-'+scope+'.json'); let state = { done: {}, baseline: {}, initialized: false };
+try { const saved = JSON.parse(fs.readFileSync(STATE, 'utf8')); if(saved && saved.done && saved.baseline) state=saved; } catch (e) { /* fresh start */ }
+const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(state)); fs.renameSync(STATE+'.tmp', STATE); } catch (e) { /* ignore */ } };
+  log(`Connected. Event: "${ev.name}" (${ev.status})${FN ? ' · Function: ' + FN : ''}.`); folders.forEach(f => log(`Watching  ${f.dir}   [${f.label}]`));
   if (ev.status !== 'Live') log('Note: the event is not Live yet. Photos upload fine; set it Live in the admin before guests scan.');
 
   const seen = new Map(), queue = []; let active = 0, up = 0, dup = 0, fail = 0;
@@ -71,44 +76,50 @@ function jpegComplete(fp, size) { if (!/\.jpe?g$/i.test(fp)) return true; try { 
   async function scan() {
     for (const f of folders) for (const fp of walk(f.dir)) {
       let st; try { st = fs.statSync(fp); } catch (e) { continue; }
-      const key = keyOf(fp, st); if (state.done[key]) continue; let s = seen.get(fp);
+      const key = keyOf(fp, st); if (state.done[key] || (!opt.backfill && !f.replay && state.baseline[key])) continue; let s = seen.get(fp);
       if (s && s.skip && s.key === key) continue;
       if (!s || s.key !== key) { s = { key, since: Date.now(), queued: false, label: f.label }; seen.set(fp, s); }
-      if (s.queued || st.size === 0) continue;
+      if (s.queued || (s.retryAt || 0) > Date.now() || st.size === 0 || queue.length >= 100) continue;
       const age = Date.now() - s.since;
-      if (age > 1200 && (jpegComplete(fp, st.size) || age > 6000)) { s.queued = true; queue.push({ fp, key, label: s.label }); }
+      if (age > 1200 && jpegComplete(fp, st.size)) { s.queued = true; queue.push({ fp, key, label: s.label }); }
     }
   }
   const extMime = fp => /\.png$/i.test(fp) ? 'image/png' : /\.webp$/i.test(fp) ? 'image/webp' : 'image/jpeg';
   async function send(job) {
     const { fp, key, label } = job, name = path.basename(fp);
-    let st; try { st = fs.statSync(fp); } catch (e) { return; } if (st.size > MAX) { log(`Skipped ${name}: larger than 25 MB`); state.done[key] = 1; return; }
-    const buf = fs.readFileSync(fp), hash = crypto.createHash('sha256').update(buf).digest('hex');
+    let st; try { st = fs.statSync(fp); } catch (e) { return; }
+    if (keyOf(fp, st) !== key) return;
+    if (st.size > MAX) { log(`Skipped ${name}: larger than 25 MB; original retained`); state.done[key] = 1; return; }
+    const buf = await fs.promises.readFile(fp);
+    if (keyOf(fp, fs.statSync(fp)) !== key || buf.length !== st.size) return;
+    const hash = crypto.createHash('sha256').update(buf).digest('hex');
     for (let n = 0; n < 8; n++) {
       try {
-        if ((await api('POST', `/api/events/${ev.id}/has`, { hashes: [hash] })).have.length) { dup++; state.done[key] = 1; log(`Already there  ${name}`); return; }
-        if (health.s3) {
-          const pre = await api('POST', `/api/events/${ev.id}/photos/presign`, { name, size: buf.length, mime: extMime(fp), hash }).catch(er => { if (er.status === 409) return { dup: true }; throw er; });
+        if (!opt.session && (await api('POST', `/api/events/${ev.id}/has`, { hashes: [hash] })).have.length) { dup++; state.done[key] = 1; log(`Already there  ${name}`); return; }
+        if (health.s3 && (!opt.session || buf.length>(health.maxDirectUpload||MAX))) {
+          const pre = await api('POST', `/api/events/${ev.id}/photos/presign`, { size: buf.length, mime: extMime(fp), hash }).catch(er => { if (er.status === 409) return { dup: true }; throw er; });
           if (pre.dup) { dup++; state.done[key] = 1; log(`Duplicate  ${name}  [${label}]`); return; }
           if (pre.direct && pre.uploadUrl) {
-            const upR = await fetch(pre.uploadUrl, { method: 'PUT', body: buf });
+            const upR = await request(pre.uploadUrl, { method: 'PUT', body: buf });
             if (!upR.ok) throw new Error('S3 PUT HTTP ' + upR.status);
-            await api('POST', `/api/events/${ev.id}/photos/complete`, { photoId: pre.photoId, name, size: buf.length, mime: extMime(fp), hash, src: label });
+            await api('POST', `/api/events/${ev.id}/photos/complete`, { photoId: pre.photoId, uploadTicket:pre.uploadTicket, name, size: buf.length, mime: extMime(fp), hash, src: label, fn: FN });
             up++; state.done[key] = 1; log(`Uploaded  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return;
           }
         }
-        const r = await fetch(`${SERVER}/api/events/${ev.id}/photos`, { method: 'POST', headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(name), 'X-Source': label }), body: buf });
+        const r = await request(`${SERVER}/api/events/${ev.id}/photos`, { method: 'POST', headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(name), 'X-Source': label, 'X-Function': encodeURIComponent(FN) }), body: buf });
         if (r.status === 201 || r.status === 409) { r.status === 201 ? up++ : dup++; state.done[key] = 1; log(`${r.status === 201 ? 'Uploaded' : 'Duplicate'}  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return; }
-        if ([400, 401, 403, 404, 413, 415].includes(r.status)) { fail++; state.done[key] = 1; log(`Rejected ${name}: HTTP ${r.status}`); return; }
+        if ([400, 401, 403, 404, 413, 415].includes(r.status)) { fail++; log(`Rejected ${name}: HTTP ${r.status}; original retained, will retry`); return; }
         throw new Error('HTTP ' + r.status);
-      } catch (e) { const wait = Math.min(30, 2 ** n); log(`Upload problem for ${name} (${e.message}). Retrying in ${wait}s`); await sleep(wait * 1000); }
+      } catch (e) { if ([401,403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } const wait = Math.min(30, 2 ** n); log(`Upload problem for ${name} (${e.message}). Retrying in ${wait}s`); await sleep(wait * 1000); }
     }
     fail++; log(`Gave up on ${name}`);
   }
-  const pump = () => { while (active < CONC && queue.length) { const j = queue.shift(); active++; send(j).finally(() => { active--; saveState(); }); } };
-  if (!opt.backfill) for (const f of folders) for (const fp of walk(f.dir)) { try { seen.set(fp, { key: keyOf(fp, fs.statSync(fp)), skip: true }); } catch (e) { /* gone */ } }
+  const pump = () => { while (active < CONC && queue.length) { const j = queue.shift(); active++; send(j).catch(e=>log('File error: '+e.message)).finally(() => { const st=seen.get(j.fp); if(st && st.key===j.key){st.queued=false;st.retryAt=Date.now()+60000;} active--; saveState(); pump(); }); } };
+  if (!state.initialized && !opt.backfill) for (const f of folders.filter(f=>!f.replay)) for (const fp of walk(f.dir)) { try { state.baseline[keyOf(fp,fs.statSync(fp))]=1; } catch(e) {} }
+  state.initialized=true; saveState();
   log(opt.backfill ? 'Backfill on: photos already in the folders will be uploaded too.' : 'Waiting for NEW photos...');
   setInterval(() => { scan().then(pump).catch(e => log('Scan error: ' + e.message)); }, 1000);
   setInterval(() => log(`Status: ${up} uploaded, ${dup} duplicates, ${fail} failed, ${queue.length + active} waiting`), 60000);
-  process.on('SIGINT', () => { saveState(); log(`Stopped. ${up} uploaded.`); process.exit(0); });
+  const stop = () => { saveState(); log(`Stopped. ${up} uploaded.`); process.exit(0); };
+  process.on('SIGINT', stop); process.on('SIGTERM', stop);
 })();

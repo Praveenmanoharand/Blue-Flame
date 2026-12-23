@@ -17,6 +17,7 @@
       localStorage.setItem(CONSENT_KEY, JSON.stringify(val));
     } catch (e) {}
     if (level === 'all') initAnalytics();
+    else analyticsStarted = false;
     hideBanner();
   }
 
@@ -27,8 +28,7 @@
     try {
       const payload = JSON.stringify({
         event: String(name || 'pageview').slice(0, 60),
-        path: location.pathname + (location.hash || ''),
-        props: props || {}
+        path: /^\/(e|live)\//.test(location.pathname) ? '/guest-event' : /^\/(proof|select)\//.test(location.pathname) ? '/proof-event' : location.pathname
       });
       fetch('/api/analytics', {
         method: 'POST',
@@ -42,7 +42,7 @@
   function initAnalytics() {
     if (analyticsStarted) return;
     analyticsStarted = true;
-    trackEvent('pageview', { title: document.title });
+    trackEvent('pageview');
   }
 
   function hideBanner() {

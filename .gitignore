@@ -9,3 +9,9 @@ data/
 start.bat
 start-mobile.bat
 .vercel
+
+.vowlens-watch-state-*.json*
+ftp-inbox/
+
+!public/blueflame-camera-uploader.zip
+camera-uploader-package/

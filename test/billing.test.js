@@ -7,6 +7,8 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const billing = require('../billing');
+const offline = process.argv.includes('--offline');
+const {createTransport}=require('./offline-transport');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffer.from('JFIF' + 'x'.repeat(40) + seed), Buffer.from([0xFF, 0xD9])]);
@@ -31,6 +33,14 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     const dbCancelledPast = { billing: { plan: 'studio', status: 'cancelled', currentEnd: Date.now() - 1000 } };
     assert.equal(billing.getEffectiveTier(dbCancelledPast), 'free');
     console.log('  ok  Signature verification & cycle-end entitlement expiry logic');
+  }
+
+  {
+    const provider=billing.createRazorpayClient({keyId:'mock',keySecret:'mock',fetchImpl:async()=>{throw Object.assign(Error('timeout'),{name:'TimeoutError'})}});
+    await assert.rejects(provider.fetchSubscription('test'), e=>e.status===504);
+    const bad=billing.createRazorpayClient({keyId:'mock',keySecret:'mock',fetchImpl:async()=>new Response('not-json',{status:200})});
+    await assert.rejects(bad.fetchSubscription('test'), e=>e.status===502);
+    console.log('  ok  Provider timeouts and invalid responses fail explicitly without reporting payment success');
   }
 
   // 2. End-to-end integration against mock Razorpay HTTP API + spawned server.js
@@ -100,20 +110,27 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     });
   });
 
-  await new Promise(r => mockRzp.listen(RZP_PORT, '127.0.0.1', r));
-  const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], {
-    env: {
-      ...process.env,
-      PORT,
-      DATA_DIR: DATA,
-      ADMIN_EMAIL: 'owner@studio.test',
-      ADMIN_PASSWORD: 'strong-pass-word-1',
-      RAZORPAY_KEY_ID: RZP_KEY,
-      RAZORPAY_KEY_SECRET: RZP_SECRET,
-      RAZORPAY_API_BASE: `http://127.0.0.1:${RZP_PORT}/v1`
-    },
-    stdio: 'ignore'
-  });
+  if(!offline) await new Promise((resolve,reject) => {mockRzp.once('error',reject);mockRzp.listen(RZP_PORT,'127.0.0.1',resolve)});
+  const env = {
+      ...process.env, PORT, DATA_DIR: DATA,
+      ADMIN_EMAIL: 'owner@studio.test', ADMIN_PASSWORD: 'strong-pass-word-1',
+      RAZORPAY_KEY_ID: RZP_KEY, RAZORPAY_KEY_SECRET: RZP_SECRET,
+      RAZORPAY_WEBHOOK_SECRET: RZP_SECRET,
+      RAZORPAY_API_BASE: 'http://127.0.0.1:'+RZP_PORT+'/v1'
+  };
+  for (const k of ['DATABASE_URL','S3_BUCKET','VERCEL','APP_MODE','FREE_TEST_MODE']) delete env[k];
+  let srv,fetch;
+  if(offline){
+    Object.assign(process.env,env);
+    for(const k of ['DATABASE_URL','S3_BUCKET','VERCEL','APP_MODE','FREE_TEST_MODE'])delete process.env[k];
+    const provider=createTransport((req,res)=>mockRzp.emit('request',req,res));
+    global.fetch=(url,init)=>{if(new URL(url).port!==String(RZP_PORT))throw Error('Unexpected external call');return provider(url,init)};
+    fetch=createTransport(require('../server').handle);
+    srv={kill(){}};
+  }else{
+    srv=spawn(process.execPath,[path.join(__dirname,'..','server.js')],{env,stdio:'ignore'});
+    fetch=global.fetch;
+  }
 
   let cookie = '';
   const H = (extra = {}) => ({ 'X-Requested-With': 'blueflame', ...(cookie ? { Cookie: cookie } : {}), ...extra });
@@ -199,11 +216,24 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     const okVerify = await J('POST', '/api/billing/verify', {
       razorpay_payment_id: 'pay_pro_1',
       razorpay_subscription_id: subPro.j.subscriptionId,
-      razorpay_signature: proSig
+      razorpay_signature: proSig, plan:'studio', cycle:'annual'
     });
     assert.equal(okVerify.r.status, 200);
     assert.equal(okVerify.j.billing.plan, 'pro');
     assert.equal(okVerify.j.entitlements.features.watermark, true);
+    const ownerCookie=cookie;
+    const other=await J('POST','/api/auth/signup',{name:'Other studio',email:'other@studio.test',password:'strong-pass-word-2'});
+    assert.equal(other.r.status,201);
+    cookie=other.r.headers.get('set-cookie').split(';')[0];
+    assert.equal((await J('GET','/api/billing/status')).j.plan,'free');
+    assert.equal((await J('POST','/api/billing/verify',{razorpay_payment_id:'pay_pro_1',razorpay_subscription_id:subPro.j.subscriptionId,razorpay_signature:proSig})).r.status,403);
+    assert.equal((await J('POST','/api/billing/cancel',{})).r.status,400);
+    cookie=ownerCookie;
+    const replay=await J('POST','/api/billing/verify',{razorpay_payment_id:'pay_pro_1',razorpay_subscription_id:subPro.j.subscriptionId,razorpay_signature:proSig});
+    assert.equal(replay.r.status,200);
+    assert.equal(replay.j.billing.currentEnd,subsStore.get(subPro.j.subscriptionId).current_end*1000);
+    console.log('  ok  isolated studio subscriptions, checkout tampering & replay rejected or idempotent');
+
 
     // Pro features now unlock, while Studio-only features remain gated!
     assert.equal((await J('POST', '/api/events', { name: 'Pro Event 2' })).r.status, 201);
@@ -283,7 +313,8 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
   } finally {
     srv.kill();
     mockRzp.close();
-    fs.rmSync(DATA, { recursive: true, force: true });
+    if(!offline) fs.rmSync(DATA, { recursive: true, force: true });
   }
   console.log('\nAll Razorpay billing & entitlement tests passed!');
-})();
+  if(offline)process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});

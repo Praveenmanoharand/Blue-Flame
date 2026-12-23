@@ -1,0 +1,55 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),{Readable,Writable}=require('node:stream');
+process.env.DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'vl-offline-'));
+process.env.ADMIN_EMAIL='test@offline.example';
+process.env.ADMIN_PASSWORD='offline-password-123';
+for(const k of ['DATABASE_URL','S3_BUCKET','VERCEL','APP_MODE'])delete process.env[k];
+const {handle}=require('../server');
+let cookie='';
+async function call(method,url,payload,headers={}){
+ const isRaw=Buffer.isBuffer(payload);
+ const req=Readable.from(payload===undefined?[]:[isRaw?payload:Buffer.from(JSON.stringify(payload))]);
+ Object.assign(req,{method,url,headers:{host:'localhost','x-requested-with':'blueflame',cookie,...(!isRaw?{'content-type':'application/json'}:{}),...headers}});
+ const chunks=[];
+ const res=new Writable({write(chunk,enc,done){chunks.push(Buffer.from(chunk));done()}});
+ res.req=req;res.writeHead=(status,hd)=>{res.statusCode=status;res.headers=hd;return res};
+ const finished=new Promise(resolve=>res.on('finish',resolve));
+ await handle(req,res);await finished;
+ let body;try{body=JSON.parse(Buffer.concat(chunks))}catch{body=Buffer.concat(chunks)}
+ return {status:res.statusCode,headers:res.headers,body};
+}
+(async()=>{
+ const login=await call('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});
+ assert.equal(login.status,200,JSON.stringify(login.body));cookie=String(login.headers['Set-Cookie']||login.headers['set-cookie']).split(';')[0];
+ const ev=(await call('POST','/api/events',{name:'Camera test'})).body.event;
+ assert.ok(ev.id);
+ const session=(await call('POST','/api/connect/sessions',{brand:'sony',method:'sony-direct',eventId:ev.id})).body;
+ assert.equal(session.eventId,ev.id);assert.equal(session.name,'vowlens');
+ const url='/api/connect/sessions/'+session.id;
+ assert.equal((await call('GET',url)).body.state,'waiting');
+ assert.equal((await call('POST',url+'/simulate')).body.state,'simulated');
+ const jpeg=Buffer.concat([Buffer.from([255,216,255,224]),Buffer.alloc(40,99),Buffer.from([255,217])]);
+ assert.equal((await call('POST',url+'/photo',jpeg,{cookie:''})).status,401);
+ const token=(await call('POST','/api/auth/tokens',{label:'camera'})).body.token;
+ const noCheck=await call('POST',url+'/checkin',{eventId:ev.id});assert.equal(noCheck.status,403);
+ const wrong=await call('POST',url+'/checkin',{eventId:'wrong-event'},{cookie:'',authorization:'Bearer '+token});assert.equal(wrong.status,404);
+ const check=await call('POST',url+'/checkin',{eventId:ev.id},{cookie:'',authorization:'Bearer '+token});assert.equal(check.status,200);
+ const before=await call('GET',url);assert.ok(before.body.diagnostics.uploaderAt>0);assert.equal(before.body.diagnostics.transfer,false);
+ const upload=await call('POST','/api/events/'+ev.id+'/photos',jpeg,{cookie:'',authorization:'Bearer '+token,'x-connect-session':session.id,'x-filename':'test.jpg','x-source':'Sony'});
+ assert.equal(upload.status,201,JSON.stringify(upload.body));
+ const status=await call('GET',url);
+ assert.equal(status.body.state,'photo_received');assert.equal(status.body.diagnostics.transfer,true);assert.equal(status.body.diagnostics.eventLive,false);assert.equal(status.body.diagnostics.processing,false);assert.equal(status.body.photoUrl,'/api/photos/'+upload.body.photo.id+'/file');
+ assert.equal((await call('GET',status.body.photoUrl)).status,200);
+ assert.equal((await call('POST',url+'/simulate')).body.state,'photo_received');
+ const duplicate=await call('POST','/api/events/'+ev.id+'/photos',jpeg,{cookie:'',authorization:'Bearer '+token,'x-connect-session':session.id});
+ assert.equal(duplicate.status,409);
+ const pending=await call('GET','/api/events/'+ev.id+'/pending');assert.equal(pending.body.photos.length,1);
+ const requestHeaders={cookie:'',authorization:'Bearer '+token,'x-connect-session':session.id};
+ const burst=await Promise.all(Array.from({length:12},(_,i)=>call('POST','/api/events/'+ev.id+'/photos',Buffer.concat([jpeg,Buffer.from([i])]),requestHeaders)));
+ assert.ok(burst.some(x=>x.status===503),'overload should return retryable 503');
+ assert.ok(burst.every(x=>[201,503].includes(x.status)),JSON.stringify(burst.map(x=>x.status)));
+ const retry=await call('POST','/api/events/'+ev.id+'/photos',Buffer.concat([jpeg,Buffer.from('retry')]),requestHeaders);assert.equal(retry.status,201);
+ console.log('PASS: upload overload is bounded and capacity recovers');
+ console.log('PASS: offline camera workflow (real authenticated upload, simulated status isolation, preview, unauthorized rejection)');
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
