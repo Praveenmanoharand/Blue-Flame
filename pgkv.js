@@ -9,7 +9,17 @@ module.exports.open = async url => {
   const parsed=new URL(url);
   const local=['localhost','127.0.0.1','[::1]'].includes(parsed.hostname.toLowerCase());
   const useSsl=process.env.PGSSL==='1'||!local||['require','verify-ca','verify-full'].includes(parsed.searchParams.get('sslmode'));
-  if(useSsl){parsed.searchParams.delete('ssl');parsed.searchParams.set('sslmode','verify-full');}
+  if(useSsl){
+    parsed.searchParams.delete('ssl');parsed.searchParams.set('sslmode','verify-full');
+    // Supabase uses a provider CA for its shared database pooler. Only trust
+    // the official bundled CA for Supabase hosts, never the peer's own cert.
+    const hostname=parsed.hostname.toLowerCase();
+    const supabase=hostname.endsWith('.pooler.supabase.com')||/^db\.[a-z0-9-]+\.supabase\.co$/.test(hostname);
+    if(supabase&&!parsed.searchParams.has('sslrootcert')){
+      const ca=require('node:path').join(__dirname,'certs','supabase-ca.crt');
+      if(require('node:fs').existsSync(ca))parsed.searchParams.set('sslrootcert',ca);
+    }
+  }
   else {parsed.searchParams.delete('ssl');parsed.searchParams.set('sslmode','disable');}
   const max = Math.max(2, Math.min(32, Number(process.env.PG_POOL_MAX) || 8));
   const pool = new pg.Pool({ connectionString: parsed.toString(), max: Math.floor(max), connectionTimeoutMillis: 20000, idleTimeoutMillis: 300000, keepAlive: true, ssl: useSsl ? { rejectUnauthorized: true } : false });
