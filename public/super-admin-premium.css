@@ -283,3 +283,4 @@ footer { color: #75819d; }
 footer .pc-credit-link{color:#aeb8d2;text-decoration:none;transition:color .2s}footer .pc-credit-link:hover{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 
 .support-thread{margin:12px 0;padding:4px 14px;border-left:2px solid rgba(145,132,255,.35);background:rgba(255,255,255,.018);border-radius:0 12px 12px 0}.support-thread p{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.support-list>.list-item{margin-top:12px}
+.alert-row{align-items:flex-start;gap:12px}.alert-row>div:first-child{display:grid;gap:5px}.alert-row small{color:#9ca8c2;line-height:1.45}
