@@ -28,3 +28,8 @@ npm run test:offline
 npm run test:scale
 
 Tests use synthetic fixtures, mock PostgreSQL/object storage, and signed fake Firebase accounts. They are not a production penetration test or guarantee of zero vulnerabilities. No push, deployment, paid activation, production DB queries, customer photo access or real credential output was performed.
+
+## FTP dependency audit follow-up
+The owner audit reported GHSA-2p57-rm9w-gvfp (ip), GHSA-w5hq-g745-h8pq (uuid), and the transitive ftp-srv finding. Do not downgrade ftp-srv via npm audit fix --force. The installed upstream runtime only used ip for peer equality and uuid for v4 IDs, not the vulnerable public classification or buffer APIs. The maintained MIT-licensed local camera runtime fork in vendor/camera-ftp removes all three npm package entries; peer validation uses Node net and SocketAddress, IDs use crypto.randomUUID. Remaining runtime dependencies are explicitly declared in the root and uploader manifests. This does not assert the fork has no other vulnerabilities. The downloadable uploader ZIP contains the fork, license, and pruned lockfile; use a fresh extracted copy and npm ci. Plain FTP remains private LAN only.
+
+Verification: npm run test:ftp-security (address matching and dependency lock), npm run test:camera:all (simulated pipeline), npm run test:camera:wire (real loopback; run on the photographer computer if the sandbox denies sockets). Run npm audit --omit=dev against the public registry; the agent environment cannot reach it. No confirmed clean audit is claimed until the owner can run it.

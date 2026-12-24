@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { Writable } = require('node:stream');
-const { FileSystem } = require('ftp-srv');
+const { FileSystem } = require('./vendor/camera-ftp');
 const MAX = 25_000_000;
 let active = 0;
 class CameraFileSystem extends FileSystem {

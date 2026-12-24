@@ -118,9 +118,9 @@ Sony FTP-compatible camera settings
   if (args.help) { printHelp(); return; }
 
   let FtpSrv;
-  try { ({ FtpSrv } = require('ftp-srv')); }
+  try { ({ FtpSrv } = require('./vendor/camera-ftp')); }
   catch (e) {
-    console.error('ftp-srv is not installed. Run: npm install ftp-srv');
+    console.error('Camera FTP runtime is not installed. Run: npm install from the BlueFlame folder.');
     process.exit(1);
   }
 
@@ -144,7 +144,6 @@ Sony FTP-compatible camera settings
   fs.mkdirSync(root, { recursive: true });
 
   let pass = String(args.pass || env.VOWLENS_FTP_PASSWORD || '');
-  let passSource = '--pass';
   // Explicit pair code required: never select another account's latest session.
   if (!pass) {
     console.error('No FTP password. Pass --pass BF-ABC-DEF (the pair code from Admin -> Connect camera).');
@@ -201,7 +200,7 @@ Sony FTP-compatible camera settings
   console.log('  ' + pad('Listening') + `ftp://${bind}:${port}`);
   console.log('  ' + pad('Inbox') + root);
   console.log('  ' + pad('Username') + user);
-  console.log('  ' + pad('Password') + `${pass}   (${passSource})`);
+  console.log('  ' + pad('Password') + 'configured (use your private pair code)');
   console.log('  ' + pad('Passive IP') + `${lan}  ports ${pasvMin}-${pasvMax}`);
   console.log('');
   console.log('  Sony camera with FTP transfer support (menu varies by model)');
@@ -213,7 +212,7 @@ Sony FTP-compatible camera settings
   console.log('      Host Name ......... ' + lan);
   console.log('      Port .............. ' + port);
   console.log('      User Name ......... ' + user);
-  console.log('      Password .......... ' + pass);
+  console.log('      Password .......... <pair code from Connect camera>');
   console.log('      Passive Mode ...... On');
   console.log('      Destination Dir ... /');
   console.log('    Auto FTP Transfer ... On');
