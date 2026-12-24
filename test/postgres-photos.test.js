@@ -5,7 +5,7 @@ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-photos-'));
 Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid/test',PHOTO_STORAGE:'postgres',ADMIN_EMAIL:'pgphoto@test.io',ADMIN_PASSWORD:'photo-password-123',SESSION_SECRET:'test-session-secret-for-pg-photos',RETENTION_JOB_SECRET:'pg-retention-test-secret'});
 for(const k of ['VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
 // Test real pgkv logic with an isolated fake SQL backend, no production database.
-let rows=new Map(),ts=0,commits=0,presenceCalls=0,blobReads=0;const counts=new Map(),usage=new Map();
+let warningBytes=null,rows=new Map(),ts=0,commits=0,presenceCalls=0,blobReads=0;const counts=new Map(),usage=new Map();
 class Pool {
  on(){} async end(){}
  async query(sql,args=[]){return this.execute(rows,sql,args)}
@@ -19,7 +19,7 @@ class Pool {
   if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
   if(sql.startsWith('select k from vl_blobs')){presenceCalls++;return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k}))}};
   if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
-  if(sql.startsWith('select coalesce(sum'))return {rows:[{bytes:[...target].filter(([k])=>k.startsWith('blob:')&&k!=='blob:'+args[0]).reduce((n,[,v])=>n+v.v.length,0)}]};
+  if(sql.startsWith('select coalesce(sum'))return {rows:[{bytes:args[0]===''&&warningBytes!==null?warningBytes:[...target].filter(([k])=>k.startsWith('blob:')&&k!=='blob:'+args[0]).reduce((n,[,v])=>n+v.v.length,0)}]};
   if(sql.startsWith('select v from')){if(sql.includes('vl_blobs'))blobReads++;const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
   if(sql.startsWith('insert into vl_kv')&&Array.isArray(args[0])){args[0].forEach((k,i)=>target.set(k,{v:Buffer.from(args[1][i]),ts:++ts}));return {rows:[]};}
   if(sql.startsWith('insert into')){const key=(sql.includes('vl_blobs')?'blob:':'')+args[0],row={v:Buffer.from(args[1]),ts:++ts};target.set(key,row);return {rows:[row]}}
@@ -80,6 +80,14 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  delete process.env.VERCEL;delete process.env.APP_MODE;process.env.DATA_DIR=folder;delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);
  const relogin=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});assert.equal(relogin.status,200);cookie=relogin.headers.get('set-cookie').split(';')[0];
  const stats=await j('GET','/api/stats');assert.equal(stats.searches,108);assert.equal(stats.matches,106);assert.deepEqual(stats.dl,{single:4,zip:3});
+ assert.equal(stats.storageWarning,false);
+ const realNow=Date.now;let fakeNow=realNow()+31000;Date.now=()=>fakeNow;
+ warningBytes=80*1024*1024-1;assert.equal((await j('GET','/api/stats')).storageWarning,false);
+ fakeNow+=31000;warningBytes=80*1024*1024;assert.equal((await j('GET','/api/stats')).storageWarning,true);
+ await j('PUT','/api/settings',{warn:false});assert.equal((await j('GET','/api/stats')).storageWarning,null);
+ await j('PUT','/api/settings',{warn:true});assert.equal((await j('GET','/api/stats')).storageWarning,true);
+ fakeNow+=31000;warningBytes=0;assert.equal((await j('GET','/api/stats')).storageWarning,false);
+ Date.now=realNow;warningBytes=null;console.log('PASS Shared PostgreSQL photo storage warning: 80% threshold, toggle and recovery.');
  const tok=await j('POST','/api/auth/tokens',{label:'Camera'},201);const usedBefore=commits;
  const camera=await transport('http://test.invalid/api/events',{headers:{authorization:'Bearer '+tok.token}});assert.equal(camera.status,200);assert.equal(commits,usedBefore);assert.ok((await j('GET','/api/auth/tokens')).tokens[0].used>0);
  const list=await j('GET','/api/events');assert.deepEqual(list.events[0].stats,{searches:108,matches:106,single:4,zip:3});

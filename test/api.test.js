@@ -117,9 +117,9 @@ const vec = (base, noise = 0) => Array.from({ length: 128 }, (_, i) => Math.sin(
     for (let i = 0; i < 60; i++) { const x = await guest('POST', `/api/e/${tok}/match`, { d: vec(50 + i) }); assert.equal(x.r.status, 200); }
   });
   await ok('settings and password change', async () => {
-    await J('PUT', '/api/settings', { base: 'https://x.io/e/', evil: 'ignored' }); const st = (await J('GET', '/api/settings')).j.settings; assert.equal(st.base, 'https://x.io/e/'); assert.equal(st.evil, undefined);
+    await J('PUT', '/api/settings', { base: 'https://x.io/e/', evil: 'ignored' }); const st = (await J('GET', '/api/settings')).j.settings; assert.equal(st.base, 'https://x.io'); assert.equal(st.evil, undefined);
     assert.equal((await J('POST', '/api/auth/password', { old: 'correct-horse-12', new: 'short' })).r.status, 400);
-    assert.equal((await J('POST', '/api/auth/password', { old: 'correct-horse-12', new: 'another-strong-pass' })).r.status, 200);
+    const changed=await J('POST', '/api/auth/password', { old: 'correct-horse-12', new: 'another-strong-pass' });assert.equal(changed.r.status,200); assert.equal((await J('GET','/api/settings')).r.status,401);cookie=changed.r.headers.get('set-cookie').split(';')[0];
   });
   await ok('regenerate kills old link; revoke kills the new one', async () => {
     const t2 = (await J('POST', `/api/events/${ev.id}/regen-token`)).j.event.token; assert.notEqual(t2, tok); assert.equal((await guest('GET', '/api/e/' + tok)).r.status, 404); assert.equal((await guest('GET', '/api/e/' + t2)).r.status, 200);

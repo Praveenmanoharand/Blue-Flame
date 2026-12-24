@@ -42,6 +42,7 @@ module.exports.open = async url => {
   }
   return {
     kind: 'postgres',
+    async getBlobTotalBytes(){const r=await query('select coalesce(sum(octet_length(v)), 0)::bigint as bytes from vl_blobs where k <> $1',['']);return Number(r.rows[0].bytes)||0;},
     async get(k) { const r = await query('select v from vl_kv where k=$1', [k]); return r.rows[0] ? r.rows[0].v : null; },
     async getMeta(keys) {
       const r = await query('select k, (extract(epoch from updated) * 1000000)::bigint as ts from vl_kv where k = any($1)', [keys]);

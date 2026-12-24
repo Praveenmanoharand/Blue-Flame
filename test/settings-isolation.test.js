@@ -1,0 +1,112 @@
+'use strict';
+// Local isolated test: never use the project's database, secrets or photos.
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createTransport}=require('./offline-transport');
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bf-settings-'));
+for(const k of ['DATABASE_URL','VERCEL','APP_MODE','S3_BUCKET','PUBLIC_GUEST_URL','ADMIN_KEY','RETENTION_EMAIL_ENABLED','RETENTION_EMAIL_API_KEY','RETENTION_EMAIL_FROM','RETENTION_RUN_LOCAL'])delete process.env[k];
+Object.assign(process.env,{DATA_DIR:folder,ADMIN_EMAIL:'owner@test.invalid',ADMIN_PASSWORD:'owner-pass-12345',PHOTO_STORAGE:'auto',SESSION_SECRET:'test-settings-isolation-secret',RETENTION_JOB_SECRET:'test-retention-secret'});
+const start=Date.now();let clock=start;Date.now=()=>clock;
+let transport=createTransport(require('../server').handle);
+const base='http://test.invalid',A={email:'owner@test.invalid',password:'owner-pass-12345'},B={email:'studio-b@test.invalid',password:'studio-b-pass-12345',name:'Studio B'};
+const jpeg=tag=>Buffer.concat([Buffer.from([255,216,255,224]),Buffer.from('isolated fixture '+tag),Buffer.from([255,217])]);
+async function req(actor,method,url,body,status=200,extra={}){
+ const headers={'x-requested-with':'blueflame','content-type':Buffer.isBuffer(body)?'application/octet-stream':'application/json','x-filename':'same.jpg',...extra};
+ if(actor?.cookie)headers.cookie=actor.cookie;if(actor?.token)headers.authorization='Bearer '+actor.token;
+ const r=await transport(base+url,{method,headers,body:body===undefined?undefined:Buffer.isBuffer(body)?body:JSON.stringify(body)});
+ assert.equal(r.status,status,method+' '+url+' returned '+r.status+' expected '+status);return r;
+}
+const j=async(...args)=>(await req(...args)).json();
+async function signin(actor,signup=false){const r=await req(null,'POST','/api/auth/'+(signup?'signup':'login'),{email:actor.email,password:actor.password,name:actor.name},signup?201:200);actor.cookie=r.headers.get('set-cookie').split(';')[0];actor.uid=(await r.json()).uid;}
+const ep=e=>'/api/events/'+e.id, gp=e=>'/api/e/'+e.token;
+(async()=>{
+ await signin(A);await signin(B,true);assert.notEqual(A.uid,B.uid);
+ const signups=await Promise.all(Array.from({length:2},()=>transport(base+'/api/auth/signup',{method:'POST',headers:{'x-requested-with':'blueflame','content-type':'application/json'},body:JSON.stringify({email:'race@test.invalid',password:'race-password-123'})})));
+ assert.deepEqual(signups.map(r=>r.status).sort(),[201,409]);
+ // Exactly one account exists after concurrent signup.
+ const race={email:'race@test.invalid',password:'race-password-123'};await signin(race);
+ const ra=await j(A,'PUT','/api/settings',{base:'https://photos.test.invalid/e/',name:'Studio A',warn:false});
+ assert.equal(ra.settings.base,'https://photos.test.invalid');assert.equal(ra.settings.name,'Studio A');assert.equal(ra.settings.warn,false);
+ const initialB=await j(B,'GET','/api/settings');assert.equal(initialB.settings.name,'Studio B');assert.equal(initialB.settings.base,'');assert.equal(initialB.settings.warn,true);
+ await j(B,'PUT','/api/settings',{base:'https://photos.test.invalid/live/',name:'Studio B',warn:true});
+ for(const value of ['javascript:alert(1)','https://photos.test.invalid/e/token','https://a.test.invalid/?bad=1','https://user@a.test.invalid'])await j(A,'PUT','/api/settings',{base:value},400);
+ await j(A,'PUT','/api/settings',{warn:'false'},400);assert.equal((await j(A,'GET','/api/settings')).settings.base,'https://photos.test.invalid');
+ // Simulate a stale tab: expected A but the shared browser cookie now belongs to B.
+ const stale={'x-blueflame-studio':A.uid};
+ const mismatch=await j(B,'GET','/api/settings',undefined,409,stale);assert.equal(mismatch.code,'STUDIO_SESSION_CHANGED');
+ await j(B,'PUT','/api/settings',{name:'Wrong studio'},409,stale);
+ await j(B,'POST','/api/events',{name:'Wrong studio'},409,stale);
+ await j(B,'POST','/api/auth/tokens',{label:'Wrong studio'},409,stale);
+ await j(B,'POST','/api/auth/logout',undefined,409,stale);
+ await req(B,'GET','/api/events/all/stream?studio='+A.uid,undefined,409);
+ await req(B,'GET','/api/qr/permanent.svg?studio='+A.uid,undefined,409);
+ await req(B,'GET','/api/qr/permanent.svg?studio='+B.uid);
+ assert.equal((await j(B,'GET','/api/settings',undefined,200,{'x-blueflame-studio':B.uid})).settings.name,'Studio B');
+ assert.equal((await j(B,'GET','/api/events')).events.length,0);assert.equal((await j(B,'GET','/api/auth/tokens')).tokens.length,0);
+ console.log('PASS stale browser tab rejected before reading, saving settings, creating events/tokens, streaming or signing out the other studio.');
+ console.log('PASS General: canonical guest URL, invalid URL rejection, display name, warning preference, isolated settings.');
+ const ea=(await j(A,'POST','/api/events',{name:'Same Wedding',retentionDays:7},201)).event;
+ const eb=(await j(B,'POST','/api/events',{name:'Same Wedding',retentionDays:7},201)).event;
+ assert.notEqual(ea.id,eb.id);assert.notEqual(ea.token,eb.token);
+ const la=await j(A,'GET','/api/events'),lb=await j(B,'GET','/api/events');
+ assert.deepEqual(la.events.map(e=>e.id),[ea.id]);assert.deepEqual(lb.events.map(e=>e.id),[eb.id]);
+ assert.equal(la.permanent_url,'https://photos.test.invalid/live/'+A.uid);assert.equal(lb.permanent_url,'https://photos.test.invalid/live/'+B.uid);assert.notEqual(la.permanent_url,lb.permanent_url);
+ assert.equal(la.events[0].guest_url,'https://photos.test.invalid/e/'+ea.token);assert.equal(lb.events[0].guest_url,'https://photos.test.invalid/e/'+eb.token);
+ const qa=await req(A,'GET',ep(ea)+'/qr.svg'),qb=await req(B,'GET',ep(eb)+'/qr.svg');
+ assert.match(qa.headers.get('content-type'),/image\/svg/);assert.notEqual(await qa.text(),await qb.text());
+ await req(null,'GET',ep(ea)+'/qr.svg',undefined,401);await req(A,'GET',ep(eb)+'/qr.svg',undefined,403);await req(B,'GET',ep(ea)+'/qr.svg',undefined,403);
+ assert.notEqual(await (await req(A,'GET','/api/qr/permanent.svg')).text(),await (await req(B,'GET','/api/qr/permanent.svg')).text());
+ console.log('PASS QR: same event names and domain, distinct event IDs/tokens and SVGs; private QR routes owner-scoped.');
+ const ta=await j(A,'POST','/api/auth/tokens',{label:'Camera'},201),tb=await j(B,'POST','/api/auth/tokens',{label:'Camera'},201);
+ assert.notEqual(ta.token,tb.token);assert.notEqual(ta.id,tb.id);
+ await j(A,'POST','/api/auth/tokens',{label:'Extra'},403);
+ const at={token:ta.token},bt={token:tb.token};
+ assert.deepEqual((await j(at,'GET','/api/events')).events.map(e=>e.id),[ea.id]);
+ assert.deepEqual((await j(bt,'GET','/api/events')).events.map(e=>e.id),[eb.id]);
+ assert.deepEqual((await j(A,'GET','/api/auth/tokens')).tokens.map(t=>t.id),[ta.id]);assert.deepEqual((await j(B,'GET','/api/auth/tokens')).tokens.map(t=>t.id),[tb.id]);
+ assert.ok(!(JSON.stringify(await j(A,'GET','/api/auth/tokens')).includes(ta.token)));
+ await j(B,'DELETE','/api/auth/tokens/'+ta.id,undefined,403);
+ await req(at,'GET','/api/settings',undefined,401);await req(at,'POST','/api/auth/password',{old:A.password,new:'test-test-test'},401);await req(at,'GET',ep(ea)+'/qr.svg',undefined,401);
+ await req(at,'POST',ep(eb)+'/photos',jpeg('cross'),403);await req(bt,'POST',ep(ea)+'/photos',jpeg('cross'),403);
+ const pa=(await j(at,'POST',ep(ea)+'/photos',jpeg('A'),201)).photo,pb=(await j(bt,'POST',ep(eb)+'/photos',jpeg('B'),201)).photo;
+ assert.notEqual(pa.id,pb.id);
+ const d=Array(128).fill(.1);
+ for(const [owner,e,p] of [[A,ea,pa],[B,eb,pb]]){await j(owner,'POST','/api/photos/'+p.id+'/faces',{faces:[{d}]});await j(owner,'PATCH',ep(e),{status:'Live'});}
+ await j(A,'POST','/api/photos/'+pb.id+'/faces',{faces:[{d}]},403);
+ await req(A,'GET','/api/photos/'+pb.id+'/file',undefined,403);await req(B,'GET','/api/photos/'+pa.id+'/file',undefined,403);
+ const ma=await j(null,'POST',gp(ea)+'/match',{d}),mb=await j(null,'POST',gp(eb)+'/match',{d});
+ assert.deepEqual(ma.photos.map(p=>p.id),[pa.id]);assert.deepEqual(mb.photos.map(p=>p.id),[pb.id]);
+ assert.deepEqual(Buffer.from(await (await req(null,'GET',ma.photos[0].full)).arrayBuffer()),jpeg('A'));
+ assert.deepEqual(Buffer.from(await (await req(null,'GET',mb.photos[0].full)).arrayBuffer()),jpeg('B'));
+ await req(null,'GET',gp(eb)+'/p/'+pb.id+'?k='+ma.k+'&s=f',undefined,403);
+ await req(null,'GET',gp(ea)+'/p/'+pb.id+'?k='+ma.k+'&s=f',undefined,403);
+ await j(null,'POST',gp(ea)+'/zip',{k:ma.k,ids:[pb.id]},403);await j(null,'POST',gp(eb)+'/zip',{k:ma.k,ids:[pa.id]},403);
+ for(const [event,match,p,own,other] of [[ea,ma,pa,'A','B'],[eb,mb,pb,'B','A']]){const z=Buffer.from(await (await req(null,'POST',gp(event)+'/zip',{k:match.k,ids:[p.id]})).arrayBuffer());assert.equal(z.readUInt32LE(0),0x04034b50);assert.ok(z.includes(jpeg(own)));assert.ok(!z.includes(jpeg(other)));}
+ assert.deepEqual((await j(null,'GET','/api/events/active?studio='+A.uid)).events.map(e=>e.token),[ea.token]);
+ assert.deepEqual((await j(null,'GET','/api/events/active?studio='+B.uid)).events.map(e=>e.token),[eb.token]);
+ assert.deepEqual((await j(null,'GET','/api/events/active')).events,[]);
+ console.log('PASS Camera tokens and guest isolation: scoped token list/upload permissions, identical face descriptors, photo bytes, ZIPs and permanent QR event lists.');
+ const regenerated=(await j(A,'POST',ep(ea)+'/regen-token')).event;assert.notEqual(regenerated.token,ea.token);assert.notEqual(regenerated.token,eb.token);
+ await req(null,'GET',gp(ea),undefined,404);await req(null,'GET',gp(eb));await req(null,'GET',gp(regenerated));await req(null,'GET',ma.photos[0].full,undefined,404);
+ const oldCookie={cookie:A.cookie};
+ await j(A,'POST','/api/auth/password',{old:'wrong',new:'new-strong-password'},401);await j(A,'GET','/api/settings');
+ const changed=await req(A,'POST','/api/auth/password',{old:A.password,new:'new-strong-password'});A.cookie=changed.headers.get('set-cookie').split(';')[0];
+ await req(oldCookie,'GET','/api/settings',undefined,401);await req(A,'GET','/api/settings');
+ await req(null,'POST','/api/auth/login',{email:A.email,password:A.password},401);
+ await req(null,'GET','/api/settings',undefined,401,{'x-admin-key':A.password});
+ A.password='new-strong-password';await signin(A);await signin(B);
+ await j(A,'DELETE','/api/auth/tokens/'+ta.id);await req(at,'GET','/api/events',undefined,401);await req(bt,'GET','/api/events');
+ await new Promise(r=>setTimeout(r,350));delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);
+ await req(null,'POST','/api/auth/login',{email:A.email,password:'owner-pass-12345'},401);await signin(A);await req(at,'GET','/api/events',undefined,401);
+ assert.equal((await j(A,'GET','/api/settings')).settings.name,'Studio A');
+ console.log('PASS Password: wrong old password rejected, active replacement session, old session and password rejected, legacy admin-key bypass closed, durable restart and token revocation.');
+ clock+=4*86400000;await signin(A);await signin(B);
+ const na=await j(A,'GET','/api/notifications/retention'),nb=await j(B,'GET','/api/notifications/retention');
+ assert.equal(na.unread,1);assert.equal(nb.unread,1);assert.equal(na.notifications[0].eventId,ea.id);assert.equal(nb.notifications[0].eventId,eb.id);
+ await j(A,'POST','/api/notifications/retention/read',{all:true});assert.equal((await j(A,'GET','/api/notifications/retention')).unread,0);assert.equal((await j(B,'GET','/api/notifications/retention')).unread,1);
+ console.log('PASS Retention notifications: separate same-name event reminders; mark read is owner-scoped.');
+ await j(A,'DELETE',ep(ea));assert.equal((await j(B,'GET','/api/events')).events.length,1);
+ const remaining=await j(null,'POST',gp(eb)+'/match',{d});assert.deepEqual(remaining.photos.map(p=>p.id),[pb.id]);assert.deepEqual(Buffer.from(await (await req(null,'GET',remaining.photos[0].full)).arrayBuffer()),jpeg('B'));
+ console.log('PASS Deletion: deleting Studio A event does not affect Studio B gallery.');
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
+

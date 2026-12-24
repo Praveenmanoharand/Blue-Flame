@@ -663,7 +663,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
 <div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><button type="button" class="tag" id="plan_pill" data-go="billing" style="cursor:pointer;border:0">Free Plan</button><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="retention_bell" aria-label="Retention notifications" aria-controls="retention_notices" aria-expanded="false">Notifications</button><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
-<div id="retention_notices" class="lg soft" hidden style="margin-bottom:14px;padding:16px" role="region" aria-labelledby="retention_heading"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><b id="retention_heading">Retention notifications</b><div class="row"><button type="button" class="gb sm" id="retention_read" disabled>Mark all read</button><button type="button" class="gb sm" id="retention_close" aria-label="Close retention notifications">Close</button></div></div><div id="retention_list" aria-live="polite"><p>Loading notifications...</p></div></div><div class="vw" id="v_overview"><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
+<div id="retention_notices" class="lg soft" hidden style="margin-bottom:14px;padding:16px" role="region" aria-labelledby="retention_heading"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><b id="retention_heading">Retention notifications</b><div class="row"><button type="button" class="gb sm" id="retention_read" disabled>Mark all read</button><button type="button" class="gb sm" id="retention_close" aria-label="Close retention notifications">Close</button></div></div><div id="retention_list" aria-live="polite"><p>Loading notifications...</p></div></div><div class="vw" id="v_overview"><p id="storage_warning" hidden style="color:var(--ink2);margin:8px 0" role="status">Temporary shared PostgreSQL photo storage is at least 80% full. Download and remove unneeded events to free space.</p><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
 <div class="vw" id="v_events"><div class="row r" style="margin-bottom:18px"><button class="gb pr" id="ne">+ New event</button></div><div id="evl"></div></div>
 <div class="vw" id="v_proofing">
   <div class="row" style="margin-bottom:16px;justify-content:space-between;flex-wrap:wrap;gap:12px">
@@ -785,10 +785,10 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <div class="row"><button class="gb pr" id="q_pr">Print</button><button class="gb" id="q_png">Download PNG</button></div></aside></div></div>
 <div class="vw" id="v_downloads"><div class="g g4" id="dlk" style="margin-bottom:18px"></div><div class="lg soft cd" style="margin-bottom:18px"><div class="row" style="justify-content:space-between;margin-bottom:18px"><h3 class="pf" id="dlh" style="margin:0">Downloads this week <span class="tag">DEMO</span></h3><div class="dllg" id="dllg"></div></div><div class="bars" id="bars"></div></div><div class="lg soft cd"><div class="row" style="justify-content:space-between;margin-bottom:14px"><h3 class="pf" style="margin:0">By event</h3><button class="gb sm" id="dcsv">Export CSV</button></div><ul class="lgl" id="dtb"></ul></div></div>
 <div class="vw" id="v_mod"><p style="color:var(--ink2);margin:0 0 18px;font-size:14px">Reports from guests ("This isn't me", "Remove my photo"). Sample reports below are DEMO.</p><div id="modl"></div><div class="lg soft cd" style="margin-top:8px"><h3 class="pf" style="margin:0 0 12px">Action log</h3><ul class="lgl" id="mlog"></ul></div></div>
-<div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com/e/"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% storage</label></div>
+<div class="vw" id="v_settings"><div class="two"><div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">General</h3><label class="f">Guest page URL (where guests open the QR link)<input class="in" id="s_base" placeholder="https://your-domain.com"></label><label class="f">Display name<input class="in" id="s_name" value="Admin"></label><label class="f">Photo indexing (this browser)<select class="in" id="s_det"><option value="416">Fast (416)</option><option value="512">Balanced (512)</option><option value="608">Accurate, finds small faces (608)</option></select></label><label class="row" style="font-size:14px;font-weight:600;cursor:pointer"><input type="checkbox" id="s_warn" checked style="width:22px;height:22px;accent-color:var(--ac)"> Warn me at 80% shared PostgreSQL photo storage</label></div>
 <div class="lg soft cd" style="display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Event photo retention</h3><p>Free: 7 days. Pro: up to 15 days. Studio: up to 30 days. Set the retention period in Events. Expiry reminders appear in the Notifications bell and do not require email. Guest selfies are processed without storing the selfie; ZIP downloads are streamed.</p></div></div>
 <div class="lg soft cd" style="margin-top:18px;display:flex;flex-direction:column;gap:14px;max-width:480px"><h3 class="pf" style="margin:0">Change password <span class="tag" id="pwt">Demo</span></h3><input class="in" type="password" id="p_o" placeholder="Current password" autocomplete="current-password"><input class="in" type="password" id="p_n" placeholder="New password (min 10 chars)" autocomplete="new-password"><div class="err" id="pw_err" role="alert" aria-live="polite"></div><button type="button" class="gb" id="sp">Update password</button></div>
-<div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><select class="in" id="tk_fn" style="max-width:220px" hidden title="Function for camera uploads"></select><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
+<div class="lg soft cd" id="tkc" hidden style="margin-top:18px;display:flex;flex-direction:column;gap:14px"><h3 class="pf" style="margin:0">Camera uploader</h3><p style="margin:0;color:var(--ink2);font-size:14px;line-height:1.5">Create a token for the laptop that your cameras send photos to. The token can only upload photos, nothing else. Then run the command below on that laptop.</p><div class="row"><input class="in" id="tk_l" placeholder="Label, e.g. Studio laptop" style="max-width:280px"><select class="in" id="tk_event" style="max-width:240px" aria-label="Camera upload event"></select><select class="in" id="tk_fn" style="max-width:220px" hidden title="Function for camera uploads"></select><button type="button" class="gb pr" id="tk_new">Create token</button></div><div id="tk_out"></div><ul class="lgl" id="tk_list"></ul></div>
 <div class="err" id="s_err" role="alert" aria-live="polite" style="margin-top:14px"></div>
 <div class="row" style="margin-top:8px"><button type="button" class="gb pr" id="ss">Save settings</button><button type="button" class="gb dg" id="sr">Clear demo data</button></div></div>
 <div class="vw" id="v_billing">
@@ -845,7 +845,8 @@ document.addEventListener("error",e=>{const i=e.target;if(i.tagName==="IMG"&&!i.
 let cfcb=null;function ask(m,cb){$("cf_m").textContent=m;cfcb=cb;$("cf").classList.add("on")}
 function cnt(el){const t=+el.dataset.n;if(!t)return;let s0=null;const f=ts=>{s0=s0||ts;const q=Math.min((ts-s0)/800,1);el.textContent=Math.round(t*q);if(q<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
 const FL=[];
-function logA(m){const l=ST.get("vl_log",[]);l.unshift({m,t:new Date().toLocaleString()});ST.set("vl_log",l.slice(0,30));FL.forEach(f=>f.act(m))}
+function activityLogKey(){return BACK?(CURRENT_UID?"vl_log_"+CURRENT_UID:null):"vl_log"}
+function logA(m){const key=activityLogKey();if(!key)return;const l=ST.get(key,[]);l.unshift({m,t:new Date().toLocaleString()});ST.set(key,l.slice(0,30));FL.forEach(f=>f.act(m))}
 const tok=()=>[...crypto.getRandomValues(new Uint8Array(10))].map(b=>b.toString(36).padStart(2,"0")).join("").slice(0,18);
 let authed=false,fails=0,lock=0,events=ST.get("vl_events",[]);
 const DEF={event:{name:"Priya & Arun Wedding",date:"14 Nov 2026",downloadQuality:"original",watermark:false,strictness:"strict"},contact:{name:"",phone:"",whatsapp:"",email:"",instagram:"",website:""}};
@@ -2799,22 +2800,25 @@ function qrToSvg(text){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${t} ${t}" shape-rendering="crispEdges"><rect width="${t}" height="${t}" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
 }
 function saveBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function permanentQrEndpoint(){return "/api/qr/permanent.svg?studio="+encodeURIComponent(CURRENT_UID)}
 async function downloadPermanentQrSvg(){
+  const epoch=sessionEpoch,liveUrl=permLiveUrl();
   try{
     let svg="";
-    if(BACK){try{const r=await fetch("/api/qr/permanent.svg");if(r.ok)svg=await r.text()}catch(e){}}
-    if(!svg)svg=qrToSvg(permLiveUrl());
+    if(BACK){const r=await fetch(permanentQrEndpoint(),{credentials:"same-origin"});if(!r.ok)throw new Error("Could not verify studio QR. Sign in again if your account changed.");svg=await r.text();if(epoch!==sessionEpoch||!authed)return;}
+    if(!svg)svg=qrToSvg(liveUrl);
     saveBlob(new Blob([svg],{type:"image/svg+xml"}),"blueflame-permanent-banner-qr.svg");
     toast("Banner QR (SVG) downloaded");
   }catch(err){toast("Download error: "+err.message)}
 }
 async function downloadPermanentQrPng(size=3000){
+  const epoch=sessionEpoch,liveUrl=permLiveUrl();
   try{
     toast("Generating "+size+"px PNG…");
     let canvas=null;
     if(BACK){
       try{
-        const r=await fetch("/api/qr/permanent.svg");
+        const r=await fetch(permanentQrEndpoint(),{credentials:"same-origin"});if(!r.ok)throw new Error("Could not verify studio QR. Sign in again if your account changed.");
         if(r.ok){
           const url=URL.createObjectURL(new Blob([await r.text()],{type:"image/svg+xml;charset=utf-8"}));
           const img=await new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url});
@@ -2822,10 +2826,10 @@ async function downloadPermanentQrPng(size=3000){
           const x=canvas.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,size,size);x.imageSmoothingEnabled=false;x.drawImage(img,0,0,size,size);
           URL.revokeObjectURL(url);
         }
-      }catch(e){canvas=null}
+      }catch(e){if(BACK)throw e;canvas=null}
     }
-    if(!canvas)canvas=qrToCanvas(permLiveUrl(),size);
-    canvas.toBlob(b=>{if(!b){toast("Could not create PNG");return}saveBlob(b,"blueflame-permanent-banner-"+size+"px.png");toast(size+"px PNG downloaded")},"image/png");
+    if(BACK&&(epoch!==sessionEpoch||!authed))return;if(!canvas)canvas=qrToCanvas(liveUrl,size);
+    canvas.toBlob(b=>{if(BACK&&(epoch!==sessionEpoch||!authed))return;if(!b){toast("Could not create PNG");return}saveBlob(b,"blueflame-permanent-banner-"+size+"px.png");toast(size+"px PNG downloaded")},"image/png");
   }catch(err){toast("Download error: "+err.message)}
 }
 
@@ -2862,9 +2866,9 @@ function renderPermanentBannerCard(targetId="permanentBannerCard"){
   };
   if(BACK){
     const im=new Image();im.alt="Permanent banner QR";
-    im.onload=()=>{box.innerHTML="";box.appendChild(im)};
-    im.onerror=()=>local();
-    im.src="/api/qr/permanent.svg?t="+Date.now();
+    const epoch=sessionEpoch;im.onload=()=>{if(epoch!==sessionEpoch||!authed)return;box.innerHTML="";box.appendChild(im)};
+    im.onerror=()=>{if(epoch===sessionEpoch&&authed)box.textContent="Could not verify studio QR. Sign in again if your account changed."};
+    im.src=permanentQrEndpoint()+"&t="+Date.now();
   }else local();
 }
 
@@ -2949,6 +2953,7 @@ async function openFeedbackModal(ev) {
 /* ===== overview ===== */
 let lastOvSt=null,ovPollT=null,ovPollBusy=false,statsPrefetchP=null;
 function paintOverview(st,animateNums){
+ $("storage_warning").hidden=!(st&&st.storageWarning===true);
  const live=events.filter(e=>e.status==="Live").length;
  const K=st?[["Total events",st.events,""],["Live events",st.live,""],["Photos uploaded",st.photos,fmtB(st.bytes)],["Faces indexed",st.faces,st.indexed+" of "+st.photos+" photos"],["Guest downloads",st.dl.single+st.dl.zip,st.dl.single+" single · "+st.dl.zip+" ZIP"],["Open reports",st.reportsOpen,""]]:(BACK?[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","…","Loading…"],["Faces indexed","…","Loading…"],["Guest downloads","…","Loading…"],["Open reports","…",""]]:[["Total events",events.length,""],["Live events",live,""],["Photos uploaded","—","Needs backend"],["AI indexing","—","Needs backend"],["Guest downloads","—","Needs backend"],["Revenue","Coming Later",""]]);
  const prevVals=[...$("kpis").querySelectorAll(".kp b")].map(b=>b.textContent);
@@ -2956,7 +2961,7 @@ function paintOverview(st,animateNums){
  if(animateNums&&!prevVals.length)document.querySelectorAll("#kpis .kp b[data-n]").forEach(cnt);
  if(st)FL.forEach(f=>{if(f.setStats)f.setStats(st)});
  const phHtml=st?(st.recent.map(id=>`<img alt="" loading="lazy" data-go="photos" style="cursor:pointer" src="/api/photos/${id}/thumb">`).join("")||'<p style="grid-column:1/-1;color:var(--ink2);margin:0">No photos uploaded yet.</p>'):(BACK?'<p style="grid-column:1/-1;color:var(--ink2);margin:0">Loading recent photos…</p>':lib.slice(0,6).map(p=>`<img alt="" src="${p.src}">`).join(""));
- $("ovx").innerHTML=`<div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent photos ${BACK||st?"":'<span class="tag">DEMO</span>'}</h3><div class="thr">${phHtml}</div></div><div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent activity</h3><ul class="lgl">${ST.get("vl_log",[]).slice(0,6).map(x=>`<li><b>${esc(x.m)}</b><span>${esc(x.t)}</span></li>`).join("")||"<li>No activity yet. Create an event to get started.</li>"}</ul></div>`;
+ $("ovx").innerHTML=`<div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent photos ${BACK||st?"":'<span class="tag">DEMO</span>'}</h3><div class="thr">${phHtml}</div></div><div class="lg soft cd"><h3 class="pf" style="margin:0 0 12px">Recent activity</h3><ul class="lgl">${(activityLogKey()?ST.get(activityLogKey(),[]):[]).slice(0,6).map(x=>`<li><b>${esc(x.m)}</b><span>${esc(x.t)}</span></li>`).join("")||"<li>No activity yet. Create an event to get started.</li>"}</ul></div>`;
 }
 function diffOverviewEvents(prev,next){
  if(!prev||!next)return;
@@ -2975,10 +2980,10 @@ function startOverviewPoll(){
  if(ovPollT)return;
  ovPollT=setInterval(async()=>{
   if(!BACK||!authed||ovPollBusy||document.hidden||document.body.dataset.r!=="app"||!$("v_overview").classList.contains("on"))return;
-  ovPollBusy=true;
+  ovPollBusy=true;const epoch=sessionEpoch;
   try{
    const st=await api("GET","/api/stats",undefined,null,{silent:true});
-   const prev=lastOvSt;lastOvSt=st;
+   if(epoch!==sessionEpoch||!authed)return;const prev=lastOvSt;lastOvSt=st;
    paintOverview(st,false);
    diffOverviewEvents(prev,st);
   }catch(e){}finally{ovPollBusy=false}
@@ -2995,18 +3000,18 @@ async function overview(){
     if(window._flowSSE)try{window._flowSSE.close()}catch(e){}
     window._flowSSE_eid=streamId;
     try{
-     const es=new EventSource("/api/events/"+streamId+"/stream");
+     const epoch=sessionEpoch,es=new EventSource("/api/events/"+streamId+"/stream?studio="+encodeURIComponent(CURRENT_UID));
      window._flowSSE=es;
-     es.onmessage=msg=>{try{const d=JSON.parse(msg.data);FL.forEach(f=>{if(f.event)f.event(d)})}catch(err){}};
+     es.onmessage=msg=>{if(epoch!==sessionEpoch||!authed)return;try{const d=JSON.parse(msg.data);FL.forEach(f=>{if(f.event)f.event(d)})}catch(err){}};
     }catch(e){}
    }
   }else{
    startOverviewPoll();
   }
   try{
-   const p=statsPrefetchP||api("GET","/api/stats",undefined,null,{silent:true});statsPrefetchP=null;
+   const epoch=sessionEpoch,p=statsPrefetchP||api("GET","/api/stats",undefined,null,{silent:true});statsPrefetchP=null;
    const st=await p;
-   if(st){lastOvSt=st;ST.set("vl_stats_cache",st);paintOverview(st,false)}
+   if(st&&epoch===sessionEpoch&&authed){lastOvSt=st;ST.set("vl_stats_cache",st);paintOverview(st,false)}
   }catch(e){}
  }
 }
@@ -3110,7 +3115,7 @@ $("gs").onclick=()=>{if(BACK)return bSaveGuest();ST.set("blueflame_config",read(
 $("ge").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(read(),null,2)],{type:"application/json"}));a.download="blueflame-config.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 
 /* ===== QR codes ===== */
-let qsel=0;const base=()=>{const b=(SET&&SET.base)||ST.get("vl_settings",{}).base||(BACK?(GUEST_ORIGIN||location.origin):"");return b?(b.replace(/\/+$/,"").endsWith("/e")?b.replace(/\/+$/,"")+"/":b.replace(/\/+$/,"")+"/e/"):GUEST_BASE};
+let qsel=0;const base=()=>{if(BACK)return (GUEST_ORIGIN||location.origin).replace(/\/+$/,"")+"/e/";const b=(SET&&SET.base)||ST.get("vl_settings",{}).base||(BACK?(GUEST_ORIGIN||location.origin):"");return b?(b.replace(/\/+$/,"").endsWith("/e")?b.replace(/\/+$/,"")+"/":b.replace(/\/+$/,"")+"/e/"):GUEST_BASE};
 function renderQR(){renderPermanentBannerCard("permanentBannerCardQr");const L=$("qrl"),b=$("qrbox");b.innerHTML="";
  if(!events.length){L.innerHTML=`<div class="lg soft empty"><h3 class="pf">No links yet</h3><p>Create an event to generate its private guest link and QR.</p><button class="gb pr" data-go="events">Create event</button></div>`;$("qrt").textContent="";$("qrurl").textContent="";return}
  if(qsel>=events.length)qsel=0;
@@ -3168,44 +3173,46 @@ const po=new IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle("p
 document.querySelectorAll("#p_home>section,#p_home>footer,#p_pricing section").forEach(e=>po.observe(e));
 
 /* ===== Backend mode: active when this page is served by server.js ===== */
-let GUEST_ORIGIN=location.origin,CURRENT_UID='',SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
+let sessionEpoch=0,settingsReady=false,GUEST_BASE_LOCKED=false,GUEST_ORIGIN=location.origin,CURRENT_UID='',SET={},phs=[],pev=0,gsel=0,repsB=[],FP=null,HEALTH={},pgN=150,DQ=Promise.resolve();window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
 const FACE_JS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js",FACE_MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/";
 const fmtB=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n>1e6?(n/1e6).toFixed(1)+" MB":n>1e3?Math.round(n/1e3)+" KB":n+" B";
 async function api(m,p,b,raw,opts){
- opts=opts||{};const silent=!!opts.silent,ms=opts.timeout||20000;
+ const requestEpoch=sessionEpoch;opts=opts||{};const silent=!!opts.silent,ms=opts.timeout||20000;
  const ac=typeof AbortController!=="undefined"?new AbortController():null;
  const timer=ac?setTimeout(()=>ac.abort(),ms):null;
  const o={method:m,credentials:"same-origin",headers:{...XH},signal:ac?ac.signal:undefined};
+ if(BACK&&authed&&CURRENT_UID&&!["/api/auth/login","/api/auth/signup"].includes(p))o.headers["X-BlueFlame-Studio"]=CURRENT_UID;
  if(raw){o.body=raw.body;Object.assign(o.headers,raw.headers)}else if(b!==undefined){o.headers["Content-Type"]="application/json";o.body=JSON.stringify(b)}
  if(!silent)netStart();
  try{
   const r=await fetch(p,o);let j=null;try{j=await r.json()}catch(e){}
-  if(!r.ok){if(r.status===401&&authed&&p!=="/api/auth/login"){authed=false;resetRetentionPanel();events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);toast("Session expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;er.retryAfter=Number(r.headers.get("retry-after"))||0;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
+  if(requestEpoch!==sessionEpoch)throw new Error("Account session changed; request ignored.");
+  if(!r.ok){if(authed&&((r.status===401&&p!=="/api/auth/login"&&p!=="/api/auth/password")||(r.status===409&&j?.code==="STUDIO_SESSION_CHANGED"))){clearAdminSession();toast("Session changed or expired. Please sign in again");nav("/login")}const er=new Error((j&&j.error)||("HTTP "+r.status));er.status=r.status;er.retryAfter=Number(r.headers.get("retry-after"))||0;if(j&&j.code){er.code=j.code;er.requiredPlan=j.requiredPlan;er.currentPlan=j.currentPlan}throw er}
   return j;
  }catch(err){
   if(err&&err.name==="AbortError")throw new Error("Request timed out. Check your connection and try again.");
   throw err;
  }finally{if(timer)clearTimeout(timer);if(!silent)netEnd()}
 }
-async function loadEvents(){const r=await api("GET","/api/events");if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;switchCameraOwner(CURRENT_UID)}
-async function afterLogin(){startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{SET=r.settings||{}}).catch(()=>{})]);refreshRetentionNotices()}
+async function loadEvents(){const epoch=sessionEpoch,r=await api("GET","/api/events");if(epoch!==sessionEpoch||!authed)return;if(CURRENT_UID&&r.studioId!==CURRENT_UID){clearAdminSession();nav("/login");throw new Error("Account session changed; sign in again.");}if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;switchCameraOwner(CURRENT_UID)}
+async function afterLogin(){const epoch=sessionEpoch;startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{if(epoch===sessionEpoch&&authed)applySettingsResponse(r)}).catch(()=>{})]);if(epoch===sessionEpoch&&authed)refreshRetentionNotices()}
 async function bLogin(){
  const m=$("l_m");m.textContent="";const em=$("l_e").value.trim().toLowerCase(),pw=$("l_p").value;
  return withBusy($("l_go"),"Signing in…",async()=>{
   try{
-   await api("POST","/api/auth/login",{email:em,password:pw});
+   const account=await api("POST","/api/auth/login",{email:em,password:pw});beginAdminSession(account.uid);
   }catch(er){
-   const msg=er.status===429?"Too many attempts. Wait 10 minutes and try again.":er.status===403?"Access denied: Email does not match configured ADMIN_EMAIL.":er.status===401?"Incorrect password for "+em+". Update ADMIN_PASSWORD in Vercel Env Vars & redeploy if needed.":(er.message||"Could not reach the server.");
+   const msg=er.status===429?"Too many attempts. Wait 10 minutes and try again.":er.status===403?"Account not found. Check your email or sign up.":er.status===401?"Incorrect password. Please try again.":(er.message||"Could not reach the server.");
    m.textContent=msg;toast(msg);
    return;
   }
   try{
-   BACK=true;applyBackUI();authed=true;ST.set("vl_authed",true);$("l_p").value="";
-   await afterLogin();
-   postLogin();
+   BACK=true;applyBackUI();$("l_p").value="";
+   const epoch=sessionEpoch;await afterLogin();
+   if(epoch===sessionEpoch&&authed)postLogin();
   }catch(er){
    if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Signed in, but browser did not keep the session cookie (check cookie/privacy settings)."}
-   else postLogin();
+   else if(authed)postLogin();
   }
  });
 }
@@ -3213,22 +3220,22 @@ async function bSignup(){
  const m=$("s_m");m.textContent="";const nm=$("s_n").value.trim(),em=$("s_e").value.trim().toLowerCase(),pw=$("s_p").value;
  return withBusy($("s_go"),"Creating account…",async()=>{
   try{
-   await api("POST","/api/auth/signup",{name:nm,email:em,password:pw});
+   const account=await api("POST","/api/auth/signup",{name:nm,email:em,password:pw});beginAdminSession(account.uid);
   }catch(er){
    const msg=er.status===429?"Too many attempts. Wait a moment and try again.":er.status===409?"An account with this email already exists.":er.status===400?(er.message||"Invalid signup."):(er.message||"Could not reach the server.");
    m.textContent=msg;toast(msg);return;
   }
   try{
-   BACK=true;applyBackUI();authed=true;ST.set("vl_authed",true);$("s_p").value="";
-   await afterLogin();
-   postLogin();
+   BACK=true;applyBackUI();$("s_p").value="";
+   const epoch=sessionEpoch;await afterLogin();
+   if(epoch===sessionEpoch&&authed)postLogin();
   }catch(er){
    if(er.status===401){authed=false;ST.set("vl_authed",false);m.textContent="Account created, but session cookie was not kept."}
-   else postLogin();
+   else if(authed)postLogin();
   }
  });
 }
-async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){toast("Sign-out could not be confirmed. Retry when connected.");return}authed=false;resetRetentionPanel();events=[];lastOvSt=null;CURRENT_UID="";switchCameraOwner("");ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}toast("Signed out");nav("/")}
+async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){if(authed)toast("Sign-out could not be confirmed. Retry when connected.");return}clearAdminSession();toast("Signed out");nav("/")}
 /* events + QR */
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="retention"){const days=Number($("retention_"+i).value);ask(ev.retention?.state==="legacy"?"Start a new retention period for existing managed photos? Download a backup first.":"Confirm this retention period? The first upload date will not change.",async()=>{try{await api("PUT","/api/events/"+ev.id+"/retention",{days,enrollLegacy:true});await loadEvents();renderEvents();toast("Retention updated")}catch(er){toast(er.message)}});return}
@@ -3536,7 +3543,7 @@ function loadFace(){if(window.faceapi&&faceapi.nets.tinyFaceDetector.isLoaded&&f
  return FP||(FP=(async()=>{if(!window.faceapi)await new Promise((ok,no)=>{const x=document.createElement("script");x.src=HEALTH.lib?"/vendor/face-api.js":FACE_JS;x.onload=ok;x.onerror=()=>no(new Error("face library failed to load"));document.head.appendChild(x)});
   const b=HEALTH.models?"/models":FACE_MODELS;await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(b),faceapi.nets.faceLandmark68Net.loadFromUri(b),faceapi.nets.faceRecognitionNet.loadFromUri(b)]);await warm()})().catch(e=>{FP=null;throw e}))}
 async function warm(){try{const c=document.createElement("canvas");c.width=c.height=160;const x=c.getContext("2d");x.fillStyle="#888";x.fillRect(0,0,160,160);await faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:224}));await faceapi.nets.faceLandmark68Net.detectLandmarks(c);await faceapi.nets.faceRecognitionNet.computeFaceDescriptor(c)}catch(e){}}
-async function detectFaces(c){await loadFace();const r=await faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:+ST.get("vl_det",608),scoreThreshold:.45})).withFaceLandmarks().withFaceDescriptors();return r.map(x=>({d:Array.from(x.descriptor,v=>+v.toFixed(5))}))}
+async function detectFaces(c){await loadFace();const size=+ST.get("vl_det",608);const r=await faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:[416,512,608].includes(size)?size:608,scoreThreshold:.45})).withFaceLandmarks().withFaceDescriptors();return r.map(x=>({d:Array.from(x.descriptor,v=>+v.toFixed(5))}))}
 const fit=(bm,mx)=>{const s=Math.min(1,mx/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(bm.width*s));c.height=Math.max(1,Math.round(bm.height*s));c.getContext("2d").drawImage(bm,0,0,c.width,c.height);return c};
 const tb=(c,q)=>new Promise(r=>c.toBlob(r,"image/jpeg",q));
 async function prepare(f){const bm=await createImageBitmap(f,{imageOrientation:"from-image"}).catch(()=>createImageBitmap(f));const web=fit(bm,1600),th=fit(bm,480);bm.close();return{canvas:web,web:await tb(web,.84),thumb:await tb(th,.8)}}
@@ -3617,14 +3624,18 @@ async function ingestTick(){if(!BACK||!authed||!LIVEI||ingBusy)return;ingBusy=tr
 function startIngest(){if(!ingTimer)ingTimer=setInterval(ingestTick,2500+Math.floor(Math.random()*1500));setTag(LIVEI?"Connected · Live ingest":"Connected")}
 $("ph_live").checked=LIVEI;$("ph_live").onchange=e=>{LIVEI=e.target.checked;ST.set("vl_live",LIVEI);setTag(LIVEI?"Connected · Live ingest":"Connected");toast(LIVEI?"Live ingest on. Keep this tab open during the event.":"Live ingest off")};
 /* camera uploader tokens */
-async function bTokens(){$("tkc").hidden=false;let ts=[];try{ts=(await api("GET","/api/auth/tokens")).tokens}catch(e){}
- const fns=[];events.forEach(e=>{if(e.multi&&Array.isArray(e.fns))e.fns.forEach(f=>{if(f&&!fns.includes(f))fns.push(f)})});
- $("tk_fn").hidden=!fns.length;$("tk_fn").innerHTML=fns.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join("");
+async function bTokens(){$("tkc").hidden=false;const owner=CURRENT_UID,epoch=sessionEpoch;let ts=[];try{ts=(await api("GET","/api/auth/tokens")).tokens}catch(e){if(epoch===sessionEpoch&&owner===CURRENT_UID&&authed)$("tk_list").textContent="Unable to load tokens. Reopen Settings to retry.";return}if(epoch!==sessionEpoch||owner!==CURRENT_UID||!authed)return;
+ const selected=$("tk_event").value,eligible=events.filter(e=>e.retention?.state!=="expired"&&e.retention?.state!=="purged");
+ $("tk_event").innerHTML=eligible.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} (${esc(e.id)})</option>`).join("")||'<option value="">Create an event first</option>';
+ $("tk_event").value=eligible.some(e=>e.id===selected)?selected:(eligible.find(e=>e.status==="Live")||eligible[0])?.id||"";
+ syncTokenFunctions();
  $("tk_list").innerHTML=ts.map(t=>`<li><b>${esc(t.label)}</b><span>${t.used?"last used "+new Date(t.used).toLocaleString():"never used"} · <a href="#" data-tk="${t.id}">Revoke</a></span></li>`).join("")||"<li>No tokens yet.</li>"}
-$("tk_new").onclick=()=>withBusy($("tk_new"),"Creating…",async()=>{try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});const ev=events.find(e=>e.status==="Live")||events[0],nm=ev?ev.name:"Event name",fn=$("tk_fn")&&!$("tk_fn").hidden?$("tk_fn").value:"",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}"${fn?` --function "${fn}"`:""} --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
+function syncTokenFunctions(){const ev=events.find(e=>e.id===$("tk_event").value),fns=ev?.multi&&Array.isArray(ev.fns)?ev.fns:[],select=$("tk_fn"),old=select.value;select.hidden=!fns.length;select.innerHTML=fns.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join("");if(fns.includes(old))select.value=old;}
+$("tk_event").onchange=syncTokenFunctions;
+$("tk_new").onclick=()=>withBusy($("tk_new"),"Creating…",async()=>{const owner=CURRENT_UID,epoch=sessionEpoch;try{const r=await api("POST","/api/auth/tokens",{label:$("tk_l").value.trim()});if(epoch!==sessionEpoch||owner!==CURRENT_UID||!authed)return;const ev=events.find(e=>e.id===$("tk_event").value),nm=ev?ev.id:"Event ID",fn=$("tk_fn")&&!$("tk_fn").hidden?$("tk_fn").value:"",cmd=`node watch-folder.js --server ${location.origin} --token ${r.token} --event "${nm}"${fn?` --function "${fn}"`:""} --watch "D:\\\\Canon=Canon" --watch "D:\\\\Sony=Sony"`;
   $("tk_out").innerHTML=`<div class="lg soft" style="padding:14px 16px;border-radius:18px"><p style="margin:0 0 8px;font-size:13px;color:var(--ink2)">Copy this now. The token is shown only once. Change the folder paths to where Canon and Sony software save photos.</p><code style="display:block;font-size:12px;overflow-wrap:anywhere;margin-bottom:10px">${esc(cmd)}</code><button type="button" class="gb sm pr" id="tk_cp">Copy command</button></div>`;
   $("tk_cp").onclick=()=>{(navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>toast("Command copied"),()=>toast("Select and copy the command"))};$("tk_l").value="";bTokens()}catch(er){handlePlanErr(er,er.message)}});
-$("tk_list").onclick=async e=>{const b=e.target.closest("[data-tk]");if(!b)return;e.preventDefault();ask("Revoke this token? The laptop using it stops uploading.",async()=>{try{await api("DELETE","/api/auth/tokens/"+b.dataset.tk);bTokens()}catch(er){toast(er.message)}})};
+$("tk_list").onclick=async e=>{const b=e.target.closest("[data-tk]");if(!b)return;e.preventDefault();ask("Revoke this token? The laptop using it stops uploading.",async()=>{try{await api("DELETE","/api/auth/tokens/"+b.dataset.tk);$("tk_out").innerHTML="";bTokens()}catch(er){toast(er.message)}})};
 /* moderation, downloads, settings */
 async function bMod(){
  if(!$("modl").innerHTML)$("modl").innerHTML=spinHtml("Loading moderation reports…");
@@ -3643,18 +3654,25 @@ async function bDl(){
  bx.className="hbars";
  bx.innerHTML=pe.length?pe.map(e=>{const t=e.single+e.zip,w=t/mx*100,sw=t?e.single/t*100:0;return `<div class="hb"><span class="hb-n" title="${esc(e.name)}">${esc(e.name)}</span><div class="hb-t"><div class="hb-f" style="width:${w.toFixed(1)}%"><i class="s" style="width:${sw.toFixed(1)}%"></i><i class="z" style="width:${(100-sw).toFixed(1)}%"></i></div></div><b>${t}</b></div>`}).join("")+(tot?"":'<p class="hb-e">No downloads yet. Guest downloads will show up here.</p>'):'<p class="hb-e">No events yet.</p>';
  $("dtb").innerHTML=s.perEvent.map(e=>`<li class="dlr"><div class="dlr-n"><b>${esc(e.name)}</b><span class="tag${e.status==="Live"?" ok":""}">${esc(e.status)}</span></div><div class="dlr-m"><span><b>${e.photos}</b> photos</span><span><b>${e.single}</b> single</span><span><b>${e.zip}</b> ZIP</span><span><b>${e.searches}</b> searches</span></div></li>`).join("")||"<li>No events yet.</li>"}
-function bLoadSet(){bTokens();const s=SET;$("s_det").value=ST.get("vl_det",608);SF.forEach(k=>{if(s[k])$(k).value=s[k]});$("s_base").value=s.base||"";$("s_warn").checked=s.warn!==false}
+function resetSettingsPrivate(){sessionEpoch++;settingsReady=false;statsPrefetchP=null;if(window._flowSSE){try{window._flowSSE.close()}catch(e){}window._flowSSE=null;window._flowSSE_eid=null;}SET={};GUEST_BASE_LOCKED=false;GUEST_ORIGIN=location.origin;for(const id of ["tk_out","tk_list","tk_event","tk_fn"])$(id).innerHTML="";for(const id of ["p_o","p_n","tk_l","s_name","s_base"])$(id).value="";$("s_warn").checked=false;}
+function clearAdminSession(){authed=false;resetRetentionPanel();resetSettingsPrivate();events=[];phs=[];repsB=[];lastOvSt=null;BILLING=null;HEALTH.plan=null;HEALTH.features=null;CURRENT_UID="";qsel=0;pev=0;gsel=0;pfEvSel=0;curProofingData=null;cfcb=null;for(const id of ["cf","mod"])$(id)?.classList.remove("on");switchCameraOwner("");ST.set("vl_authed",false);try{localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_events_cache")}catch(e){}if(ovPollT){clearInterval(ovPollT);ovPollT=null}}
+function beginAdminSession(uid){if(!uid)throw new Error("Missing studio identity; sign in again.");clearAdminSession();CURRENT_UID=uid;authed=true;ST.set("vl_authed",true)}
+function applySettingsResponse(r){settingsReady=true;SET=r.settings||{};GUEST_BASE_LOCKED=!!r.guestBaseLocked;if(r.guestBaseUrl)GUEST_ORIGIN=r.guestBaseUrl;}
+async function bLoadSet(){bTokens();const epoch=sessionEpoch;if(!settingsReady){$("ss").disabled=true;try{const r=await api("GET","/api/settings");if(epoch!==sessionEpoch||!authed)return;applySettingsResponse(r);$("s_err").textContent="";}catch(e){if(epoch===sessionEpoch)$("s_err").textContent="Unable to load settings. Reopen Settings to retry.";return}finally{if(epoch===sessionEpoch)$("ss").disabled=!settingsReady;}}$("ss").disabled=false;const s=SET;const det=+ST.get("vl_det",608);$("s_det").value=[416,512,608].includes(det)?det:608;$("s_name").value=s.name||"";$("s_base").value=GUEST_BASE_LOCKED?GUEST_ORIGIN:s.base||"";$("s_base").readOnly=GUEST_BASE_LOCKED;$("s_base").title=GUEST_BASE_LOCKED?"Guest URL is managed by the server":"";$("s_warn").checked=s.warn!==false}
 async function bSaveSet(){
+ if(!settingsReady)return;
  const err=$("s_err"),bEl=$("s_base");bEl.removeAttribute("aria-invalid");if(err)err.textContent="";
- const baseVal=bEl.value.trim();
- if(baseVal&&!/^https?:\/\/\S+/i.test(baseVal)){bEl.setAttribute("aria-invalid","true");if(err)err.textContent="Guest page URL must start with http:// or https://";bEl.focus();return}
- ST.set("vl_det",+$("s_det").value);const s={base:baseVal,warn:$("s_warn").checked};SF.forEach(k=>s[k]=$(k).value);
- return withBusy($("ss"),"Saving…",async()=>{try{SET=(await api("PUT","/api/settings",s)).settings;logA("Settings saved");toast("Settings saved")}catch(er){if(err)err.textContent=er.message;handlePlanErr(er,er.message)}});
+ let baseVal=bEl.value.trim();
+ try{if(baseVal){const u=new URL(baseVal);if(!["http:","https:"].includes(u.protocol)||u.username||u.password||u.search||u.hash||!/^\/(?:e\/?|live\/?)?$/.test(u.pathname))throw Error();baseVal=u.origin}}catch(e){bEl.setAttribute("aria-invalid","true");if(err)err.textContent="Enter an HTTP(S) website origin, without an event link.";bEl.focus();return}
+ const det=+$("s_det").value;if(![416,512,608].includes(det))return;
+ const s={name:$("s_name").value.trim(),warn:$("s_warn").checked};if(!GUEST_BASE_LOCKED)s.base=baseVal;
+ const owner=CURRENT_UID,epoch=sessionEpoch;
+ return withBusy($("ss"),"Saving…",async()=>{try{const r=await api("PUT","/api/settings",s);if(epoch!==sessionEpoch||owner!==CURRENT_UID||!authed)return;applySettingsResponse(r);ST.set("vl_det",det);$("s_base").value=GUEST_BASE_LOCKED?GUEST_ORIGIN:SET.base||"";logA("Settings saved");toast("Settings saved");await loadEvents()}catch(er){if(err)err.textContent=er.message;handlePlanErr(er,er.message)}});
 }
 async function bPass(){
  const err=$("pw_err"),po=$("p_o"),pn=$("p_n");[po,pn].forEach(x=>x.removeAttribute("aria-invalid"));if(err)err.textContent="";
   if(!po.value){po.setAttribute("aria-invalid","true");if(err)err.textContent="Enter your current password.";po.focus();return}
- if(pn.value.length<10){pn.setAttribute("aria-invalid","true");if(err)err.textContent="New password must be at least 10 characters.";pn.focus();return}
+ if(pn.value.length<10||pn.value.length>200){pn.setAttribute("aria-invalid","true");if(err)err.textContent="New password must be 10 to 200 characters.";pn.focus();return}
  return withBusy($("sp"),"Updating…",async()=>{try{await api("POST","/api/auth/password",{old:po.value,new:pn.value});po.value=pn.value="";toast("Password updated")}catch(er){if(err)err.textContent=er.message;toast(er.message)}});
 }
 function applyBackUI(){
@@ -3685,18 +3703,11 @@ async function boot(){
   const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
   if(BACK){
    applyBackUI();
-   if(authed){
-    await afterLogin();
-    if(document.body.dataset.r!=="app")route();
-    return;
-   }
    const me=meRes.status==="fulfilled"?meRes.value:{};
-   if(me&&me.email){
-    authed=true;ST.set("vl_authed",true);
-    const p=afterLogin();
-    if(document.body.dataset.r!=="app")route();
-    await p;
-    if(document.body.dataset.r==="app")route();
+   if(me&&me.email&&me.uid){
+    beginAdminSession(me.uid);const epoch=sessionEpoch;
+    try{await afterLogin()}catch(e){}
+    if(epoch===sessionEpoch&&authed)route();
     return;
    }else{
     authed=false;events=[];lastOvSt=null;switchCameraOwner("");ST.set("vl_authed",false);
