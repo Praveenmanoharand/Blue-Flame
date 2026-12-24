@@ -1,0 +1,30 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync(path.join(__dirname,'../public/blueflame-admin.html'),'utf8');
+assert.match(html,/<div id="retention_notices"[^>]*\bhidden\b/);
+assert.match(html,/id="retention_bell"[^>]*aria-expanded="false"/);
+assert.match(html,/id="retention_close"/);
+const nodes=new Map();
+const $=id=>{if(!nodes.has(id))nodes.set(id,{hidden:id==='retention_notices',attrs:{},setAttribute(k,v){this.attrs[k]=v},focus(){this.focused=true},addEventListener(k,fn){this[k]=fn}});return nodes.get(id)};
+let pending=[],toasts=[];
+const ctx=vm.createContext({$,BACK:true,authed:true,CURRENT_UID:'u1',api:()=>new Promise(resolve=>pending.push(resolve)),esc:s=>s,toast:s=>toasts.push(s)});
+const start=html.indexOf('let retentionNoticeOwner='),end=html.indexOf('setInterval(()=>refreshRetentionNotices(),60000);',start);
+vm.runInContext(html.slice(start,end),ctx);
+const data={unread:1,notifications:[{id:'n1',eventName:'Test',message:'Expiry warning',expiresAt:Date.now()}]};
+const tick=()=>new Promise(r=>setImmediate(r));
+(async()=>{
+ assert.equal($('retention_notices').hidden,true);
+ vm.runInContext('refreshRetentionNotices()',ctx);pending.shift()(data);await tick();
+ assert.equal($('retention_notices').hidden,true);assert.equal($('retention_bell').textContent,'Notifications (1)');
+ $('retention_bell').onclick();assert.equal($('retention_notices').hidden,false);assert.equal($('retention_bell').attrs['aria-expanded'],'true');
+ $('retention_close').onclick();assert.equal($('retention_notices').hidden,true);assert.equal($('retention_bell').focused,true);
+ pending.shift()(data);await tick();assert.equal($('retention_notices').hidden,true,'late open request cannot reopen');
+ $('retention_bell').onclick();pending.shift()(data);await tick();assert.equal($('retention_notices').hidden,false);
+ const marked=$('retention_read').onclick();$('retention_close').onclick();pending.shift()({ok:true});await tick();
+ pending.shift()({unread:0,notifications:[]});await marked;
+ assert.equal($('retention_notices').hidden,true,'mark read cannot reopen');assert.match($('retention_list').innerHTML,/No notifications yet/);
+ $('retention_bell').onclick();pending.shift()({unread:0,notifications:[]});await tick();$('retention_notices').keydown({key:'Escape'});assert.equal($('retention_notices').hidden,true);
+ $('retention_bell').onclick();vm.runInContext('resetRetentionPanel()',ctx);pending.shift()(data);await tick();assert.equal($('retention_notices').hidden,true);assert.equal($('retention_bell').textContent,'Notifications');
+ console.log('PASS notification panel: default hidden, manual open, close, Escape, background refresh, late responses, mark read and logout.');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
