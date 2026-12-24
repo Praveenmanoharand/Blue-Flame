@@ -15,3 +15,7 @@ ftp-inbox/
 
 !public/blueflame-camera-uploader.zip
 camera-uploader-package/
+
+# Local HTML snapshots (never publish outdated admin or guest clients).
+public/blueflame-admin-*.html
+public/vowlens-*.html

@@ -6,11 +6,14 @@ Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid
 for(const k of ['VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
 // Test real pgkv logic with an isolated fake SQL backend, no production database.
 let warningBytes=null,rows=new Map(),ts=0,commits=0,presenceCalls=0,blobReads=0;const counts=new Map(),usage=new Map();
+const authLimits=new Map();
 class Pool {
  on(){} async end(){}
  async query(sql,args=[]){return this.execute(rows,sql,args)}
  async execute(target,sql,args){
-  if(sql.startsWith('create table'))return {rows:[]};
+  if(sql.startsWith('insert into vl_auth_limits')){const [k,at,win,max]=args,old=authLimits.get(k);const row=old&&old.expires>at?{hits:Math.min(old.hits+1,max+1),expires:old.expires}:{hits:1,expires:at+win};authLimits.set(k,row);return {rows:[row]};}
+  if(sql.startsWith('delete from vl_auth_limits')){for(const [k,v] of authLimits)if(v.expires<=args[0])authLimits.delete(k);return {rows:[]};}
+  if((sql.startsWith('create table')||sql.startsWith('create index')))return {rows:[]};
   if(sql.startsWith('insert into vl_guest_counts')){for(let i=0;i<args[0].length;i++){const [eid,searches,matches,single,zip]=args.map(a=>a[i]);const old=counts.get(eid)||{eid,searches:0,matches:0,single:0,zip:0};counts.set(eid,{eid,searches:old.searches+searches,matches:old.matches+matches,single:old.single+single,zip:old.zip+zip});}return {rows:[]};}
   if(sql.startsWith('select eid,'))return {rows:args[0].map(id=>counts.get(id)).filter(Boolean)};
   if(sql.startsWith('select k, octet_length'))return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k,bytes:target.get('blob:'+k).v.length}))};

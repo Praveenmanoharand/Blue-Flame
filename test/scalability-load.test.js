@@ -32,6 +32,7 @@ fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify(catalog));
 let ts=2, queries=0, catalogReads=0, faceReads=0, commits=0, peakClients=0;
 const rows=new Map([['db',{v:Buffer.from(JSON.stringify(catalog)),ts:1}],['faces',{v:faces,ts:2}]]),counts=new Map();
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
+const authLimits=new Map();
 class Pool{
   constructor(opts){this.max=opts.max;this.active=0;this.wait=[];}
   on(){} async end(){}
@@ -40,7 +41,9 @@ class Pool{
   async execute(sql,args=[],writes=null){
     queries++;await delay(3);
     const view=k=>writes?.get(k)||rows.get(k);
-    if(sql.startsWith('create table'))return {rows:[]};
+    if(sql.startsWith('insert into vl_auth_limits')){const [k,at,win,max]=args,old=authLimits.get(k);const row=old&&old.expires>at?{hits:Math.min(old.hits+1,max+1),expires:old.expires}:{hits:1,expires:at+win};authLimits.set(k,row);return {rows:[row]};}
+  if(sql.startsWith('delete from vl_auth_limits')){for(const [k,v] of authLimits)if(v.expires<=args[0])authLimits.delete(k);return {rows:[]};}
+  if((sql.startsWith('create table')||sql.startsWith('create index')))return {rows:[]};
     if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>view(k)).map(k=>({k,ts:view(k).ts}))};
     if(sql.startsWith('select v,')){if(args[0]==='db')catalogReads++;if(args[0]==='faces')faceReads++;return {rows:view(args[0])?[view(args[0])]:[]};}
     if(sql.startsWith('select v from'))return {rows:view(args[0])?[view(args[0])]:[]};

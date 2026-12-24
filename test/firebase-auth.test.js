@@ -8,7 +8,7 @@ for(const k of ['DATABASE_URL','VERCEL','APP_MODE','S3_BUCKET','ADMIN_KEY','RETE
 const config={apiKey:'AIzaTestPublicKeyNotARealCredential',authDomain:'blueflame-test.firebaseapp.com',projectId:'blueflame-test',appId:'1:12345678:web:abc123'};
 Object.assign(process.env,{DATA_DIR:folder,ADMIN_EMAIL:'owner@test.invalid',ADMIN_PASSWORD:'existing-password-1234',SESSION_SECRET:'social-test-only-secret',PHOTO_STORAGE:'auto',FIREBASE_WEB_CONFIG:JSON.stringify(config),FIREBASE_AUTH_PROVIDERS:'google.com,microsoft.com'});
 const {privateKey,publicKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048});
-let certRequests=0;global.fetch=async(url)=>{assert.equal(url,CERT_URL);certRequests++;return{ok:true,headers:new Headers({'cache-control':'public, max-age=3600'}),json:async()=>({test:publicKey.export({type:'spki',format:'pem'})})}};
+let certRequests=0,accountOverride={};global.fetch=async(url,init)=>{if(url.startsWith('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=')){const claims=JSON.parse(Buffer.from(JSON.parse(init.body).idToken.split('.')[1],'base64url'));return {ok:true,json:async()=>({users:[{localId:claims.sub,email:claims.email,emailVerified:claims.email_verified,validSince:String(claims.auth_time),...accountOverride}]})}}assert.equal(url,CERT_URL);certRequests++;return{ok:true,headers:new Headers({'cache-control':'public, max-age=3600'}),json:async()=>({test:publicKey.export({type:'spki',format:'pem'})})}};
 let clock=Date.now();Date.now=()=>clock;
 const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 function sign({email='new@test.invalid',uid='firebase-new',provider='google.com',subject='google-id',verified=true,identities,claims={},header={}}={}){
@@ -24,6 +24,7 @@ const social=(idToken,status=200,password)=>req('POST','/api/auth/firebase',{idT
  const good=sign();assert.equal((await verifier(good)).uid,'firebase-new');
  const t=Math.floor(clock/1000);
  for(const bad of [sign({claims:{aud:'wrong-project'}}),sign({claims:{iss:'https://attacker.invalid'}}),sign({claims:{exp:t-1}}),sign({claims:{iat:t+100}}),sign({claims:{auth_time:t-301}}),sign({provider:'password'}),sign({header:{alg:'none'}}),sign({header:{kid:'unknown'}}),good.slice(0,-10)+'AAAAAAAAAA'])await assert.rejects(verifier(bad),e=>e.status===401);
+ accountOverride={disabled:true};await assert.rejects(verifier(good),e=>e.status===401);accountOverride={validSince:String(t+1)};await assert.rejects(verifier(good),e=>e.status===401);accountOverride={};
  assert.equal(certRequests,1,'cache certs across verification');
  console.log('PASS signed Firebase JWT: signature, audience, issuer, expiry, freshness, provider allowlist, unknown kid, tamper and cert caching.');
  assert.equal((await j('GET','/api/auth/social-config')).config.projectId,config.projectId);

@@ -475,7 +475,8 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
   if (!token && (pathParts[0] === 'proof' || pathParts[0] === 'select') && pathParts[1]) {
     token = pathParts[1];
   }
-  let pin = new URLSearchParams(window.location.search).get('pin') || '';
+  let pin = new URLSearchParams(window.location.search).get('pin') || '', proofAccess = '';
+  if(pin){const url=new URL(window.location.href);url.searchParams.delete('pin');history.replaceState(null,'',url.pathname+url.search+url.hash);}
 
   // State
   let galleryData = null;
@@ -520,10 +521,8 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
 
     try {
       let url = `/api/proof/${encodeURIComponent(token)}`;
-      if (pin) url += `?pin=${encodeURIComponent(pin)}`;
-
       const res = await fetch(url, {
-        headers: { 'X-Requested-With': 'vowlens' },
+        headers: { 'X-Requested-With': 'vowlens', ...(pin?{'X-BlueFlame-Proof-Pin':pin}:{}), ...(proofAccess?{'X-BlueFlame-Proof-Access':proofAccess}:{}) },
         signal: ac ? ac.signal : undefined
       });
       const data = await res.json().catch(() => ({}));
@@ -551,6 +550,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
       el('galleryContent').style.display = 'block';
       el('bottomBar').style.display = 'block';
 
+      proofAccess=data.access||'';pin='';
       galleryData = data;
       photos = data.photos || [];
       selectedIds = new Set(data.proofing.selectedIds || []);
@@ -758,7 +758,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
     saveTimer = setTimeout(async () => {
       try {
         let url = `/api/proof/${encodeURIComponent(token)}/select`;
-        if (pin) url += `?pin=${encodeURIComponent(pin)}`;
+        if (proofAccess) url += `?access=${encodeURIComponent(proofAccess)}`;
 
         const res = await fetch(url, {
           method: 'POST',
@@ -902,7 +902,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
 
     try {
       let url = `/api/proof/${encodeURIComponent(token)}/submit`;
-      if (pin) url += `?pin=${encodeURIComponent(pin)}`;
+      if (proofAccess) url += `?access=${encodeURIComponent(proofAccess)}`;
 
       const res = await fetch(url, {
         method: 'POST',

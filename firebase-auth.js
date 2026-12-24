@@ -47,6 +47,18 @@ function createVerifier(config,{fetcher=(...args)=>fetch(...args),clock=()=>Date
   const key=(await keys()).get(h.kid);if(!key||!crypto.verify('RSA-SHA256',Buffer.from(a+'.'+b),key,Buffer.from(c,'base64url')))throw invalid();
   const email=typeof p.email==='string'?p.email.trim().toLowerCase():'';
   if(!email||email.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw invalid();
+  // Confirm current account status with Firebase; a signature alone cannot detect revocation.
+  let account;
+  try {
+   const response=await fetcher('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+encodeURIComponent(config.web.apiKey),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:token}),redirect:'error',signal:AbortSignal.timeout(5000)});
+   if(response.status===400||response.status===401||response.status===403)throw invalid();
+   if(!response.ok)throw unavailable();
+   const data=await response.json();
+   if(!Array.isArray(data.users)||data.users.length!==1)throw invalid();
+   account=data.users[0];
+  }catch(e){throw e.status===401?e:unavailable()}
+  if(!account||account.localId!==p.sub||account.disabled===true||String(account.email||'').toLowerCase()!==email||account.emailVerified!==p.email_verified)throw invalid();
+  if(account.validSince!==undefined&&(!Number.isFinite(Number(account.validSince))||p.auth_time<Number(account.validSince)))throw invalid();
   const identities={};for(const name of SUPPORTED){if(Array.isArray(ids[name]))identities[name]=ids[name].filter(x=>typeof x==='string'&&x.length>0&&x.length<=512)}
   return {uid:p.sub,provider,subject:ids[provider][0],identities,email,verified:p.email_verified===true,name:typeof p.name==='string'?p.name:''};
  };

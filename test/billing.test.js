@@ -280,6 +280,18 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     const pfUnlocked = (await J('GET', `/api/proof/${ev1.proofing.token}?pin=5678`)).j;
     assert.equal(pfUnlocked.pinRequired, false);
     assert.equal(pfUnlocked.whiteLabel, true);
+    assert.ok(pfUnlocked.access);assert.ok(pfUnlocked.photos.length);
+    assert.ok(pfUnlocked.photos.every(p=>!p.thumb.includes('pin=')&&!p.view.includes('pin=')));
+    const proofPath='/api/proof/'+ev1.proofing.token;
+    assert.equal((await J('GET',proofPath+'/p/'+photo1.id+'?pin=5678')).r.status,403);
+    assert.equal((await fetch(B+pfUnlocked.photos[0].thumb)).status,200);
+    assert.equal((await J('GET',proofPath+'?access='+encodeURIComponent(pfUnlocked.access))).j.pinRequired,false);
+    assert.equal((await J('PUT','/api/events/'+ev1.id+'/proofing',{pin:'6789'})).r.status,200);
+    assert.equal((await fetch(B+pfUnlocked.photos[0].thumb)).status,403);
+    for(let i=0;i<9;i++)assert.equal((await J('GET',proofPath+'?pin=wrong')).j.pinRequired,true);
+    assert.equal((await J('GET',proofPath+'?pin=6789')).r.status,429);
+    console.log('  ok  Proof PIN not exposed in photo URLs; grants revoked when PIN changes; attempts throttled even for correct PIN after limit.');
+
     console.log('  ok  Studio plan unlocks PIN proofing, white-label portal & multi-photographer tokens');
 
     // Cancel at cycle end keeps Studio active until end, then webhook halt downgrades immediately

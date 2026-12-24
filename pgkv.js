@@ -4,9 +4,15 @@
 module.exports.open = async url => {
   const { singleFlight, batchPresence, batchWrites } = require('./scalability');
   let pg; try { pg = require('pg'); } catch (e) { throw new Error('DATABASE_URL is set but the "pg" package is missing. Run: npm install pg'); }
-  const useSsl = process.env.PGSSL === '1' || (!/sslmode=disable/i.test(url) && !/localhost|127\.0\.0\.1/.test(url));
+  // Remote database connections must authenticate the server certificate and hostname.
+  // pg parses URL SSL options after the supplied object, so enforce verify-full in both.
+  const parsed=new URL(url);
+  const local=['localhost','127.0.0.1','[::1]'].includes(parsed.hostname.toLowerCase());
+  const useSsl=process.env.PGSSL==='1'||!local||['require','verify-ca','verify-full'].includes(parsed.searchParams.get('sslmode'));
+  if(useSsl){parsed.searchParams.delete('ssl');parsed.searchParams.set('sslmode','verify-full');}
+  else {parsed.searchParams.delete('ssl');parsed.searchParams.set('sslmode','disable');}
   const max = Math.max(2, Math.min(32, Number(process.env.PG_POOL_MAX) || 8));
-  const pool = new pg.Pool({ connectionString: url, max: Math.floor(max), connectionTimeoutMillis: 20000, idleTimeoutMillis: 300000, keepAlive: true, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
+  const pool = new pg.Pool({ connectionString: parsed.toString(), max: Math.floor(max), connectionTimeoutMillis: 20000, idleTimeoutMillis: 300000, keepAlive: true, ssl: useSsl ? { rejectUnauthorized: true } : false });
   pool.on('error', err => console.error('[Storage] idle PostgreSQL connection error:', err.code || 'connection lost'));
   /* Queue background writes locally. Each withLock() holds a pool client while it waits for the
      Postgres advisory lock, so letting several run at once can exhaust this pool (the lock holder
@@ -33,6 +39,8 @@ module.exports.open = async url => {
     await pool.query('create table if not exists vl_blobs (k text primary key, v bytea not null, created timestamptz default now())');
     await pool.query('create table if not exists vl_guest_counts (eid text primary key, searches bigint not null default 0, matches bigint not null default 0, single bigint not null default 0, zip bigint not null default 0)');
     await pool.query('create table if not exists vl_uploader_usage (tid text primary key, used bigint not null)');
+    await pool.query('create table if not exists vl_auth_limits (k text primary key, hits integer not null, expires bigint not null)');
+    await pool.query('create index if not exists vl_auth_limits_expiry on vl_auth_limits (expires)');
   } catch (err) {
     await pool.end().catch(() => {});
     if (!err.message && Array.isArray(err.errors) && err.errors.length) {
@@ -42,6 +50,12 @@ module.exports.open = async url => {
   }
   return {
     kind: 'postgres',
+    async authLimit(k,max,win,at){
+      // A single atomic upsert across all instances; no catalog/face rewrite.
+      const r=await query('insert into vl_auth_limits (k,hits,expires) values ($1,1,$2::bigint+$3::bigint) on conflict(k) do update set hits=case when vl_auth_limits.expires<=$2::bigint then 1 else least(vl_auth_limits.hits+1,$4::integer+1) end, expires=case when vl_auth_limits.expires<=$2 then $2::bigint+$3::bigint else vl_auth_limits.expires end returning hits',[k,at,win,max]);
+      return Number(r.rows[0]?.hits)<=max;
+    },
+    async pruneAuthLimits(at){await query('delete from vl_auth_limits where expires<=$1',[at]);},
     async getBlobTotalBytes(){const r=await query('select coalesce(sum(octet_length(v)), 0)::bigint as bytes from vl_blobs where k <> $1',['']);return Number(r.rows[0].bytes)||0;},
     async get(k) { const r = await query('select v from vl_kv where k=$1', [k]); return r.rows[0] ? r.rows[0].v : null; },
     async getMeta(keys) {

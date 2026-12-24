@@ -20,7 +20,7 @@ module.exports = async (req, res) => {
     }
     await handle(req, res, targetUrl);
   } catch (err) {
-    console.error('[Vercel Handler Error]', err);
+    console.error('[Vercel Handler Error]',typeof err?.code==='string'&&/^[A-Z0-9_]{1,30}$/.test(err.code)?err.code:'INTERNAL');
     if (!res.headersSent) {
       res.statusCode = 500;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');

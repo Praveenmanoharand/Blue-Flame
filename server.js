@@ -34,6 +34,7 @@ const DATA = process.env.DATA_DIR || (IS_VERCEL ? path.join(os.tmpdir(), 'bluefl
 const PH = path.join(DATA, 'photos');
 try { fs.mkdirSync(PH, { recursive: true }); } catch (e) { /* ignore if read-only */ }
 const now = () => Date.now(), rid = n => crypto.randomBytes(n).toString('hex');
+const safeErrorCode = e => typeof e?.code==='string'&&/^[A-Z0-9_]{1,30}$/.test(e.code)?e.code:'INTERNAL';
 
 /* ---------- storage: local db.json + faces.bin, or PostgreSQL (pgkv) + S3/R2 (s3) ---------- */
 let db = { secret: '', admin: null, users: [], events: [], photos: [], reports: [], settings: {}, tokens: [], connectSessions: {}, leads: [], analytics: {}, billing: billing.ensureBillingState({}) };
@@ -114,7 +115,7 @@ if (s3Bucket && s3Key && s3Secret) {
     });
     console.log('[Storage] S3 store configured for bucket: ' + s3Bucket);
   } catch (e) {
-    console.error('[Storage] S3 store setup failed:', e.message);
+    console.error('[Storage] S3 store setup failed:', safeErrorCode(e));
   }
 }
 
@@ -129,7 +130,7 @@ async function ensureKvOpen() {
       return kvStore;
     })().catch(err => {
       kvInitP = null;
-      console.error('[Storage] PostgreSQL init failed:', err.message);
+      console.error('[Storage] PostgreSQL init failed:', safeErrorCode(err));
       throw err;
     });
   }
@@ -146,7 +147,7 @@ async function flushDb() {
   const str = JSON.stringify(db);
   if (kvStore) {
     try { dbLoadedTs = await kvStore.set('db', Buffer.from(str, 'utf8')); }
-    catch (e) { kvLoadedOnce = false; console.error('database save failed:', e.code || e.message); throw new HE(503, 'database save failed; please retry'); }
+    catch (e) { kvLoadedOnce = false; console.error('database save failed:', safeErrorCode(e)); throw new HE(503, 'database save failed; please retry'); }
     return;
   }
   const pending = dbWrite.then(() => writeAtomic(DBF, str));
@@ -158,7 +159,7 @@ async function flushFaces() {
   const buf = facesBuf();
   if (kvStore) {
     try { facesLoadedTs = await kvStore.set('faces', buf); }
-    catch (e) { kvLoadedOnce = false; console.error('face save failed:', e.code || e.message); throw new HE(503, 'database save failed; please retry'); }
+    catch (e) { kvLoadedOnce = false; console.error('face save failed:', safeErrorCode(e)); throw new HE(503, 'database save failed; please retry'); }
     return;
   }
   const pending = faceWrite.then(() => writeAtomic(FBIN, buf));
@@ -183,12 +184,13 @@ if (!IS_VERCEL) {
 
 function hashPw(pw, salt = rid(16)) { return salt + ':' + crypto.scryptSync(pw, salt, 64).toString('hex'); }
 function checkPw(pw, stored) {
-  if (!stored || !stored.includes(':')) return false;
+  if (typeof pw!=='string'||pw.length>200||typeof stored!=='string'||!stored.includes(':')) return false;
   const [salt, h] = stored.split(':');
   const x = crypto.scryptSync(pw, salt, 64), y = Buffer.from(h, 'hex');
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
 
+const DUMMY_PASSWORD_HASH = hashPw(rid(32));
 const ENV_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const ENV_ADMIN_PW = (process.env.ADMIN_PASSWORD || '').trim();
 const ENV_ADMIN_SIG = (ENV_ADMIN_EMAIL && ENV_ADMIN_PW) ? crypto.createHash('sha256').update(ENV_ADMIN_EMAIL + '\0' + ENV_ADMIN_PW).digest('hex') : '';
@@ -263,7 +265,7 @@ function ensureAdminAndSecret() {
     console.log(`\n  ================================================`);
     console.log(`  Generated local admin login:`);
     console.log(`  Email   : ${em}`);
-    console.log(`  Password: ${devPw}`);
+    if(!IS_VERCEL)console.log(`  Password: ${devPw}`);
     console.log(`  (Set ADMIN_EMAIL & ADMIN_PASSWORD env vars to customize)`);
     console.log(`  ================================================\n`);
   }
@@ -456,7 +458,7 @@ async function recoverLiveLaptopPhotos(){
       console.log('[Photo recovery] Synced a verified local photo to PostgreSQL');
       repaired++;
     }
-  }catch(err){console.error('[Photo recovery]',err.code||err.message||'unavailable');}
+  }catch(err){console.error('[Photo recovery]',safeErrorCode(err));}
   finally{pgRecoveryRunning=false;}
 }
 const planErr = (msg, requiredPlan, currentPlan) => new HE(403, msg, { code: 'PLAN_UPGRADE_REQUIRED', requiredPlan, currentPlan });
@@ -464,7 +466,7 @@ const rzpClient = () => billing.createRazorpayClient({
   keyId: process.env.RAZORPAY_KEY_ID || '',
   keySecret: process.env.RAZORPAY_KEY_SECRET || ''
 });
-const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' };
+const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy':'camera=(self), microphone=(), geolocation=()', ...(IS_VERCEL?{'Strict-Transport-Security':'max-age=63072000'}:{}) };
 const send = (res, code, obj, h) => {
   let b = Buffer.from(JSON.stringify(obj));
   const hd = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...SEC, ...h };
@@ -498,16 +500,28 @@ const jbody = async (req, max = 2e6) => {
   catch (e) { throw new HE(400, 'bad json'); }
 };
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
-const ip = req => (process.env.TRUST_PROXY || IS_VERCEL) ? (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '0.0.0.0') : ((req.socket && req.socket.remoteAddress) || '0.0.0.0');
+const ip = req => (process.env.TRUST_PROXY==='1' || IS_VERCEL) ? (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '0.0.0.0') : ((req.socket && req.socket.remoteAddress) || '0.0.0.0');
 const GUEST_MATCH_IP_PER_MIN=Math.max(400,Math.min(3000,Math.floor(Number(process.env.GUEST_MATCH_IP_PER_MIN)||400)));
 const RL = new Map();let lastRlSweep=0;
 function rl(k, max, win) {
   const t=now();if(t-lastRlSweep>60000){lastRlSweep=t;for(const [key,hits] of RL)if(!hits.length||t-hits[hits.length-1]>=3600e3)RL.delete(key);}
+  if(!RL.has(k)&&RL.size>=20000)return false;
   const a = (RL.get(k) || []).filter(x => t - x < win);
   if (a.length >= max) { RL.set(k, a); return false; }
   a.push(t); RL.set(k, a); return true;
 }
 
+let lastAuthPrune=0;
+async function authLimit(key,max,win=600e3){
+  // HMAC avoids retaining emails or IP addresses in the limiter table.
+  const k=crypto.createHmac('sha256',getSecret()).update(key).digest('hex');
+  if(!kvStore)return rl('auth:'+k,max,win);
+  try{
+    const at=now();
+    if(at-lastAuthPrune>3600e3){lastAuthPrune=at;await kvStore.pruneAuthLimits(at);}
+    return await kvStore.authLimit(k,max,win,at);
+  }catch{throw new HE(503,'Sign-in protection temporarily unavailable');}
+}
 const TK = new Map(), ticketFlight=singleFlight(512), sha = t => crypto.createHash('sha256').update(t).digest('hex');
 function rememberTicket(k,t) {
   TK.set(k,t);
@@ -522,7 +536,7 @@ if (!IS_VERCEL) {
   }, 300e3).unref();
 }
 
-const getSecret = () => process.env.SESSION_SECRET || db.secret || 'blueflame-fallback-secret';
+const getSecret = () => { const secret=process.env.SESSION_SECRET || db.secret; if(!secret)throw new HE(503,'session unavailable'); return secret; };
 const b64u = b => Buffer.from(b).toString('base64url');
 const unb64u = s => Buffer.from(s, 'base64url');
 function signTok(payload) {
@@ -531,7 +545,7 @@ function signTok(payload) {
   return `${p}.${sig}`;
 }
 function verifyTok(tok) {
-  if (!tok || typeof tok !== 'string') return null;
+  if (!tok || typeof tok !== 'string' || tok.length>4096) return null;
   const dot = tok.indexOf('.');
   if (dot <= 0) return null;
   const p = tok.slice(0, dot), sig = tok.slice(dot + 1);
@@ -540,25 +554,26 @@ function verifyTok(tok) {
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   try {
     const obj = JSON.parse(unb64u(p).toString('utf8'));
-    if (!obj || !obj.exp || obj.exp < now()) return null;
+    if (!obj || !Number.isSafeInteger(obj.exp) || obj.exp <= now()) return null;
     return obj;
   } catch (e) { return null; }
 }
 
+const decodeCookie = v => { try{return decodeURIComponent(v)}catch{return ''} };
 const cookie = (req, n) => {
   const cks = (req.headers.cookie || '').split(/;\s*/);
   if (n === 'vl_sid' || n === 'bf_sid') {
     for (const c of cks) {
       if (c.startsWith('bf_sid=') || c.startsWith('vl_sid=')) {
-        const val = decodeURIComponent(c.slice(c.indexOf('=') + 1));
+        const val = decodeCookie(c.slice(c.indexOf('=') + 1));
         if (val && verifyTok(val)) return val;
       }
     }
     const c = cks.find(x => x.startsWith('bf_sid=') || x.startsWith('vl_sid='));
-    return c ? decodeURIComponent(c.slice(c.indexOf('=') + 1)) : '';
+    return c ? decodeCookie(c.slice(c.indexOf('=') + 1)) : '';
   }
   const m = cks.find(x => x.startsWith(n + '='));
-  return m ? decodeURIComponent(m.slice(n.length + 1)) : '';
+  return m ? decodeCookie(m.slice(n.length + 1)) : '';
 };
 
 function normalizeGuestBase(value){
@@ -573,8 +588,9 @@ const getBaseUrl = (req, uid) => {
   const fixed=normalizeGuestBase(GUEST_BASE);if(fixed)return fixed;
   const u=uid&&db.users.find(x=>x.id===uid);
   const own=normalizeGuestBase(u?.settings?.base);if(own)return own;
-  const proto=(req?.headers['x-forwarded-proto']|| (req?.socket?.encrypted?'https':'http'));
-  const host=req?.headers['x-forwarded-host']||req?.headers.host||'localhost:'+PORT;
+  const trustedProxy=process.env.TRUST_PROXY==='1'||IS_VERCEL;
+  const proto=IS_VERCEL?'https':((trustedProxy&&req?.headers['x-forwarded-proto'])||(req?.socket?.encrypted?'https':'http'));
+  const host=(trustedProxy&&req?.headers['x-forwarded-host'])||req?.headers.host||'localhost:'+PORT;
   return normalizeGuestBase(proto+'://'+host)||'http://localhost:'+PORT;
 };
 function uniqueEventToken(){let token;do{token=rid(12)}while(db.events.some(e=>e.token===token));return token;}
@@ -643,11 +659,12 @@ const adminOf = req => {
   const cks = (req.headers.cookie || '').split(/;\s*/);
   for (const c of cks) {
     if (c.startsWith('vl_sid=') || c.startsWith('bf_sid=')) {
-      const val = decodeURIComponent(c.slice(c.indexOf('=') + 1));
+      const val = decodeCookie(c.slice(c.indexOf('=') + 1));
       const p = verifyTok(val);
       if (p) {
-        const u = db.users.find(x => x.email === p.em && x.sv === (p.sv || 1));
-        if (u) return { email: p.em, uid: u.id, scope: 'all', exp: p.exp };
+        const u = db.users.find(x => x.email === p.em && (x.sv||1) === (p.sv || 1) && (!p.uid || x.id===p.uid));
+        const sid=sha(val);
+        if (u && !p.scope && !u.revokedSessions?.[sid]) return { email: p.em, uid: u.id, scope: 'all', exp: p.exp, sid, sv:u.sv||1 };
       }
     }
   }
@@ -934,29 +951,32 @@ function makeSessionCookies(tok, req, maxAge = 28800) {
 }
 
 route('POST', '/api/auth/login', { adminOnly: 1 }, async c => {
-  if (!rl('login:' + ip(c.req), 10, 600e3)) throw new HE(429, 'too many attempts');
+  if (!await authLimit('login:' + ip(c.req), 10)) throw new HE(429, 'too many attempts');
   const b = await jbody(c.req, 1e4);
   const em = clean(b.email, 120).toLowerCase();
+  if(!await authLimit('account:'+em,15))throw new HE(429,'too many attempts');
   const rawPw = typeof b.password === 'string' ? b.password : '';
   const pw = rawPw.trim();
 
   const u = db.users.find(x => x.email === em);
-  if (!u) throw new HE(403, 'access denied');
+  if (!u || rawPw.length>200) { checkPw('invalid',DUMMY_PASSWORD_HASH); throw new HE(401, 'invalid credentials'); }
 
   const isPwValid = checkPw(rawPw, u.pw) || checkPw(pw, u.pw) || (ENV_ADMIN_PW && u.email===ENV_ADMIN_EMAIL && !u.customPw && (rawPw === ENV_ADMIN_PW || pw === ENV_ADMIN_PW));
   if (u.socialOnly || !isPwValid) throw new HE(401, 'invalid credentials');
 
   const exp = now() + 8 * 3600e3;
-  const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp });
+  const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp, nonce:rid(24) });
   /* Keep legacy db.admin in sync for any legacy code paths */
   if (!db.admin || db.admin.email !== u.email) {
     db.admin = { email: u.email, pw: u.pw, sv: u.sv || 1, customPw: !!u.customPw, envSig: ENV_ADMIN_SIG };
   }
+  // Persist a newly initialized local account before issuing a UID-bound session.
+  if(!kvStore){clearTimeout(saveT);await mutateDb(()=>{}, {durable:true});}
   send(c.res, 200, { ok: true, email: u.email, uid: u.id, name: u.name || '' }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
 });
 
 route('POST', '/api/auth/signup', { adminOnly: 1 }, async c => {
-  if (!rl('signup:' + ip(c.req), 10, 600e3)) throw new HE(429, 'too many attempts');
+  if (!await authLimit('signup:' + ip(c.req), 10)) throw new HE(429, 'too many attempts');
   const b = await jbody(c.req, 1e4);
   const em = clean(b.email, 120).toLowerCase();
   const name = clean(b.name, 80) || '';
@@ -986,14 +1006,14 @@ route('POST', '/api/auth/signup', { adminOnly: 1 }, async c => {
     return rec;
   });
   const exp = now() + 8 * 3600e3;
-  const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp });
+  const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp, nonce:rid(24) });
   send(c.res, 201, { ok: true, email: u.email, uid: u.id, name: u.name }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
 });
 
 route('GET','/api/auth/social-config',{adminOnly:1},c=>send(c.res,200,socialConfig?{enabled:true,config:socialConfig.web,providers:socialConfig.providers}:{enabled:false,providers:[]}));
 route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
   if(!socialConfig)throw new HE(503,'Social sign-in is not configured');
-  if(!rl('social:'+ip(c.req),15,600e3))throw new HE(429,'Too many sign-in attempts');
+  if(!await authLimit('social:'+ip(c.req),15))throw new HE(429,'Too many sign-in attempts');
   const b=await jbody(c.req,20000);
   let identity;try{identity=await verifyFirebase(b.idToken)}catch(e){throw new HE(e.status||401,e.status===503?'Social sign-in verification temporarily unavailable.':'Invalid or expired Firebase sign-in. Please try again.');}
   if(!identity.verified)throw new HE(403,'Verify your email with the sign-in provider before continuing.',{code:'SOCIAL_EMAIL_UNVERIFIED'});
@@ -1023,7 +1043,7 @@ route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
     u={id:uniqueId(db.users,'u_',6),email:identity.email,pw:'',socialOnly:true,customPw:true,name:clean(identity.name,80)||identity.email.split('@')[0],role:'owner',sv:1,created:now(),settings:{base:'',warn:true},billing:billing.ensureBillingState({}),firebaseAuth:{projectId:project,uid:identity.uid,providers:{[identity.provider]:identity.subject}}};
     db.users.push(u);return {u,created:true};
   },{durable:true});
-  const u=result.u,tok=signTok({em:u.email,uid:u.id,sv:u.sv||1,exp:now()+8*3600e3});
+  const u=result.u,tok=signTok({em:u.email,uid:u.id,sv:u.sv||1,exp:now()+8*3600e3,nonce:rid(24)});
   send(c.res,result.created?201:200,{ok:true,uid:u.id,email:u.email,name:u.name||'',passwordEnabled:!u.socialOnly},{'Set-Cookie':makeSessionCookies(tok,c.req,28800)});
 });
 
@@ -1031,11 +1051,18 @@ route('GET', '/api/auth/me', { adminOnly: 1 }, c => {
   const u = c.s && c.s.uid ? db.users.find(x => x.id === c.s.uid) : null;
   send(c.res, 200, c.s ? { email: c.s.email, uid: c.s.uid, name: u ? u.name : '', role: u ? u.role : 'owner', passwordEnabled: !u?.socialOnly } : {});
 });
-route('POST', '/api/auth/logout', { adminOnly: 1 }, c => {
+route('POST', '/api/auth/logout', { adminOnly: 1 }, async c => {
+  if(c.s?.sid)await mutateDb(()=>{
+    const u=getUser(c.s.uid);if(!u)return;
+    const revoked=Object.fromEntries(Object.entries(u.revokedSessions||{}).filter(([,exp])=>exp>now()));
+    revoked[c.s.sid]=c.s.exp;
+    // Never evict an unexpired revoked session.
+    if(Object.keys(revoked).length>1024){u.sv=(u.sv||1)+1;u.revokedSessions={};}else u.revokedSessions=revoked;
+  },{durable:true});
   send(c.res, 200, { ok: true }, { 'Set-Cookie': makeSessionCookies('', c.req, 0) });
 });
 route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
-  if (!rl('pw:' + ip(c.req), 6, 600e3)) throw new HE(429, 'too many attempts');
+  if (!await authLimit('pw:' + c.s.uid,6)) throw new HE(429, 'too many attempts');
   const b = await jbody(c.req, 1e4);
   if (typeof b.new !== 'string' || b.new.length < 10 || b.new.length > 200) throw new HE(400, 'new password must be 10 to 200 characters');
   const u=await mutateDb(()=>{
@@ -1047,7 +1074,7 @@ route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
     if(db.admin&&db.admin.email===user.email){db.admin.pw=user.pw;db.admin.sv=user.sv;db.admin.customPw=true;if(ENV_ADMIN_SIG)db.admin.envSig=ENV_ADMIN_SIG;}
     return user;
   },{durable:true});
-  const tok=signTok({em:u.email,uid:u.id,sv:u.sv,exp:now()+8*3600e3});
+  const tok=signTok({em:u.email,uid:u.id,sv:u.sv,exp:now()+8*3600e3,nonce:rid(24)});
   send(c.res,200,{ok:true},{'Set-Cookie':makeSessionCookies(tok,c.req,28800)});
 });
 
@@ -1595,7 +1622,7 @@ async function servePhoto(c, p, k, name, dl, quality) {
   else if ((k === 'web' || (k === 'file' && quality === 'compressed')) && p.w) { f += '.w'; mt = 'image/jpeg'; }
   const fp = path.join(PH, f);
   const safeDisp = dl ? `attachment; filename="${String(name || p.name).replace(/[^\w.\- ]/g, '_')}"` : undefined;
-  const h = { 'Content-Type': mt, 'Cache-Control': 'private, max-age='+Math.min(300,remaining), ...SEC };
+  const h = { 'Content-Type': mt, 'Cache-Control': c.s?.scope==='all'||k==='file'||dl?'private, no-store':'private, max-age='+Math.min(60,remaining), ...SEC };
   if (safeDisp) h['Content-Disposition'] = safeDisp;
   if (p.storage!=='postgres' && fs.existsSync(fp)) {
     h['Content-Length'] = fs.statSync(fp).size;
@@ -2566,8 +2593,15 @@ route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c 
   await zipTo(c.res, files, zipName,()=>assertRetentionOpen(getEv(e.id)));
 });
 
+// PINs must not appear in returned image URLs. Signed grants are event-bound and expire.
+function proofPinVersion(e,pf){return crypto.createHmac('sha256',getSecret()).update('proof:'+e.id+':'+pf.token+':'+pf.pin).digest('hex');}
+function proofAccess(c,e,pf){
+  if(!pf.pin)return true;
+  const p=verifyTok(c.req.headers['x-blueflame-proof-access']||c.q.get('access'));
+  return !!(p&&p.scope==='proof_access'&&p.eid===e.id&&p.token===pf.token&&p.ver===proofPinVersion(e,pf));
+}
 /* client public proofing endpoints */
-route('GET', '/api/proof/:token', { guestOnly: 1 }, c => {
+route('GET', '/api/proof/:token', { guestOnly: 1 }, async c => {
   const e = getEvByProofToken(c.p.token);
   if (!e || e.revoked) throw new HE(404, 'proofing gallery not found');
   const ent = getPlanEnt(e.ownerId);
@@ -2577,21 +2611,26 @@ route('GET', '/api/proof/:token', { guestOnly: 1 }, c => {
   const ownerSettings = ownerU ? ownerU.settings : {};
   const whiteLabel = !!(ent.features.whiteLabel && ((e.guest && e.guest.whiteLabel) || !!(ownerSettings && ownerSettings.whiteLabel)));
   const studioName = (e.guest && e.guest.contact && e.guest.contact.name) || (ownerSettings && ownerSettings.name) || '';
-  if (pf.pin) {
-    const pin = c.q.get('pin');
-    if (!pin || pin !== pf.pin) {
-      return send(c.res, 200, { pinRequired: true, eventName: e.guest ? (e.guest.name || e.name) : e.name, clientName: pf.clientName, whiteLabel, studioName });
+  let access='';
+  if(pf.pin){
+    if(proofAccess(c,e,pf))access=c.req.headers['x-blueflame-proof-access']||c.q.get('access');
+    else {
+      const pin=c.req.headers['x-blueflame-proof-pin']||c.q.get('pin');
+      if(pin&&(!await authLimit('proof:'+e.id+':'+ip(c.req),10)||!await authLimit('proof-event:'+e.id,50)))throw new HE(429,'Too many PIN attempts');
+      if(!pin||pin!==pf.pin)return send(c.res,200,{pinRequired:true,eventName:e.guest?(e.guest.name||e.name):e.name,clientName:pf.clientName,whiteLabel,studioName});
+      access=signTok({scope:'proof_access',eid:e.id,token:pf.token,ver:proofPinVersion(e,pf),exp:Math.min(now()+3600e3,e.retention?.expiresAt||Infinity)});
     }
   }
   const evPhotos = db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked);
   send(c.res, 200, {
     ok: true,
     pinRequired: false,
+    access,
     whiteLabel,
     studioName,
     event: { id: e.id, name: e.guest ? (e.guest.name || e.name) : e.name, date: e.guest ? (e.guest.date || e.date) : e.date, venue: e.venue || '', fns: e.fns || [], contact: (e.guest && e.guest.contact) || {}, whiteLabel, studioName },
     proofing: { token: pf.token, clientName: pf.clientName, targetCount: pf.targetCount || 100, allowExtras: pf.allowExtras !== false, status: pf.status || 'active', submittedAt: pf.submittedAt, clientNotes: pf.clientNotes || '', selectedIds: pf.selectedIds || [], photoNotes: pf.photoNotes || {} },
-    photos: evPhotos.map(p => ({ id: p.id, name: p.name, fn: p.fn || '', created: p.created, thumb: `/api/proof/${pf.token}/p/${p.id}?s=t${pf.pin ? '&pin=' + encodeURIComponent(pf.pin) : ''}`, view: `/api/proof/${pf.token}/p/${p.id}?s=w${pf.pin ? '&pin=' + encodeURIComponent(pf.pin) : ''}` }))
+    photos: evPhotos.map(p => ({ id: p.id, name: p.name, fn: p.fn || '', created: p.created, thumb: `/api/proof/${pf.token}/p/${p.id}?s=t${access ? '&access=' + encodeURIComponent(access) : ''}`, view: `/api/proof/${pf.token}/p/${p.id}?s=w${access ? '&access=' + encodeURIComponent(access) : ''}` }))
   });
 });
 
@@ -2600,7 +2639,7 @@ route('GET', '/api/proof/:token/p/:pid', { guestOnly: 1 }, async c => {
   if (!e || e.revoked) throw new HE(404, 'not found');
   const pf = getProofing(e);
   if (!pf.enabled) throw new HE(403, 'gallery disabled');
-  if (pf.pin && c.q.get('pin') !== pf.pin) throw new HE(403, 'PIN required');
+  if (!proofAccess(c,e,pf))throw new HE(403,'PIN required');
   const p = getPh(c.p.pid);
   if (!p || p.eid !== e.id || p.priv || p.blocked) throw new HE(404, 'photo not found');
   const sz = c.q.get('s');
@@ -2615,7 +2654,7 @@ route('POST', '/api/proof/:token/select', { guestOnly: 1 }, async c => {
     const target = getProofing(ev);
     if (!target.enabled) throw new HE(403, 'gallery disabled');
     if (target.status === 'submitted' || target.status === 'approved') throw new HE(409, 'selection already submitted');
-    if (target.pin && c.q.get('pin') !== target.pin) throw new HE(403, 'PIN required');
+    if (!proofAccess(c,ev,target)) throw new HE(403, 'PIN required');
     const validIds = new Set(db.photos.filter(p => p.eid === ev.id && !p.priv && !p.blocked).map(p => p.id));
     if (Array.isArray(b.selectedIds)) {
       const unique=[...new Set(b.selectedIds)];
@@ -2643,7 +2682,7 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
     const target = getProofing(ev);
     if (!target.enabled) throw new HE(403, 'gallery disabled');
     if (target.status === 'submitted' || target.status === 'approved') throw new HE(409, 'selection already submitted');
-    if (target.pin && c.q.get('pin') !== target.pin) throw new HE(403, 'PIN required');
+    if (!proofAccess(c,ev,target)) throw new HE(403, 'PIN required');
     const validIds = new Set(db.photos.filter(p => p.eid === ev.id && !p.priv && !p.blocked).map(p => p.id));
     if (Array.isArray(b.selectedIds)) {
       const unique=[...new Set(b.selectedIds)];
@@ -2729,7 +2768,7 @@ const s3Csp = s3Store && s3Store.endpointOrigin ? ' ' + s3Store.endpointOrigin :
 const firebaseScript=socialConfig?' https://www.gstatic.com https://apis.google.com':'';
 const firebaseConnect=socialConfig?' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://'+socialConfig.web.authDomain:'';
 const firebaseFrame=socialConfig?' https://'+socialConfig.web.authDomain+' https://accounts.google.com':'';
-const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.razorpay.com${firebaseScript}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://*.razorpay.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com${s3Csp}${firebaseConnect}; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com${firebaseFrame}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const CSP = `default-src 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.razorpay.com${firebaseScript}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://*.razorpay.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com${s3Csp}${firebaseConnect}; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com${firebaseFrame}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SC = new Map();
 
 function resolveStaticFile(pn) {
@@ -2765,7 +2804,11 @@ function resolveStaticFile(pn) {
   if (p === '/guest/cookies' || p === '/guest/cookies.html') return 'guest-cookies.html';
   if (p === '/404' || p === '/404.html') return null;
   if (/^\/(?:blueflame-admin|vowlens)-\d+\.html$/i.test(p)) return null;
-  return pn.slice(1);
+  if(p==='/vowlens.html')return APP_MODE==='admin'?null:guestHtml;
+  if(p==='/proof.html')return APP_MODE==='admin'?null:'proof.html';
+  if(/^\/(?:site-common\.(?:js|css)|og-image\.png|blueflame-camera-uploader\.zip)$/.test(p))return p.slice(1);
+  if(/^\/models\/(?:face_landmark_68_model|face_recognition_model|tiny_face_detector_model)(?:-weights_manifest\.json|\.bin)$/.test(p)||/^\/vendor\/(?:face-api|qrcode\.min)\.js$/.test(p))return p.slice(1);
+  return null;
 }
 
 function send404(req, res, pn) {
@@ -2805,7 +2848,7 @@ function serveStatic(req, res, pn) {
   if (!f) return send404(req, res, pn);
   try { f = decodeURIComponent(f); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
   const fp = path.join(PUB, path.normalize(f)); let st;
-  try { st = fs.statSync(fp); } catch (e) { st = null; }
+  try { const root=fs.realpathSync(PUB),real=fs.realpathSync(fp); if(real.startsWith(root+path.sep))st=fs.statSync(real); } catch (e) { st = null; }
   if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) return send404(req, res, pn);
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
@@ -2856,6 +2899,10 @@ async function handle(req, res, overrideUrl) {
     // Reject stale dashboard tabs before reading or mutating the newly signed-in studio.
     const expectedStudio=req.headers['x-blueflame-studio'] || ((/^(?:\/api\/events\/[^/]+\/stream|\/api\/(?:admin\/)?qr\/permanent\.svg)$/.test(pn)?u.searchParams.get('studio'):null));
     if(r.o.adminOnly&&expectedStudio&&!['/api/auth/login','/api/auth/signup','/api/auth/firebase'].includes(pn)&&(!s||s.uid!==expectedStudio)) return send(res,409,{error:'Studio session changed; sign in again',code:'STUDIO_SESSION_CHANGED'});
+    if(req.method!=='GET'&&req.method!=='HEAD'&&r.o.adminOnly&&req.headers.origin){
+      let same=false;try{const origin=new URL(String(req.headers.origin));const host=String(req.headers.host||'');same=['http:','https:'].includes(origin.protocol)&&origin.host.toLowerCase()===host.toLowerCase()&&(!IS_VERCEL||origin.protocol==='https:');}catch{}
+      if(!same)return send(res,403,{error:'cross-origin request denied'});
+    }
     const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback')) || (req.method === 'POST' && (pn === '/api/billing/webhook' || pn === '/api/billing/webhook/'));
     if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
     const heavyUpload = req.method === 'POST' && /^\/api\/events\/[^/]+\/photos$/.test(pn);
@@ -2865,7 +2912,7 @@ async function handle(req, res, overrideUrl) {
     if (heavyUpload) activeUploads++;
     if(verifyUpload)activeVerifications++;
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
-    catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); console.error(e); return send(res, 500, { error: 'server error' }); }
+    catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); console.error('[API] unexpected error', safeErrorCode(e)); return send(res, 500, { error: 'server error' }); }
     finally { if (heavyUpload) activeUploads--; if(verifyUpload)activeVerifications--; }
   }
   send(res, 404, { error: 'not found' });
@@ -2873,7 +2920,7 @@ async function handle(req, res, overrideUrl) {
 
 let server = null;
 if (require.main === module && !IS_VERCEL) {
-  server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error(e); try { res.destroy(); } catch (er) { /* closed */ } }); });
+  server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error('[HTTP]',safeErrorCode(e)); try { res.destroy(); } catch (er) { /* closed */ } }); });
   server.listen(PORT, HOST, () => console.log(`BlueFlame running:  http://localhost:${PORT}   (admin: /admin, guest: /live)`));
   if(process.env.RETENTION_RUN_LOCAL==='1'){const tick=()=>runRetention('local').catch(()=>console.error('[Retention] worker failed'));setTimeout(tick,1000).unref();setInterval(tick,60000).unref();}
   if(PG_PHOTOS){setTimeout(recoverLiveLaptopPhotos,1000).unref();setInterval(recoverLiveLaptopPhotos,15000).unref();}

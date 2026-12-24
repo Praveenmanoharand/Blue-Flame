@@ -1,0 +1,9 @@
+# Local credentials and customer data must never enter deployment bundles.
+.env
+.env.*
+data/
+ftp-inbox/
+camera-uploader-package/
+public/blueflame-admin-*.html
+public/vowlens-*.html
+start-guest-tunnel.ps1
