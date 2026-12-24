@@ -1066,10 +1066,23 @@ route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
   const project=socialConfig.web.projectId;
   const result=await mutateDb(()=>{
     const matches=db.users.filter(u=>u.firebaseAuth?.projectId===project&&u.firebaseAuth.uid===identity.uid);
-    if(matches.length>1)throw new HE(409,'Social identity conflict. Contact support.');
-    const subjectOwner=db.users.find(u=>u.firebaseAuth?.projectId===project&&u.firebaseAuth.providers?.[identity.provider]===identity.subject);
+    const subjectOwners=db.users.filter(u=>u.firebaseAuth?.projectId===project&&u.firebaseAuth.providers?.[identity.provider]===identity.subject);
+    const conflict=()=>new HE(409,'Social identity conflict. Contact support.',{code:'SOCIAL_IDENTITY_CONFLICT'});
+    if(matches.length>1||subjectOwners.length>1)throw conflict();
+    const subjectOwner=subjectOwners[0];
     let u=matches[0];
-    if(subjectOwner&&subjectOwner!==u)throw new HE(409,'Social identity conflict. Contact support.');
+    if(subjectOwner&&subjectOwner!==u){
+      // Firebase can assign a new UID when an account is recreated. Google’s
+      // stable provider ID is the continuity proof, never the email alone.
+      // Refuse ambiguous records and multi-provider changes. Owner-console MFA
+      // and its separately configured UID are never changed by this route.
+      if(u||identity.provider!=='google.com'||!identity.providerConfirmed||subjectOwner.email!==identity.email||db.users.filter(x=>x.email===identity.email).length!==1||Object.keys(subjectOwner.firebaseAuth.providers||{}).length!==1)throw conflict();
+      if(subjectOwner.ownerSuspended)throw new HE(403,'Account unavailable. Contact support.');
+      subjectOwner.firebaseAuth.uid=identity.uid;
+      subjectOwner.firebaseAuth.reboundAt=now();
+      subjectOwner.sv=(subjectOwner.sv||1)+1;
+      return {u:subjectOwner,created:false};
+    }
     if(u){
       if(u.ownerSuspended)throw new HE(403,'Account unavailable. Contact support.');
       const mapped=u.firebaseAuth.providers||{};

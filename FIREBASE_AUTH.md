@@ -23,6 +23,8 @@ The verifier enforces signature, issuer, audience, expiration, fresh authenticat
 
 ## Testing and rollout
 
+If a Google sign-in returns a social identity conflict after the Firebase user was recreated, the studio sign-in can recover a changed Firebase UID when the project, verified email and unique previously linked Google provider ID all match. The live Firebase account lookup must also confirm that provider ID. Automatic recovery is limited to a single Google-linked studio, with an unclaimed incoming UID and no duplicate email or provider identity. Suspended accounts remain blocked. The existing studio ID and catalog are retained; prior studio sessions are invalidated. Ambiguous records and multi-provider conflicts require support review; do not delete or merge accounts to bypass this check. The separate owner console's configured UID and MFA requirements are unchanged.
+
 Run npm run test:social and npm run test:offline. Tests use generated RSA keys and synthetic claims, local isolated catalog and mocked browser SDK. No real Firebase/Entra credentials or production data are used. Verify actual popup sign-in, mobile browser popup behavior, linking, sign-out and verified-email flow on staging before activating production. Confirm authenticated Firebase provider identity and PicCatchy studio ID remain the same across sign-ins. No new paid service, project deployment or real provider activation has been performed by this code change.
 
 Official references:

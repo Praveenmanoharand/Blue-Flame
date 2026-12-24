@@ -60,7 +60,10 @@ function createVerifier(config,{fetcher=(...args)=>fetch(...args),clock=()=>Date
   if(!account||account.localId!==p.sub||account.disabled===true||String(account.email||'').toLowerCase()!==email||account.emailVerified!==p.email_verified)throw invalid();
   if(account.validSince!==undefined&&(!Number.isFinite(Number(account.validSince))||p.auth_time<Number(account.validSince)))throw invalid();
   const identities={};for(const name of SUPPORTED){if(Array.isArray(ids[name]))identities[name]=ids[name].filter(x=>typeof x==='string'&&x.length>0&&x.length<=512)}
-  return {uid:p.sub,provider,subject:ids[provider][0],identities,email,verified:p.email_verified===true,name:typeof p.name==='string'?p.name:''};
+  // Recovery of a changed Firebase UID requires the same provider identifier
+  // in both the signed token and the current Firebase account lookup.
+  const providerConfirmed=Array.isArray(account.providerUserInfo)&&account.providerUserInfo.some(x=>x?.providerId===provider&&(x.rawId||x.federatedId)===ids[provider][0]);
+  return {uid:p.sub,provider,subject:ids[provider][0],identities,email,verified:p.email_verified===true,providerConfirmed,name:typeof p.name==='string'?p.name:''};
  };
 }
 module.exports={readConfig,createVerifier,CERT_URL};
