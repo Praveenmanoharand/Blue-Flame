@@ -1,8 +1,67 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="description" content="Private BlueFlame owner control center"><meta name="color-scheme" content="dark"><title>BlueFlame | Owner Control Center</title><link rel="stylesheet" href="/super-admin.css"><script defer src="/super-admin.js"></script></head>
-<body><a class="skip" href="#main">Skip to content</a><div class="ambient" aria-hidden="true"></div>
-<section id="gate" class="gate"><div class="gate-card"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>blueflame<span class="brand-sub">OWNER CONSOLE</span></span></div><div class="gate-art" aria-hidden="true"><div></div><span>✦</span></div><h1>Command center.</h1><p class="muted">Private access for the authorized BlueFlame owner.</p><p id="gate-status" role="status">Checking access configuration…</p><button id="google" class="primary" disabled>Continue with Google</button><form id="mfa" hidden><label for="code">Authenticator code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"><button class="primary" type="submit">Unlock owner console</button><button id="cancel-mfa" type="button" class="ghost">Cancel</button></form><a class="back" href="/admin">Return to photographer dashboard</a></div></section>
-<div id="app" hidden><aside class="sidebar" id="sidebar"><div class="brand"><span class="brand-mark" aria-hidden="true">✦</span><span>blueflame<span class="brand-sub">OWNER CONSOLE</span></span></div><nav id="nav" aria-label="Owner navigation"></nav><div class="side-bottom"><div class="secure-label"><span class="status-dot"></span> Owner session protected</div><button id="logout" class="ghost">Sign out <span aria-hidden="true">↗</span></button></div></aside><div class="scrim" id="scrim" hidden></div>
-<main id="main" class="workspace"><header class="top"><div class="bread"><button id="menu" class="icon-btn mobile-only" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button><span>Control Center</span><span class="slash">/</span><strong id="breadcrumb">Overview</strong></div><div class="top-actions"><span class="session" id="session-clock" aria-live="off">Session protected</span><button id="refresh" class="icon-btn" aria-label="Refresh dashboard">↻</button><span class="avatar" aria-label="Owner">BF</span></div></header><div id="notice" class="notice" role="status" hidden></div><div class="page-head"><div><p class="eyebrow" id="page-label">PLATFORM INTELLIGENCE</p><h1 id="page-title" tabindex="-1">Overview</h1><p id="page-desc" class="muted">Business activity and operational health, in one place.</p></div><div class="page-actions"><label class="visually-hidden" for="range">Date range</label><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span id="updated" class="updated">Not loaded</span></div></div><section id="view" aria-live="polite"><div class="loading">Loading your control center…</div></section><footer>BlueFlame Owner Console <span>·</span> Private aggregate reporting</footer></main></div>
-<dialog id="action-dialog"><form id="action-form"><div class="dialog-head"><h2 id="dialog-title">Confirm action</h2><button class="icon-btn" id="close-dialog" type="button" aria-label="Close">×</button></div><p id="dialog-desc" class="muted"></p><div id="dialog-fields"></div><label for="action-code">Fresh authenticator code</label><input id="action-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"><p id="action-error" role="alert"></p><button class="primary" id="action-submit" type="submit">Confirm</button></form></dialog>
-</body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Private BlueFlame owner control center">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#080a13">
+  <title>BlueFlame | Owner Control Center</title>
+  <link rel="stylesheet" href="/super-admin.css">
+  <link rel="stylesheet" href="/super-admin-premium.css">
+  <script defer src="/super-admin.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="ambient" aria-hidden="true"></div>
+
+  <section id="gate" class="gate">
+    <div class="gate-card">
+      <div class="gate-copy">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 5.5 23.5 16l10.5 4-10.5 4L20 34.5 16.5 24 6 20l10.5-4L20 5.5Z"/><circle cx="20" cy="20" r="3.2"/></svg></span>
+          <span>blueflame<span class="brand-sub">OWNER CONSOLE</span></span>
+        </div>
+        <div class="gate-kicker"><span class="status-dot"></span> PRIVATE OWNER ACCESS</div>
+        <h1>Your platform,<br><em>in clear focus.</em></h1>
+        <p class="gate-intro">A private command center for the health and growth of BlueFlame.</p>
+        <div class="gate-trust"><span><i aria-hidden="true">✓</i> Owner-only access</span><span><i aria-hidden="true">✓</i> Two-step protection</span></div>
+        <p id="gate-status" role="status" aria-live="polite">Checking owner access configuration.</p>
+        <button id="google" class="primary google-button" disabled><span class="google-g" aria-hidden="true">G</span><span>Continue with Google</span><span class="button-arrow" aria-hidden="true">→</span></button>
+        <form id="mfa" hidden>
+          <label for="code">Authenticator code</label>
+          <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000">
+          <button class="primary" type="submit">Unlock owner console <span aria-hidden="true">→</span></button>
+          <button id="cancel-mfa" type="button" class="ghost">Cancel</button>
+        </form>
+        <a class="back" href="/admin">Return to photographer dashboard <span aria-hidden="true">↗</span></a>
+      </div>
+      <div class="gate-visual" aria-hidden="true">
+        <div class="visual-grid"></div>
+        <div class="visual-orbit orbit-one"></div><div class="visual-orbit orbit-two"></div><div class="visual-orbit orbit-three"></div>
+        <div class="visual-core"><svg viewBox="0 0 40 40"><path d="M20 5.5 23.5 16l10.5 4-10.5 4L20 34.5 16.5 24 6 20l10.5-4L20 5.5Z"/><circle cx="20" cy="20" r="3.2"/></svg></div>
+        <div class="visual-label"><span class="status-dot"></span> SECURE OWNER SESSION</div>
+        <div class="visual-note"><span class="note-icon">✦</span><div><b>Built for a clearer view</b><small>Platform signals, brought together.</small></div><span class="note-arrow">↗</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div id="app" hidden>
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 5.5 23.5 16l10.5 4-10.5 4L20 34.5 16.5 24 6 20l10.5-4L20 5.5Z"/><circle cx="20" cy="20" r="3.2"/></svg></span><span>blueflame<span class="brand-sub">OWNER CONSOLE</span></span></div>
+      <nav id="nav" aria-label="Owner navigation"></nav>
+      <div class="side-bottom"><div class="secure-label"><span class="status-dot"></span> Owner session protected</div><button id="logout" class="ghost">Sign out <span aria-hidden="true">↗</span></button></div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+    <main id="main" class="workspace">
+      <header class="top"><div class="bread"><button id="menu" class="icon-btn mobile-only" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><span class="menu-glyph" aria-hidden="true"><i></i><i></i><i></i></span></button><span>Control Center</span><span class="slash">/</span><strong id="breadcrumb">Overview</strong></div><div class="top-actions"><span class="session" id="session-clock" aria-live="off">Session protected</span><button id="refresh" class="icon-btn refresh-btn" aria-label="Refresh dashboard"><span aria-hidden="true">↻</span></button><span class="avatar" aria-label="Owner">BF</span></div></header>
+      <div id="notice" class="notice" role="status" hidden></div>
+      <div class="page-head"><div><p class="eyebrow" id="page-label">PLATFORM INTELLIGENCE</p><h1 id="page-title" tabindex="-1">Overview</h1><p id="page-desc" class="muted">Business activity and operational health, in one place.</p></div><div class="page-actions"><label class="visually-hidden" for="range">Date range</label><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span id="updated" class="updated">Not loaded</span></div></div>
+      <section id="view" aria-live="polite"><div class="loading">Loading your control center.</div></section>
+      <footer>BlueFlame Owner Console <span>·</span> Private aggregate reporting</footer>
+    </main>
+  </div>
+  <dialog id="action-dialog"><form id="action-form"><div class="dialog-head"><h2 id="dialog-title">Confirm action</h2><button class="icon-btn" id="close-dialog" type="button" aria-label="Close">×</button></div><p id="dialog-desc" class="muted"></p><div id="dialog-fields"></div><label for="action-code">Fresh authenticator code</label><input id="action-code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000"><p id="action-error" role="alert"></p><button class="primary" id="action-submit" type="submit">Confirm</button></form></dialog>
+</body>
+</html>
