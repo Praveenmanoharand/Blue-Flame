@@ -7,6 +7,7 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), vm = require('vm');
 const billing = require('./billing');
 const retention = require('./retention');
+const ownerControl = require('./owner-control');
 const {singleFlight,catalogIndex,mapLimit}=require('./scalability');
 const IS_VERCEL = !!process.env.VERCEL;
 if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.env'))) {
@@ -18,6 +19,8 @@ if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.
 const firebaseAuth=require('./firebase-auth');
 const socialConfig=firebaseAuth.readConfig();
 const verifyFirebase=firebaseAuth.createVerifier(socialConfig);
+const ownerConfig=ownerControl.config(process.env,socialConfig);
+const ownerExclusiveHost=String(process.env.SUPER_ADMIN_EXCLUSIVE_HOST||'').trim().toLowerCase();
 const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
 const APP_MODE = ['guest', 'admin', 'both'].includes((process.env.APP_MODE || '').toLowerCase()) ? process.env.APP_MODE.toLowerCase() : 'both';
 const ROOT_IS_GUEST = process.env.ROOT_IS_GUEST ? process.env.ROOT_IS_GUEST === '1' : IS_VERCEL;
@@ -138,9 +141,9 @@ async function ensureKvOpen() {
 }
 
 async function writeAtomic(file, data) {
-  const tmp = file + '.tmp';
-  await fs.promises.writeFile(tmp, data);
-  await fs.promises.rename(tmp, file);
+  const tmp = file + '.' + crypto.randomBytes(12).toString('hex') + '.tmp';
+  try { await fs.promises.writeFile(tmp, data, { flag: 'wx' }); await fs.promises.rename(tmp, file); }
+  catch (e) { await fs.promises.unlink(tmp).catch(()=>{}); throw e; }
 }
 
 async function flushDb() {
@@ -637,7 +640,7 @@ const bearerOf = async req => {
   const m = /^Bearer ((?:bfu_|vlu_)[\w-]{20,80})$/.exec(req.headers.authorization || '');
   if (!m) return null;
   const h = sha(m[1]), t = (db.tokens || []).find(x => x.h === h);
-  if (!t) return null;
+  if (!t || db.users.find(u=>u.id===t.uid)?.ownerSuspended) return null;
   const allowed=(db.tokens||[]).filter(x=>(x.uid||'')===(t.uid||'')).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens);
   if(!allowed.some(x=>x.id===t.id))return null;
   if(kvStore){
@@ -654,7 +657,7 @@ const adminOf = req => {
   if (key) {
     const u = db.users.find(x => x.email === ENV_ADMIN_EMAIL) || db.users[0];
     if(!(process.env.ADMIN_KEY && key===process.env.ADMIN_KEY)&&!(u&&!u.customPw&&ENV_ADMIN_PW&&key===ENV_ADMIN_PW))return null;
-    return u ? { email:u.email, uid:u.id, scope:'all' } : null;
+    return u && !u.ownerSuspended ? { email:u.email, uid:u.id, scope:'all' } : null;
   }
   const cks = (req.headers.cookie || '').split(/;\s*/);
   for (const c of cks) {
@@ -664,7 +667,7 @@ const adminOf = req => {
       if (p) {
         const u = db.users.find(x => x.email === p.em && (x.sv||1) === (p.sv || 1) && (!p.uid || x.id===p.uid));
         const sid=sha(val);
-        if (u && !p.scope && !u.revokedSessions?.[sid]) return { email: p.em, uid: u.id, scope: 'all', exp: p.exp, sid, sv:u.sv||1 };
+        if (u && !u.ownerSuspended && !p.scope && !u.revokedSessions?.[sid]) return { email: p.em, uid: u.id, scope: 'all', exp: p.exp, sid, sv:u.sv||1 };
       }
     }
   }
@@ -885,6 +888,40 @@ if (!IS_VERCEL) setInterval(pruneConnectSessions, 3600e3).unref();
 const R = [];
 const route = (m, p, o, f) => R.push({ m, o, f, re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
 
+/* ---------- Private BlueFlame owner control plane ---------- */
+const ownerCookieName='bf_owner_session';
+function ownerSession(req){return ownerControl.session(db.ownerControl,ownerConfig,cookie(req,ownerCookieName),now());}
+function ownerCookie(req,token,seconds){return ownerCookieName+'='+token+'; HttpOnly; SameSite=Strict; Path=/api/super-admin; Max-Age='+seconds+(isSecureReq(req)?'; Secure':'');}
+function ownerTransportOK(req){return IS_VERCEL||!!req.socket?.encrypted||(process.env.TRUST_PROXY==='1'&&req.headers['x-forwarded-proto']==='https')||((req.socket?.remoteAddress==='127.0.0.1'||req.socket?.remoteAddress==='::1'||req.socket?.remoteAddress==='::ffff:127.0.0.1')&&/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host||''));}
+function requireOwner(c){if(!ownerTransportOK(c.req))throw new HE(403,'HTTPS required');if(!ownerConfig||IS_VERCEL&&!kvStore)throw new HE(503,'Owner console is not configured');const s=ownerSession(c.req);if(!s)throw new HE(401,'Owner sign-in required');return s;}
+function ownerReauth(st,code){const last=st.totpVersion===ownerConfig.version?st.lastTotpStep:-1,step=ownerControl.verifyCode(ownerConfig.key,code,now(),last);if(step===null)throw new HE(403,'Enter a new authenticator code');st.totpVersion=ownerConfig.version;st.lastTotpStep=step;}
+route('GET','/api/super-admin/config',{adminOnly:1},c=>send(c.res,200,{enabled:!!ownerConfig&&(!IS_VERCEL||!!kvStore),firebase:ownerConfig?socialConfig.web:null,exclusive:!!ownerExclusiveHost}));
+route('POST','/api/super-admin/login',{adminOnly:1},async c=>{
+ if(!ownerTransportOK(c.req))throw new HE(403,'HTTPS required');
+ if(!ownerConfig||IS_VERCEL&&!kvStore)throw new HE(503,'Owner console is not configured');
+ if(!await authLimit('owner-ip:'+ip(c.req),8))throw new HE(429,'Too many attempts. Try again later.');
+ const b=await jbody(c.req,20000);let identity;try{identity=await verifyFirebase(b.idToken)}catch(e){throw new HE(e.status===503?503:401,'Owner authentication failed');}
+ if(identity.uid!==ownerConfig.uid||identity.provider!=='google.com'||!identity.verified)throw new HE(403,'Owner authentication failed');
+ if(!await authLimit('owner-mfa:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts. Try again later.');
+ const result=await mutateDb(()=>{const st=ownerControl.state(db);const next=ownerControl.createSession(st,ownerConfig,b.code,now());if(!next)throw new HE(403,'Invalid or previously used authenticator code');return next;},{durable:true});
+ send(c.res,200,{ok:true,expires:result.expires},{'Set-Cookie':ownerCookie(c.req,result.token,1800)});
+});
+route('GET','/api/super-admin/session',{adminOnly:1},c=>{const s=requireOwner(c);send(c.res,200,{ok:true,expires:s.expires});});
+route('POST','/api/super-admin/logout',{adminOnly:1},async c=>{const ss=requireOwner(c);await mutateDb(()=>{const st=ownerControl.state(db);delete st.sessions[ss.sid];ownerControl.audit(st,'owner.sign_out',now());},{durable:true});send(c.res,200,{ok:true},{'Set-Cookie':ownerCookie(c.req,'',0)});});
+async function ownerSnapshot(days){const counts=await getGuestCounts(db.events||[]);let bytes=null;if(kvStore&&PG_PHOTOS){try{bytes=await kvStore.getBlobTotalBytes()}catch{}}return ownerControl.summarize(db,{at:now(),days,counts,guestStats,planFor:u=>getPlanEnt(u.id).plan,storageBytes:bytes,storageCap:PG_PHOTOS?PG_TOTAL_CAP:null});}
+function ownerDays(c){const n=Number(c.q.get('days'));return [7,30,90].includes(n)?n:30;}
+route('GET','/api/super-admin/overview',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const {users,...result}=await ownerSnapshot(ownerDays(c));send(c.res,200,result);});
+route('GET','/api/super-admin/users',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const {users}=await ownerSnapshot(7);const q=clean(c.q.get('q'),100).toLowerCase(),plan=c.q.get('plan'),status=c.q.get('status'),page=Math.max(1,Math.min(100000,parseInt(c.q.get('page'))||1));const selected=users.filter(u=>(!q||[u.name,u.email,u.id].some(v=>v.toLowerCase().includes(q)))&&(!['free','pro','studio'].includes(plan)||u.plan===plan)&&(!['active','suspended'].includes(status)||u.status===status)).sort((a,b)=>b.created-a.created||a.id.localeCompare(b.id));send(c.res,200,{users:selected.slice((page-1)*25,page*25),total:selected.length,page,pageSize:25});});
+route('POST','/api/super-admin/users/:id/status',{adminOnly:1},async c=>{const ss=requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,4000);if(!['suspend','restore'].includes(b.action)||!['security','abuse','support','resolved'].includes(b.reason))throw new HE(400,'Choose an action and reason');await mutateDb(()=>{const st=ownerControl.state(db);if(!ownerSession(c.req)||!st.sessions[ss.sid])throw new HE(401,'Owner sign-in required');const u=db.users.find(x=>x.id===c.p.id);if(!u)throw new HE(404,'Account not found');if(u.firebaseAuth?.uid===ownerConfig.uid||u.email===ENV_ADMIN_EMAIL)throw new HE(403,'Protected owner account');ownerReauth(st,b.code);u.ownerSuspended=b.action==='suspend';u.sv=(u.sv||1)+1;ownerControl.audit(st,'account.'+b.action,now(),{target:u.id,reason:b.reason});},{durable:true});send(c.res,200,{ok:true});});
+route('GET','/api/super-admin/health',{adminOnly:1},async c=>{requireOwner(c);const started=now();const hosted=await readRetentionJobStatus('hosted').catch(()=>null),local=await readRetentionJobStatus('local').catch(()=>null);const view=x=>x?{state:!x.ok?'failed':now()-x.finishedAt>900000?'stale':x.failed>0?'degraded':'healthy',lastRun:x.finishedAt,deleted:numberSafe(x.deleted),failed:numberSafe(x.failed),pendingEvents:numberSafe(x.pendingEvents)}:{state:'never-run',lastRun:null};send(c.res,200,{database:kvStore?'connected':IS_VERCEL?'unavailable':'local',storage:PG_PHOTOS?'postgres':s3Store?'object-store':'local',objectStore:s3Store?'configured':'not configured',firebase:socialConfig?'configured':'not configured',razorpay:rzpClient().configured?'configured':'not configured',scheduler:{hosted:view(hosted),local:view(local)},instance:{activeUploads,activeVerifications,apiErrors:ownerInstanceErrors,startedAt:ownerInstanceStartedAt},sampleMs:now()-started,at:now()});});
+function numberSafe(n){return Math.max(0,Number(n)||0);}
+const ownerInstanceStartedAt=now();let ownerInstanceErrors=0;
+route('POST','/api/super-admin/revenue/export',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-export:'+ownerConfig.uid,10,60000))throw new HE(429,'Too many requests');const b=await jbody(c.req,2000);const days=[7,30,90].includes(b.days)?b.days:30;const d=await ownerSnapshot(days);await mutateDb(()=>{if(!ownerSession(c.req))throw new HE(401,'Owner sign-in required');ownerControl.audit(ownerControl.state(db),'revenue.export',now(),{reason:days+' days'});},{durable:true});send(c.res,200,{rows:d.series.map(r=>({date:r.date,amountPaise:r.recordedRevenuePaise})),coverageSince:d.revenue.coverageSince});});
+route('GET','/api/super-admin/audit',{adminOnly:1},c=>{requireOwner(c);send(c.res,200,{entries:(db.ownerControl?.audit||[]).slice(0,100)});});
+route('GET','/api/super-admin/announcements',{adminOnly:1},c=>{requireOwner(c);send(c.res,200,{announcements:(db.ownerControl?.announcements||[]).slice(0,100)});});
+route('POST','/api/super-admin/announcements',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,4000),title=clean(b.title,80),message=clean(b.message,500);if(!title||!message||!['all','free','pro','studio'].includes(b.audience)||![1,3,7,14].includes(b.days))throw new HE(400,'Invalid announcement');await mutateDb(()=>{if(!ownerSession(c.req))throw new HE(401,'Owner sign-in required');const st=ownerControl.state(db);ownerReauth(st,b.code);const at=now(),id='announcement_'+rid(12);st.announcements=st.announcements.filter(n=>n.expiresAt>at);if(st.announcements.length>=100)throw new HE(409,'Too many active announcements');st.announcements.unshift({id,title,message,audience:b.audience,createdAt:at,expiresAt:at+b.days*86400000});ownerControl.audit(st,'announcement.publish',at,{target:id,reason:b.audience});},{durable:true});send(c.res,201,{ok:true});});
+function studioAnnouncements(uid){const u=db.users.find(x=>x.id===uid);if(!u)return [];const plan=getPlanEnt(uid).plan;return (db.ownerControl?.announcements||[]).filter(n=>n.expiresAt>now()&&(n.audience==='all'||n.audience===plan)).map(n=>({id:n.id,eventName:n.title,kind:'announcement',message:n.message,createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:u.ownerAnnouncementRead?.[n.id]||null}));}
+
 route('GET','/api/jobs/retention',{},async c=>{
   if(!retentionJobAuthorized(c.req))throw new HE(401,'Unauthorized');
   send(c.res,200,await runRetention('hosted'));
@@ -898,10 +935,10 @@ route('GET','/api/jobs/retention/status',{},async c=>{
 route('GET','/api/notifications/retention',{auth:1,adminOnly:1},async c=>{
   await materializeRetentionNotices(c.s.uid||'');
   const notifications=eventIndex.group(c.s.uid||'').flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null}))).sort((a,b)=>b.createdAt-a.createdAt);
-  send(c.res,200,{notifications,unread:notifications.filter(n=>!n.readAt).length,channel:'in-app'});
+  notifications.push(...studioAnnouncements(c.s.uid));notifications.sort((a,b)=>b.createdAt-a.createdAt);send(c.res,200,{notifications,unread:notifications.filter(n=>!n.readAt).length,channel:'in-app'});
 });
 route('POST','/api/notifications/retention/read',{auth:1,adminOnly:1},async c=>{
-  const b=await jbody(c.req,2e4);await mutateDb(()=>{for(const e of eventIndex.group(c.s.uid||''))for(const n of e.retention?.notices||[])if(b.all===true||b.id===n.id)n.readAt=now();},{durable:true});send(c.res,200,{ok:true});
+  const b=await jbody(c.req,2e4);await mutateDb(()=>{for(const e of eventIndex.group(c.s.uid||''))for(const n of e.retention?.notices||[])if(b.all===true||b.id===n.id)n.readAt=now();const u=db.users.find(x=>x.id===c.s.uid);if(u){const visible=studioAnnouncements(c.s.uid);u.ownerAnnouncementRead=Object.fromEntries(visible.filter(n=>n.readAt||b.all===true||b.id===n.id).map(n=>[n.id,n.readAt||now()]));}},{durable:true});send(c.res,200,{ok:true});
 });
 route('PUT','/api/events/:id/retention',{auth:1,adminOnly:1},async c=>{
  const b=await jbody(c.req,1e4);const e=await mutateDb(()=>{const ev=ownedEv(c);assertRetentionOpen(ev);const ent=getPlanEnt(c.s.uid),days=retentionDays(ent,b.days);
@@ -962,7 +999,7 @@ route('POST', '/api/auth/login', { adminOnly: 1 }, async c => {
   if (!u || rawPw.length>200) { checkPw('invalid',DUMMY_PASSWORD_HASH); throw new HE(401, 'invalid credentials'); }
 
   const isPwValid = checkPw(rawPw, u.pw) || checkPw(pw, u.pw) || (ENV_ADMIN_PW && u.email===ENV_ADMIN_EMAIL && !u.customPw && (rawPw === ENV_ADMIN_PW || pw === ENV_ADMIN_PW));
-  if (u.socialOnly || !isPwValid) throw new HE(401, 'invalid credentials');
+  if (u.ownerSuspended || u.socialOnly || !isPwValid) throw new HE(401, 'invalid credentials');
 
   const exp = now() + 8 * 3600e3;
   const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp, nonce:rid(24) });
@@ -1025,6 +1062,7 @@ route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
     let u=matches[0];
     if(subjectOwner&&subjectOwner!==u)throw new HE(409,'Social identity conflict. Contact support.');
     if(u){
+      if(u.ownerSuspended)throw new HE(403,'Account unavailable. Contact support.');
       const mapped=u.firebaseAuth.providers||{};
       if(mapped[identity.provider]===identity.subject)return {u,created:false};
       // A new Firebase provider must already be linked to the same Firebase UID,
@@ -1034,6 +1072,7 @@ route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
     }
     u=db.users.find(x=>x.email===identity.email);
     if(u){
+      if(u.ownerSuspended)throw new HE(403,'Account unavailable. Contact support.');
       if(u.firebaseAuth||u.socialOnly)throw new HE(409,'Use the social provider already linked to this account.',{code:'SOCIAL_PROVIDER_CONFLICT'});
       if(typeof b.password!=='string'||!b.password)throw new HE(409,'An account already exists. Confirm your current BlueFlame password to link it.',{code:'SOCIAL_LINK_REQUIRED'});
       if(b.password.length>200||!checkPw(b.password,u.pw))throw new HE(401,'Current BlueFlame password is incorrect.');
@@ -2082,7 +2121,8 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
       st.webhookIds.push(eventId);st.webhookIds=st.webhookIds.slice(-100);
       if(sub.status==='active')delete st.pending[sub.id];
       billing.recordBillingHistory(st,{event:evt||'webhook',plan:st.plan,cycle:st.cycle,subscriptionId:sub.id,paymentId:pay?.id||'',status:st.status});
-    });
+      ownerControl.recordCharge(db,{evt,pay,sub,owner,at:now()});
+    },{durable:true});
   }
   send(c.res,200,{ok:true});
 });
@@ -2779,6 +2819,8 @@ function resolveStaticFile(pn) {
     if (APP_MODE === 'guest' || (APP_MODE === 'both' && ROOT_IS_GUEST)) return guestHtml;
     return adminHtml;
   }
+  if(p==='/super-admin'||p==='/super-admin/'||p==='/super-admin.html')return APP_MODE==='guest'?null:'super-admin.html';
+  if(/^\/super-admin\.(css|js)$/.test(p))return APP_MODE==='guest'?null:p.slice(1);
   if (p === '/admin' || p === '/blueflame-admin' || p === '/blueflame-admin.html' || p === '/vowlens-admin' || p === '/vowlens-admin.html') {
     if (APP_MODE === 'guest') return null;
     return adminHtml;
@@ -2853,6 +2895,7 @@ function serveStatic(req, res, pn) {
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
   if (ext === '.html') h['Content-Security-Policy'] = CSP;
+  if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
   const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')).digest('hex').slice(0,12) : '';
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
@@ -2877,6 +2920,7 @@ async function handle(req, res, overrideUrl) {
     u = new URL((__p.startsWith('/') ? __p : '/' + __p) + (qs ? '?' + qs : ''), 'http://x');
   }
   const pn = u.pathname;
+  if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
   // Reject untrusted scheduler requests before opening a database connection.
   if ((pn==='/api/jobs/retention'||pn==='/api/jobs/retention/status')&&!retentionJobAuthorized(req))return send(res,401,{error:'Unauthorized'});
@@ -2912,7 +2956,7 @@ async function handle(req, res, overrideUrl) {
     if (heavyUpload) activeUploads++;
     if(verifyUpload)activeVerifications++;
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
-    catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); console.error('[API] unexpected error', safeErrorCode(e)); return send(res, 500, { error: 'server error' }); }
+    catch (e) { if (res.headersSent) { res.destroy(); return; } if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); ownerInstanceErrors++; console.error('[API] unexpected error', safeErrorCode(e)); return send(res, 500, { error: 'server error' }); }
     finally { if (heavyUpload) activeUploads--; if(verifyUpload)activeVerifications--; }
   }
   send(res, 404, { error: 'not found' });
