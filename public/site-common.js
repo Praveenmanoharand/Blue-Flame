@@ -50,6 +50,23 @@
     if (el) el.remove();
   }
 
+  function addCreatorCredit() {
+    document.querySelectorAll('.cp').forEach((footer) => {
+      if (footer.querySelector('.pc-credit')) return;
+      const credit = document.createElement('span');
+      credit.className = 'pc-credit';
+      credit.append('Built by ');
+      const link = document.createElement('a');
+      link.href = 'https://my-portfolio-nine-tau-72.vercel.app/';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Praveen';
+      link.setAttribute('aria-label', 'Praveen portfolio, opens in a new tab');
+      credit.append(link);
+      footer.append(credit);
+    });
+  }
+
   function showConsentBanner(force) {
     if (!force && getConsent()) {
       if (getConsent().level === 'all') initAnalytics();
@@ -102,8 +119,9 @@
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => showConsentBanner(false));
+    document.addEventListener('DOMContentLoaded', () => { showConsentBanner(false); addCreatorCredit(); });
   } else {
     showConsentBanner(false);
+    addCreatorCredit();
   }
 })();

@@ -100,6 +100,7 @@ select.in option{background:var(--bg);color:var(--ink)}
 .fg a,.fg button.flk{display:block;padding:5px 0;text-decoration:none;font-size:14px;font-weight:500;color:#e7e4ef;background:none;border:0;cursor:pointer;text-align:left}
 .fg a:hover,.fg button.flk:hover{color:#b6abf5}
 .cp{margin-top:26px;padding-top:18px;border-top:1px solid rgba(255,255,255,.12);font-size:12px;color:#9b97a8;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+.pc-credit{white-space:nowrap}.pc-credit a{color:inherit;font-weight:650;text-decoration:underline;text-decoration-color:rgba(170,160,255,.55);text-underline-offset:3px}.pc-credit a:hover{color:#c3bbff}
 
 /* Loading spinner */
 .bf-spin{
