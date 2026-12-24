@@ -580,6 +580,124 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 /* Camera setup centre: responsive, guided, keyboard-accessible */
 .cx-lead{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:center;padding:24px;margin:0 0 20px;border:1px solid rgba(91,77,208,.22);border-radius:24px;background:linear-gradient(125deg,rgba(91,77,208,.14),rgba(91,77,208,.02))}.cx-lead h2{font-size:clamp(22px,3vw,32px);margin:0 0 8px}.cx-lead p{color:var(--ink2);margin:0;line-height:1.6}.cx-lead .cx-flow{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;border-radius:18px;background:var(--card)}.cx-flow span{display:grid;place-items:center;gap:5px;font-size:11px;font-weight:700;text-align:center}.cx-flow .ic{width:38px;height:38px}.cx-flow i{font-style:normal;color:var(--ac);font-size:20px}.cx-guide{padding:18px 20px;margin:14px 0;border:1px solid rgba(91,77,208,.22);border-radius:19px;background:var(--card)}.cx-guide h4{margin:0 0 8px;font-size:16px}.cx-guide p{font-size:13px;line-height:1.55;margin:6px 0;color:var(--ink2)}.cx-guide a{text-decoration:underline;text-underline-offset:3px}.cx-guide ol{padding-left:20px;line-height:1.7;font-size:13px;color:var(--ink2)}.cx-guide pre{padding:12px;border-radius:12px;background:rgba(91,77,208,.10);white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;user-select:all}.cx-guide .row{gap:8px;flex-wrap:wrap}.cx-diag{display:grid;gap:8px;width:100%;max-width:650px;text-align:left}.cx-diag-row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:13px;padding:11px 14px;background:var(--card);font-size:13px}.cx-diag-row .yes{color:#21844e;font-weight:700}.cx-diag-row .wait{color:var(--ink2);font-weight:600}.cx-guide summary{cursor:pointer;font-weight:700}.cx-guide button,.cx-guide a.gb{min-height:40px}.cx-lesson{display:grid;gap:12px}.cx-lesson .cx-ill{min-height:140px}.cx-lesson .cx-ill svg{max-height:160px}.cx-lesson-progress{font-size:12px;color:var(--ink2)}.cx-test .cx-guide{width:100%;max-width:650px;text-align:left}.cx-test img{max-width:100%;object-fit:contain}.cx-m:focus-visible,.cx-card:focus-visible,.cx-ml button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}@media(max-width:720px){.cx-lead{grid-template-columns:1fr;padding:17px}.cx-lead .cx-flow{justify-content:space-around}.cx-diag-row{align-items:flex-start}.cx-guide{padding:14px}.cx-test{padding:16px}.cx-guide .row>*{min-width:0}.cx-lead h2{font-size:23px}}
 
+
+/* Admin mobile workspace: keep the original desktop sidebar and all existing routes. */
+.mobile-nav,.mobile-menu-heading,.mobile-menu-backdrop{display:none}
+body[data-r=app] .ac,body[data-r=app] .vw,body[data-r=app] .g>*,
+body[data-r=app] .two>*,body[data-r=app] .row>*{min-width:0}
+body[data-r=app] pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
+body[data-r=app] .lgl li,body[data-r=app] .lk{overflow-wrap:anywhere}
+body[data-r=app] .qrp-acts{grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+body[data-r=app] .qrp-acts .gb{white-space:normal}
+@media(max-width:980px){
+  body[data-r=app]{--mobile-nav-height:72px}
+  body[data-r=app] .appm{padding:calc(env(safe-area-inset-top,0px) + 12px) max(14px,env(safe-area-inset-right,0px)) calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px) + 34px) max(14px,env(safe-area-inset-left,0px))}
+  body[data-r=app] .ac{width:100%;max-width:920px}
+  body[data-r=app] .ah.lg{border-radius:22px;padding:14px 16px;gap:10px;margin-bottom:16px;top:calc(env(safe-area-inset-top,0px) + 6px)}
+  body[data-r=app] .ah h2{font-size:23px;line-height:1.18;overflow-wrap:anywhere}
+  body[data-r=app] .ah .row{gap:8px;flex-wrap:wrap}
+  body[data-r=app] .ah .av{display:none}
+  body[data-r=app] .gb,body[data-r=app] .gb.sm{min-height:44px;padding:10px 14px;white-space:normal;text-align:center;overflow-wrap:anywhere}
+  body[data-r=app] input.in,body[data-r=app] select.in,body[data-r=app] textarea.in{font-size:16px;min-height:46px;min-width:0;max-width:100%}
+  body[data-r=app] .cd{padding:20px;border-radius:22px}
+  body[data-r=app] .ev{padding:18px;border-radius:20px;gap:12px}
+  body[data-r=app] .ev .row{max-width:100%;gap:8px}
+  body[data-r=app] .g{gap:12px}
+  body[data-r=app] .g4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-r=app] .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-r=app] .kp{padding:16px;border-radius:20px}
+  body[data-r=app] .kp b{font-size:30px;overflow-wrap:anywhere}
+  body[data-r=app] .kp small{font-size:11px;line-height:1.35;display:block}
+  body[data-r=app] .qr-grid{grid-template-columns:minmax(0,1fr)}
+  body[data-r=app] .qrs{position:static}
+  body[data-r=app] .qrs #qrbox{width:min(248px,100%);min-height:0;aspect-ratio:1}
+  body[data-r=app] .qrs #qrbox img{max-width:100%;height:auto}
+  body[data-r=app] .qrp-code{max-width:100%;height:auto}
+  body[data-r=app] .wf{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+  body[data-r=app] .wide{width:100%;left:auto;translate:none}
+  body[data-r=app] .cx-g{grid-template-columns:repeat(auto-fit,minmax(min(136px,100%),1fr))}
+  body[data-r=app] .cx-lead{grid-template-columns:minmax(0,1fr)}
+  body[data-r=app] .cx-two{grid-template-columns:minmax(0,1fr)}
+  body[data-r=app] .cx-val>div{min-width:0}
+  body[data-r=app] .cx-guide .row>*{max-width:100%}
+  body[data-r=app] .cx-ml{max-height:min(320px,45dvh);overscroll-behavior:contain}
+  body[data-r=app] .mod{padding:max(10px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+  body[data-r=app] .mc{padding:20px;max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));width:min(100%,480px);overscroll-behavior:contain}
+  body[data-r=app] #toast{bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px) + 26px)}
+  /* Five persistent, labeled destinations. The full existing sidebar becomes the More sheet. */
+  body[data-r=app] .mobile-nav{position:fixed;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);left:max(8px,env(safe-area-inset-left,0px));right:max(8px,env(safe-area-inset-right,0px));z-index:27;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:6px;max-width:620px;margin:0 auto;border:1px solid rgba(91,77,208,.19);border-radius:24px;background:var(--bg);box-shadow:0 8px 32px rgba(28,22,64,.18)}
+  .mobile-nav button{appearance:none;border:0;background:none;color:var(--ink2);border-radius:17px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;min-width:0;padding:5px 2px;font:600 11px/1.1 Inter,system-ui,sans-serif;cursor:pointer}
+  .mobile-nav button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .mobile-nav button.on{background:var(--gd);color:#fff;box-shadow:0 4px 12px rgba(91,77,208,.25)}
+  body[data-r=app] .side{display:none}
+  body[data-r=app].mobile-menu-open{overflow:hidden}
+  body[data-r=app].mobile-menu-open .mobile-menu-backdrop{display:block;position:fixed;inset:0;background:rgba(19,15,37,.62);z-index:38;border:0;cursor:pointer}
+  body[data-r=app].mobile-menu-open .side{display:flex;flex-direction:column;justify-content:flex-start;position:fixed;z-index:40;top:auto;left:max(10px,env(safe-area-inset-left,0px));right:max(10px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(460px,calc(100% - 20px));max-height:min(82dvh,660px);margin:0 auto;padding:12px;border-radius:26px;gap:5px;overflow:auto;overscroll-behavior:contain;background:var(--bg);box-shadow:0 18px 66px rgba(12,10,30,.28)}
+  body[data-r=app] .side>.brand{display:none}
+  body[data-r=app] .mobile-menu-heading{display:flex;flex:none;align-items:center;justify-content:space-between;padding:7px 8px 10px;position:sticky;top:-12px;z-index:1;background:var(--bg);border-bottom:1px solid rgba(91,77,208,.18)}
+  .mobile-menu-heading strong{font-size:18px}
+  body[data-r=app] .side .sb{flex:0 0 auto;min-height:46px;justify-content:flex-start;border-radius:14px;padding:12px 14px;gap:14px}
+  body[data-r=app] .side .sb span{display:inline;white-space:normal}
+  body[data-r=app] .side .sbc{display:none}
+  body[data-r=app] .bf-consent{bottom:calc(var(--mobile-nav-height) + env(safe-area-inset-bottom,0px) + 16px)}
+}
+@media(max-width:600px){
+  body[data-r=app] .appm{padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  body[data-r=app] .ah.lg{position:relative;top:auto;display:grid;grid-template-columns:minmax(0,1fr);padding:14px}
+  body[data-r=app] .ah h2{font-size:24px}
+  body[data-r=app] .ah .row{gap:6px}
+  body[data-r=app] .ah .gb.sm{font-size:12px;min-height:44px;padding:8px 11px}
+  body[data-r=app] .ah .tag{font-size:11px}
+  body[data-r=app] .ah button.tag{min-height:44px}
+  body[data-r=app] .two,body[data-r=app] .g3{grid-template-columns:minmax(0,1fr)}
+  body[data-r=app] #kpis,body[data-r=app] #dlk,body[data-r=app] #pf_kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body[data-r=app] .kp{padding:13px}
+  body[data-r=app] .kp b{font-size:25px}
+  body[data-r=app] .cd,body[data-r=app] .ev,body[data-r=app] .qev,body[data-r=app] .qrs{padding:15px}
+  body[data-r=app] .cd h3{font-size:20px;overflow-wrap:anywhere}
+  body[data-r=app] .ev>div:first-of-type{flex-basis:100%}
+  body[data-r=app] .ev .row{justify-content:flex-start}
+  body[data-r=app] .ev .gb{flex:1 1 112px}
+  body[data-r=app] .row>.f{flex:1 1 100%!important;max-width:100%!important}
+  body[data-r=app] label.row:has(>#s_warn){flex-wrap:nowrap;align-items:flex-start;line-height:1.45}
+  body[data-r=app] #s_warn{flex:0 0 22px;margin-top:2px}
+  body[data-r=app] .row>select.in,body[data-r=app] .row>input.in{flex:1 1 100%;max-width:100%!important}
+  body[data-r=app] #v_proofing>.row>.row{min-width:0!important;flex-basis:100%!important}
+  body[data-r=app] #v_proofing>.row>.row .gb{flex:1 1 125px}
+  body[data-r=app] .qrp{padding:18px;gap:18px;grid-template-columns:minmax(0,1fr)}
+  body[data-r=app] .qrp-code{width:min(224px,68vw)}
+  body[data-r=app] .qrp-body h3{font-size:22px}
+  body[data-r=app] .qrp-acts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  body[data-r=app] .qrp-acts .gb{font-size:12px;padding:9px 8px}
+  body[data-r=app] .qev-a .gb{flex:1 1 100px}
+  body[data-r=app] .phg{columns:2;column-gap:8px}
+  body[data-r=app] .phg:has(>.empty),body[data-r=app] .phg:has(>.bf-load-box){columns:1}
+  body[data-r=app] .pi{border-radius:14px;min-height:100px;margin-bottom:8px}
+  body[data-r=app] .pa{position:relative;inset:auto;display:flex;flex-wrap:wrap;padding:6px;gap:5px;background:var(--bg)}
+  body[data-r=app] .pa .gb{min-height:39px;padding:7px 5px;font-size:10px;flex:1 1 40px}
+  body[data-r=app] .up{padding:25px 15px}
+  body[data-r=app] .upq li{overflow-wrap:anywhere}
+  body[data-r=app] .mc{padding:20px 16px;border-radius:22px}
+  body[data-r=app] .mc>.row.r{justify-content:stretch}
+  body[data-r=app] .mc>.row.r>.gb{flex:1 1 110px}
+  body[data-r=app] .cx-lead{padding:15px}
+  body[data-r=app] .cx-flow{flex-wrap:wrap}
+  body[data-r=app] .cx-card{min-height:116px;padding:15px 9px}
+  body[data-r=app] .cx-h{font-size:23px}
+  body[data-r=app] .bill-tog{max-width:100%}
+  body[data-r=app] .bill-tog button{padding:10px 13px;font-size:12px;min-height:42px}
+  body[data-r=app] .dllg{flex-wrap:wrap}
+  body[data-r=app] .bars{gap:6px}
+  body[data-r=app] .bars div{font-size:10px;min-width:0}
+  body[data-r=app] #retention_notices{border-radius:20px}
+  body[data-r=app] #retention_notices>.row{align-items:flex-start}
+  body[data-r=login] .lgn,body[data-r=signup] .lgn{padding:100px 12px 25px}
+  body[data-r=login] .lc,body[data-r=signup] .lc{padding:26px 19px;border-radius:22px}
+  body[data-r=login] .lc .in,body[data-r=signup] .lc .in{font-size:16px}
+}
+@media(max-width:360px){body[data-r=app] .mobile-nav button{font-size:10px}body[data-r=app] .qrp-acts{grid-template-columns:minmax(0,1fr)}body[data-r=app] .phg{columns:1}body[data-r=app] .kp b{font-size:23px}}
+@media(max-width:980px) and (max-height:460px){body[data-r=app] .ah.lg{position:relative;top:auto}body[data-r=app] .side{max-height:90dvh!important}}
+
 </style>
 </head>
 <body data-r="home">
@@ -592,7 +710,8 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <nav class="links" aria-label="Primary navigation"><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a class="k" href="#/pricing">Pricing</a><a href="#/" data-s="more">FAQ</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
 <a class="gb pr" href="#/app/overview" id="navcta">Open Dashboard</a></header>
 
-<aside class="lg soft side" id="side"><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a>
+<button type="button" class="mobile-menu-backdrop" id="mobileMenuBackdrop" aria-label="Close navigation menu" tabindex="-1"></button>
+<aside class="lg soft side" id="side" aria-label="Dashboard navigation"><div class="mobile-menu-heading"><strong id="mobileMenuTitle">Dashboard menu</strong><button type="button" class="gb sm" id="mobileMenuClose" aria-label="Close dashboard menu">Close</button></div><a class="brand" href="#/"><span class="lgo"></span>BlueFlame</a>
 <button class="sb" data-v="overview"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>Overview</span></button>
 <button class="sb" data-v="events"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Events</span></button>
 <button class="sb" data-v="proofing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path><path d="M9 7h6M9 11h6M9 15h4"></path></svg><span>Album Proofing</span></button>
@@ -607,6 +726,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 <button class="sb" data-v="help"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01"/></svg><span>Help</span></button>
 <div class="sbc" style="display:none"><span class="dot off" id="sbdot"></span><div><b id="sbt">Prototype build</b><small id="sbs">Backend not connected</small></div></div>
 </aside>
+<nav class="mobile-nav" id="mobileNav" aria-label="Mobile dashboard navigation"><button type="button" data-go="overview" data-mobile-view="overview"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span>Home</span></button><button type="button" data-go="events" data-mobile-view="events"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Events</span></button><button type="button" data-go="photos" data-mobile-view="photos"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg><span>Photos</span></button><button type="button" data-go="qr" data-mobile-view="qr"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg><span>QR codes</span></button><button type="button" id="mobileMore" aria-controls="side" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="4" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="20" cy="12" r="1.5"/></svg><span>More</span></button></nav>
 
 <main id="mainContent">
 <!-- HOME -->
@@ -662,7 +782,7 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 
 <!-- APP -->
 <div class="pg" id="p_app"><div class="appm"><div class="ac">
-<div class="ah lg soft pill"><h2 id="vt"></h2><div class="row"><button type="button" class="tag" id="plan_pill" data-go="billing" style="cursor:pointer;border:0">Free Plan</button><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="retention_bell" aria-label="Retention notifications" aria-controls="retention_notices" aria-expanded="false">Notifications</button><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
+<div class="ah lg soft pill"><h2 id="vt" tabindex="-1"></h2><div class="row"><button type="button" class="tag" id="plan_pill" data-go="billing" style="cursor:pointer;border:0">Free Plan</button><span class="tag" id="hdtag">Prototype</span><a class="gb sm" href="#/">View website</a><button class="gb sm" id="retention_bell" aria-label="Retention notifications" aria-controls="retention_notices" aria-expanded="false">Notifications</button><button class="gb sm" id="lo">Logout</button><span class="av">A</span></div></div>
 <div id="retention_notices" class="lg soft" hidden style="margin-bottom:14px;padding:16px" role="region" aria-labelledby="retention_heading"><div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px"><b id="retention_heading">Retention notifications</b><div class="row"><button type="button" class="gb sm" id="retention_read" disabled>Mark all read</button><button type="button" class="gb sm" id="retention_close" aria-label="Close retention notifications">Close</button></div></div><div id="retention_list" aria-live="polite"><p>Loading notifications...</p></div></div><div class="vw" id="v_overview"><p id="storage_warning" hidden style="color:var(--ink2);margin:8px 0" role="status">Temporary shared PostgreSQL photo storage is at least 80% full. Download and remove unneeded events to free space.</p><div class="g g4" id="kpis" style="margin-bottom:22px"></div><div id="appFlow" style="margin-bottom:22px"></div><div id="ovx" class="two" style="margin-bottom:22px"></div><div class="row"><button class="gb pr" data-go="events">Create event</button><button class="gb" data-go="guest">Edit guest page</button><button class="gb" data-go="qr">QR links</button></div></div>
 <div class="vw" id="v_events"><div class="row r" style="margin-bottom:18px"><button class="gb pr" id="ne">+ New event</button></div><div id="evl"></div></div>
 <div class="vw" id="v_proofing">
@@ -2467,7 +2587,52 @@ let cur=location.hash.slice(1)||"/", loginReturn="/app/overview";
 function postLogin(){const dest=loginReturn;loginReturn="/app/overview";nav(dest)}
 function setMeta(t,d){document.title=t;const m=document.querySelector('meta[name="description"]');if(m&&d)m.setAttribute("content",d)}
 function nav(p){cur=p;try{history.pushState(null,"","#"+p)}catch(e){}route()}
-function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"overview";
+
+/* Mobile navigation uses the same authorized router and original sidebar routes. */
+const mobileMedia=window.matchMedia('(max-width: 980px)');
+function closeMobileMenu(restoreFocus=true){
+ const open=document.body.classList.contains('mobile-menu-open');
+ if(!open)return false;
+ document.body.classList.remove('mobile-menu-open');
+ $('mobileMore').setAttribute('aria-expanded','false');
+ $('side').removeAttribute('role');$('side').removeAttribute('aria-modal');$('side').removeAttribute('aria-labelledby');
+ $('mainContent').inert=false;$('mobileNav').inert=false;
+ if(restoreFocus&&mobileMedia.matches&&document.body.dataset.r==='app')$('mobileMore').focus();
+ return true;
+}
+function openMobileMenu(){
+ if(!mobileMedia.matches||document.body.dataset.r!=='app')return;
+ document.body.classList.add('mobile-menu-open');
+ $('mobileMore').setAttribute('aria-expanded','true');
+ $('side').setAttribute('role','dialog');$('side').setAttribute('aria-modal','true');$('side').setAttribute('aria-labelledby','mobileMenuTitle');
+ $('mainContent').inert=true;$('mobileNav').inert=true;
+ $('mobileMenuClose').focus();
+}
+function syncMobileNav(view){
+ const allowed=['overview','events','photos','qr'];
+ document.querySelectorAll('[data-mobile-view]').forEach(button=>{
+  const active=button.dataset.mobileView===view;button.classList.toggle('on',active);
+  if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+ });
+ const more=$('mobileMore'),active=!allowed.includes(view);more.classList.toggle('on',active);
+ if(active)more.setAttribute('aria-current','page');else more.removeAttribute('aria-current');
+}
+$('mobileMore').addEventListener('click',openMobileMenu);
+$('mobileMenuClose').addEventListener('click',()=>closeMobileMenu());
+$('mobileMenuBackdrop').addEventListener('click',()=>closeMobileMenu());
+mobileMedia.addEventListener('change',()=>closeMobileMenu(false));
+document.addEventListener('keydown',event=>{
+ if(!document.body.classList.contains('mobile-menu-open'))return;
+ if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();closeMobileMenu();return}
+ if(event.key==='Tab'){
+   const list=[...$('side').querySelectorAll('button:not([disabled]),a[href]')].filter(e=>e.getClientRects().length);
+   if(list.length&&(event.shiftKey?document.activeElement===list[0]:document.activeElement===list[list.length-1])){
+     event.preventDefault();(event.shiftKey?list[list.length-1]:list[0]).focus();
+   }
+ }
+},true);
+
+function route(){const mobileMenuWasOpen=closeMobileMenu(false);closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"overview";
  if(!["home","pricing","login","signup","app"].includes(r))r="home";
  if(r==="app"&&!authed){loginReturn=VT[v]?"/app/"+v:"/app/overview";nav("/login");return}
  if(r==="login"&&authed){postLogin();return}
@@ -2477,8 +2642,8 @@ function route(){closeDrw();const a=cur.split("/");let r=a[1]||"home",v=a[2]||"o
  document.body.dataset.r=r;["home","pricing","login","signup","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
  if(r==="app"){
   document.querySelectorAll(".vw").forEach(e=>e.classList.toggle("on",e.id==="v_"+v));
-  document.querySelectorAll(".sb").forEach(b=>b.classList.toggle("on",b.dataset.v===v));
-  $("vt").textContent=VT[v];
+  document.querySelectorAll(".sb").forEach(b=>{const active=b.dataset.v===v;b.classList.toggle("on",active);if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});syncMobileNav(v);
+  $("vt").textContent=VT[v];if(mobileMenuWasOpen)$("vt").focus({preventScroll:true});
   setMeta(VT[v]+" — Studio Dashboard | BlueFlame",RMETA.home[1]);
   ({overview,events:renderEvents,proofing:renderProofing,photos:renderPhotos,qr:renderQR,guest:loadGuest,downloads:renderDl,mod:renderMod,settings:loadSet,billing:renderBilling,help(){},connect:renderConnect})[v]();
  }else{const rm=RMETA[r]||RMETA.home;setMeta(rm[0],rm[1]);if(r==="home"&&window.revealVisible)setTimeout(window.revealVisible,40)}
