@@ -19,11 +19,12 @@
     "test:camera:offline": "node test/camera-offline.test.js",
     "test:camera:all": "node test/camera-offline.test.js && node test/camera-ftp.test.js && node test/camera-pipeline.test.js",
     "test:camera:wire": "node test/camera-wire.test.js",
-    "test:offline": "npm run test:camera:all && node test/api.test.js --offline && node test/postgres-recovery.test.js && node test/postgres-photos.test.js && node test/storage.test.js --offline && node test/storage-plan.test.js && node test/vercel.test.js --offline && node test/billing.test.js --offline && node test/catalog-load.test.js && node test/site-audit.test.js && node test/camera-wizard-ui.test.js && npm run test:retention && npm run test:settings",
+    "test:offline": "npm run test:camera:all && node test/api.test.js --offline && node test/postgres-recovery.test.js && node test/postgres-photos.test.js && node test/storage.test.js --offline && node test/storage-plan.test.js && node test/vercel.test.js --offline && node test/billing.test.js --offline && node test/catalog-load.test.js && node test/site-audit.test.js && node test/camera-wizard-ui.test.js && npm run test:retention && npm run test:settings && npm run test:social",
     "storage:check": "node --env-file=.env scripts/check-storage.js",
     "test:retention": "node test/retention.test.js",
     "retention:status": "node scripts/check-retention-job.js",
-    "test:settings": "node test/settings-isolation.test.js && node test/settings-ui.test.js && node test/retention-panel.test.js"
+    "test:settings": "node test/settings-isolation.test.js && node test/settings-ui.test.js && node test/retention-panel.test.js",
+    "test:social": "node test/firebase-auth.test.js && node test/social-ui.test.js"
   },
   "engines": {
     "node": ">=18"

@@ -9,7 +9,7 @@ for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
 assert.ok(scripts);
 const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,{value:'',checked:false,hidden:false,innerHTML:'',textContent:'',attrs:{},focus(){this.focused=true},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]}});return nodes.get(id)};
 const local=new Map(),calls=[],toasts=[];let fail=false,updated=0;
-const ctx=vm.createContext({$,BACK:true,authed:true,CURRENT_UID:'uA',sessionEpoch:0,settingsReady:false,statsPrefetchP:null,window:{},SET:{},GUEST_BASE_LOCKED:false,GUEST_ORIGIN:'https://original.test',location:{origin:'https://admin.test'},URL,
+const ctx=vm.createContext({$,BACK:true,authed:true,CURRENT_UID:'uA',sessionEpoch:0,settingsReady:false,clearSocialPending(){},statsPrefetchP:null,window:{},SET:{},GUEST_BASE_LOCKED:false,GUEST_ORIGIN:'https://original.test',location:{origin:'https://admin.test'},URL,
  ST:{get:(k,v)=>local.has(k)?local.get(k):v,set:(k,v)=>local.set(k,v)},events:[{id:'e_a',name:'Same',status:'Live',multi:true,fns:['Ceremony']},{id:'e_b',name:'Same',status:'Draft',multi:true,fns:['Reception']}],
  api:async(m,p,b)=>{calls.push({m,p,b});if(fail)throw Error('mock failure');if(p==='/api/auth/tokens')return m==='GET'?{tokens:[]}:{token:'vlu_test_only_token'};return {settings:b,guestBaseUrl:b?.base||'https://fixed.test',guestBaseLocked:!('base' in (b||{}))}},
  withBusy:async(_,__,fn)=>fn(),toast:s=>toasts.push(s),handlePlanErr:e=>toasts.push(e.message),logA(){},loadEvents:async()=>{updated++},

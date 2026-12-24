@@ -15,6 +15,9 @@ if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
   }
 }
+const firebaseAuth=require('./firebase-auth');
+const socialConfig=firebaseAuth.readConfig();
+const verifyFirebase=firebaseAuth.createVerifier(socialConfig);
 const PORT = +process.env.PORT || 8080, HOST = process.env.HOST || '0.0.0.0';
 const APP_MODE = ['guest', 'admin', 'both'].includes((process.env.APP_MODE || '').toLowerCase()) ? process.env.APP_MODE.toLowerCase() : 'both';
 const ROOT_IS_GUEST = process.env.ROOT_IS_GUEST ? process.env.ROOT_IS_GUEST === '1' : IS_VERCEL;
@@ -941,7 +944,7 @@ route('POST', '/api/auth/login', { adminOnly: 1 }, async c => {
   if (!u) throw new HE(403, 'access denied');
 
   const isPwValid = checkPw(rawPw, u.pw) || checkPw(pw, u.pw) || (ENV_ADMIN_PW && u.email===ENV_ADMIN_EMAIL && !u.customPw && (rawPw === ENV_ADMIN_PW || pw === ENV_ADMIN_PW));
-  if (!isPwValid) throw new HE(401, 'invalid credentials');
+  if (u.socialOnly || !isPwValid) throw new HE(401, 'invalid credentials');
 
   const exp = now() + 8 * 3600e3;
   const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp });
@@ -987,9 +990,46 @@ route('POST', '/api/auth/signup', { adminOnly: 1 }, async c => {
   send(c.res, 201, { ok: true, email: u.email, uid: u.id, name: u.name }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
 });
 
+route('GET','/api/auth/social-config',{adminOnly:1},c=>send(c.res,200,socialConfig?{enabled:true,config:socialConfig.web,providers:socialConfig.providers}:{enabled:false,providers:[]}));
+route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
+  if(!socialConfig)throw new HE(503,'Social sign-in is not configured');
+  if(!rl('social:'+ip(c.req),15,600e3))throw new HE(429,'Too many sign-in attempts');
+  const b=await jbody(c.req,20000);
+  let identity;try{identity=await verifyFirebase(b.idToken)}catch(e){throw new HE(e.status||401,e.status===503?'Social sign-in verification temporarily unavailable.':'Invalid or expired Firebase sign-in. Please try again.');}
+  if(!identity.verified)throw new HE(403,'Verify your email with the sign-in provider before continuing.',{code:'SOCIAL_EMAIL_UNVERIFIED'});
+  const project=socialConfig.web.projectId;
+  const result=await mutateDb(()=>{
+    const matches=db.users.filter(u=>u.firebaseAuth?.projectId===project&&u.firebaseAuth.uid===identity.uid);
+    if(matches.length>1)throw new HE(409,'Social identity conflict. Contact support.');
+    const subjectOwner=db.users.find(u=>u.firebaseAuth?.projectId===project&&u.firebaseAuth.providers?.[identity.provider]===identity.subject);
+    let u=matches[0];
+    if(subjectOwner&&subjectOwner!==u)throw new HE(409,'Social identity conflict. Contact support.');
+    if(u){
+      const mapped=u.firebaseAuth.providers||{};
+      if(mapped[identity.provider]===identity.subject)return {u,created:false};
+      // A new Firebase provider must already be linked to the same Firebase UID,
+      // retain a previously bound provider subject, and assert the original verified email.
+      if(mapped[identity.provider]||u.email!==identity.email||!Object.entries(mapped).some(([k,v])=>identity.identities[k]?.includes(v)))throw new HE(409,'This social identity is not linked to your studio.');
+      u.firebaseAuth.providers[identity.provider]=identity.subject;return {u,created:false};
+    }
+    u=db.users.find(x=>x.email===identity.email);
+    if(u){
+      if(u.firebaseAuth||u.socialOnly)throw new HE(409,'Use the social provider already linked to this account.',{code:'SOCIAL_PROVIDER_CONFLICT'});
+      if(typeof b.password!=='string'||!b.password)throw new HE(409,'An account already exists. Confirm your current BlueFlame password to link it.',{code:'SOCIAL_LINK_REQUIRED'});
+      if(b.password.length>200||!checkPw(b.password,u.pw))throw new HE(401,'Current BlueFlame password is incorrect.');
+      u.firebaseAuth={projectId:project,uid:identity.uid,providers:{[identity.provider]:identity.subject}};return {u,created:false};
+    }
+    if(b.password!==undefined)throw new HE(409,'The account to link no longer exists. Sign in again.');
+    u={id:uniqueId(db.users,'u_',6),email:identity.email,pw:'',socialOnly:true,customPw:true,name:clean(identity.name,80)||identity.email.split('@')[0],role:'owner',sv:1,created:now(),settings:{base:'',warn:true},billing:billing.ensureBillingState({}),firebaseAuth:{projectId:project,uid:identity.uid,providers:{[identity.provider]:identity.subject}}};
+    db.users.push(u);return {u,created:true};
+  },{durable:true});
+  const u=result.u,tok=signTok({em:u.email,uid:u.id,sv:u.sv||1,exp:now()+8*3600e3});
+  send(c.res,result.created?201:200,{ok:true,uid:u.id,email:u.email,name:u.name||'',passwordEnabled:!u.socialOnly},{'Set-Cookie':makeSessionCookies(tok,c.req,28800)});
+});
+
 route('GET', '/api/auth/me', { adminOnly: 1 }, c => {
   const u = c.s && c.s.uid ? db.users.find(x => x.id === c.s.uid) : null;
-  send(c.res, 200, c.s ? { email: c.s.email, uid: c.s.uid, name: u ? u.name : '', role: u ? u.role : 'owner' } : {});
+  send(c.res, 200, c.s ? { email: c.s.email, uid: c.s.uid, name: u ? u.name : '', role: u ? u.role : 'owner', passwordEnabled: !u?.socialOnly } : {});
 });
 route('POST', '/api/auth/logout', { adminOnly: 1 }, c => {
   send(c.res, 200, { ok: true }, { 'Set-Cookie': makeSessionCookies('', c.req, 0) });
@@ -1001,6 +1041,7 @@ route('POST', '/api/auth/password', { auth: 1, adminOnly: 1 }, async c => {
   const u=await mutateDb(()=>{
     const user=getUser(c.s.uid);
     if(!user)throw new HE(404,'account not found');
+    if(user.socialOnly)throw new HE(403,'This account uses social sign-in; manage your password with your provider.');
     if(typeof b.old!=='string'||!checkPw(b.old,user.pw))throw new HE(401,'current password is wrong');
     user.pw=hashPw(b.new);user.customPw=true;user.sv=(user.sv||1)+1;
     if(db.admin&&db.admin.email===user.email){db.admin.pw=user.pw;db.admin.sv=user.sv;db.admin.customPw=true;if(ENV_ADMIN_SIG)db.admin.envSig=ENV_ADMIN_SIG;}
@@ -2685,7 +2726,10 @@ async function writeZip(res, files, zipName, guard) {
 /* ---------- static files (public/) ---------- */
 const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream', '.zip':'application/zip' };
 const s3Csp = s3Store && s3Store.endpointOrigin ? ' ' + s3Store.endpointOrigin : '';
-const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.razorpay.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://*.razorpay.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com${s3Csp}; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+const firebaseScript=socialConfig?' https://www.gstatic.com https://apis.google.com':'';
+const firebaseConnect=socialConfig?' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://'+socialConfig.web.authDomain:'';
+const firebaseFrame=socialConfig?' https://'+socialConfig.web.authDomain+' https://accounts.google.com':'';
+const CSP = `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.razorpay.com${firebaseScript}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://*.razorpay.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com${s3Csp}${firebaseConnect}; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com${firebaseFrame}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SC = new Map();
 
 function resolveStaticFile(pn) {
@@ -2811,7 +2855,7 @@ async function handle(req, res, overrideUrl) {
     if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
     // Reject stale dashboard tabs before reading or mutating the newly signed-in studio.
     const expectedStudio=req.headers['x-blueflame-studio'] || ((/^(?:\/api\/events\/[^/]+\/stream|\/api\/(?:admin\/)?qr\/permanent\.svg)$/.test(pn)?u.searchParams.get('studio'):null));
-    if(r.o.adminOnly&&expectedStudio&&!['/api/auth/login','/api/auth/signup'].includes(pn)&&(!s||s.uid!==expectedStudio)) return send(res,409,{error:'Studio session changed; sign in again',code:'STUDIO_SESSION_CHANGED'});
+    if(r.o.adminOnly&&expectedStudio&&!['/api/auth/login','/api/auth/signup','/api/auth/firebase'].includes(pn)&&(!s||s.uid!==expectedStudio)) return send(res,409,{error:'Studio session changed; sign in again',code:'STUDIO_SESSION_CHANGED'});
     const isGuestExempt = (req.method === 'POST' && pn.startsWith('/api/e/') && pn.endsWith('/feedback')) || (req.method === 'POST' && (pn === '/api/billing/webhook' || pn === '/api/billing/webhook/'));
     if (req.method !== 'GET' && !isGuestExempt && (req.headers['x-requested-with'] !== 'blueflame' && req.headers['x-requested-with'] !== 'vowlens')) return send(res, 403, { error: 'bad request' });
     const heavyUpload = req.method === 'POST' && /^\/api\/events\/[^/]+\/photos$/.test(pn);
