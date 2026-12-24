@@ -1,5 +1,5 @@
 'use strict';
-/* BlueFlame backend. Node.js 18+.   Run locally: node server.js   Or deploy on Vercel via api/index.js.
+/* PicCatchy backend. Node.js 18+.   Run locally: node server.js   Or deploy on Vercel via api/index.js.
    - Admin API (HMAC cookie session / X-Admin-Key) + public guest API (random event token)
    - Face detection runs in the BROWSER. The server only stores/compares 128-number face codes.
    - A guest's selfie never reaches the server; only its face code is sent, compared, and dropped.
@@ -870,7 +870,7 @@ async function runRetention(source='hosted'){
 }
 const retentionLabels={'3d':'3 days remaining','24h':'24 hours remaining','1h':'1 hour remaining',expired:'Photo access expired',purged:'Managed photos deleted'};
 async function deliverRetentionEmails(budget){
-  // BlueFlame uses dashboard notifications by default. Email is explicitly opt-in.
+  // PicCatchy uses dashboard notifications by default. Email is explicitly opt-in.
   if(process.env.RETENTION_EMAIL_ENABLED!=='1')return;
   const key=process.env.RETENTION_EMAIL_API_KEY,from=process.env.RETENTION_EMAIL_FROM;if(!key||!from)return;
   const candidates=db.events.flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt&&!n.emailSentAt&&(!n.emailNextAt||n.emailNextAt<=now())&&(!n.emailLeaseUntil||n.emailLeaseUntil<=now())&&(n.kind==='purged'||n.kind==='expired'||!retention.expired(e,now()))).map(n=>({eid:e.id,id:n.id}))).slice(0,10);
@@ -878,7 +878,7 @@ async function deliverRetentionEmails(budget){
     if(performance.now()>budget)break;
     const mail=await mutateDb(()=>{const e=getEv(item.eid),n=e?.retention?.notices.find(x=>x.id===item.id),u=e&&getUser(e.ownerId);if(!n||!u?.email||n.emailSentAt||n.emailLeaseUntil>now()||n.expiresAt!==e.retention.expiresAt)return null;n.emailLeaseUntil=now()+60000;return {to:u.email,name:e.name,kind:n.kind,expiresAt:n.expiresAt};},{durable:true});
     if(!mail)continue;let sent=false;
-    try{const resp=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'blueflame-'+item.id},body:JSON.stringify({from,to:[mail.to],subject:'BlueFlame: '+retentionLabels[mail.kind],text:mail.name+' — '+retentionLabels[mail.kind]+'. Expiry: '+new Date(mail.expiresAt).toISOString()+'. Download and keep your own backup before expiry.'}),signal:AbortSignal.timeout(5000)});sent=resp.ok;}catch{}
+    try{const resp=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','Idempotency-Key':'blueflame-'+item.id},body:JSON.stringify({from,to:[mail.to],subject:'PicCatchy: '+retentionLabels[mail.kind],text:mail.name+' — '+retentionLabels[mail.kind]+'. Expiry: '+new Date(mail.expiresAt).toISOString()+'. Download and keep your own backup before expiry.'}),signal:AbortSignal.timeout(5000)});sent=resp.ok;}catch{}
     await mutateDb(()=>{const n=getEv(item.eid)?.retention?.notices.find(x=>x.id===item.id);if(n){n.emailLeaseUntil=0;if(sent)n.emailSentAt=now();else n.emailNextAt=now()+300000;}},{durable:true});
   }
 }
@@ -888,7 +888,7 @@ if (!IS_VERCEL) setInterval(pruneConnectSessions, 3600e3).unref();
 const R = [];
 const route = (m, p, o, f) => R.push({ m, o, f, re: new RegExp('^' + p.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$') });
 
-/* ---------- Private BlueFlame owner control plane ---------- */
+/* ---------- Private PicCatchy owner control plane ---------- */
 const ownerCookieName='bf_owner_session';
 function ownerSession(req){return ownerControl.session(db.ownerControl,ownerConfig,cookie(req,ownerCookieName),now());}
 function ownerCookie(req,token,seconds){return ownerCookieName+'='+token+'; HttpOnly; SameSite=Strict; Path=/api/super-admin; Max-Age='+seconds+(isSecureReq(req)?'; Secure':'');}
@@ -1074,8 +1074,8 @@ route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
     if(u){
       if(u.ownerSuspended)throw new HE(403,'Account unavailable. Contact support.');
       if(u.firebaseAuth||u.socialOnly)throw new HE(409,'Use the social provider already linked to this account.',{code:'SOCIAL_PROVIDER_CONFLICT'});
-      if(typeof b.password!=='string'||!b.password)throw new HE(409,'An account already exists. Confirm your current BlueFlame password to link it.',{code:'SOCIAL_LINK_REQUIRED'});
-      if(b.password.length>200||!checkPw(b.password,u.pw))throw new HE(401,'Current BlueFlame password is incorrect.');
+      if(typeof b.password!=='string'||!b.password)throw new HE(409,'An account already exists. Confirm your current PicCatchy password to link it.',{code:'SOCIAL_LINK_REQUIRED'});
+      if(b.password.length>200||!checkPw(b.password,u.pw))throw new HE(401,'Current PicCatchy password is incorrect.');
       u.firebaseAuth={projectId:project,uid:identity.uid,providers:{[identity.provider]:identity.subject}};return {u,created:false};
     }
     if(b.password!==undefined)throw new HE(409,'The account to link no longer exists. Sign in again.');
@@ -1930,7 +1930,7 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   const effective=getPlanEnt(c.s.uid).plan;
   if(effective===tier)throw new HE(409,'This plan is already active. Manage your current subscription instead.');
   if(billing.PLAN_ORDER[effective]>billing.PLAN_ORDER[tier])throw new HE(409,'Cancel your current plan and wait until its paid period ends before purchasing a lower plan.');
-  const name = clean(b.name || (getUserSettings(c.s.uid || '').name) || 'BlueFlame Studio', 80) || 'BlueFlame Studio';
+  const name = clean(b.name || (getUserSettings(c.s.uid || '').name) || 'PicCatchy Studio', 80) || 'PicCatchy Studio';
   const email = clean(b.email || c.s.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid work email address');
 
@@ -2451,7 +2451,7 @@ route('GET', '/api/e/:t/p/:pid', { guestOnly: 1 }, async c => {
     await recordGuestCounts(c, { single: 1 });
     broadcastFlow({ type: 'downloaded', eid: e.id, kind: 'single', photo: p.name, message: `Guest downloaded ${p.name}` });
   }
-  await servePhoto(c, p, full ? 'file' : sz === 'w' ? 'web' : 'thumb', 'BlueFlame_' + p.name, dl, e.guest.downloadQuality);
+  await servePhoto(c, p, full ? 'file' : sz === 'w' ? 'web' : 'thumb', 'PicCatchy_' + p.name, dl, e.guest.downloadQuality);
 });
 
 route('POST', '/api/e/:t/report', { guestOnly: 1 }, async c => {
@@ -2749,7 +2749,7 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
 const CT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 let activeZips=0;
 const ZIP_MAX_BYTES=256*1024*1024;
-async function zipTo(res, files, zipName = 'BlueFlame_photos.zip',guard=()=>{}) {
+async function zipTo(res, files, zipName = 'PicCatchy_photos.zip',guard=()=>{}) {
   if(files.length>65535 || files.reduce((n,f)=>n+(Number(f.size)||0),0)>ZIP_MAX_BYTES) throw new HE(413,'ZIP exceeds the 256 MB download limit. Select fewer photos and retry.');
   if(activeZips>=2)throw new HE(503,'Download queue is busy; please retry shortly.');
   activeZips++;
@@ -2965,7 +2965,7 @@ async function handle(req, res, overrideUrl) {
 let server = null;
 if (require.main === module && !IS_VERCEL) {
   server = http.createServer((req, res) => { handle(req, res).catch(e => { console.error('[HTTP]',safeErrorCode(e)); try { res.destroy(); } catch (er) { /* closed */ } }); });
-  server.listen(PORT, HOST, () => console.log(`BlueFlame running:  http://localhost:${PORT}   (admin: /admin, guest: /live)`));
+  server.listen(PORT, HOST, () => console.log(`PicCatchy running:  http://localhost:${PORT}   (admin: /admin, guest: /live)`));
   if(process.env.RETENTION_RUN_LOCAL==='1'){const tick=()=>runRetention('local').catch(()=>console.error('[Retention] worker failed'));setTimeout(tick,1000).unref();setInterval(tick,60000).unref();}
   if(PG_PHOTOS){setTimeout(recoverLiveLaptopPhotos,1000).unref();setInterval(recoverLiveLaptopPhotos,15000).unref();}
 }

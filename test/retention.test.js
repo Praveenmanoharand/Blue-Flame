@@ -48,7 +48,7 @@ async function login(){const r=await req('POST','/api/auth/login',{email:process
  const lazy=await j('GET','/api/notifications/retention');assert.equal(lazy.unread,1);assert.equal(lazy.channel,'in-app');assert.ok(fs.existsSync(path.join(folder,'photos',photo.id)));
  // Mock email delivery: no real provider or mail. First attempt fails, then succeeds once.
  const originalFetch=global.fetch;let calls=0;const keys=[];
- process.env.RETENTION_EMAIL_API_KEY='test-only';process.env.RETENTION_EMAIL_FROM='BlueFlame <test@example.test>';
+ process.env.RETENTION_EMAIL_API_KEY='test-only';process.env.RETENTION_EMAIL_FROM='PicCatchy <test@example.test>';
  global.fetch=async (url,opts)=>{assert.equal(url,'https://api.resend.com/emails');assert.deepEqual(JSON.parse(opts.body).to,[process.env.ADMIN_EMAIL]);keys.push(opts.headers['Idempotency-Key']);return {ok:++calls>1};};
  // Even with credentials present, email is disabled unless explicitly enabled.
  delete process.env.RETENTION_EMAIL_ENABLED;await j('GET','/api/jobs/retention');assert.equal(calls,0);

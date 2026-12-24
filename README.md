@@ -178,7 +178,7 @@ Run `npm run test:camera:all` for offline regression tests: the actual FTP file 
 
 ### Sony Alpha 7 V (ILCE-7M5) combined verification
 
-Sony documents [USB and Wi-Fi Remote Shooting](https://helpguide.sony.net/ilc/2540/v1/en/contents/0903_pc_remote_function.html) and [FTP server registration](https://helpguide.sony.net/di/ftp_2540/v1/en/contents/FTP_server_registration.html). In combined mode use the local BlueFlame server for the verification transfer and send JPEGs from Sony Remote and the FTP bridge. Sequential transfers are acceptable; simultaneous use of both functions on one physical body is not certified. The same JPEG may arrive twice: BlueFlame confirms both transfer receipts without storing a duplicate gallery entry. Plain FTP is unencrypted; use only a trusted private LAN. For public-network transfer use an encrypted solution, not this bridge.
+Sony documents [USB and Wi-Fi Remote Shooting](https://helpguide.sony.net/ilc/2540/v1/en/contents/0903_pc_remote_function.html) and [FTP server registration](https://helpguide.sony.net/di/ftp_2540/v1/en/contents/FTP_server_registration.html). In combined mode use the local PicCatchy server for the verification transfer and send JPEGs from Sony Remote and the FTP bridge. Sequential transfers are acceptable; simultaneous use of both functions on one physical body is not certified. The same JPEG may arrive twice: PicCatchy confirms both transfer receipts without storing a duplicate gallery entry. Plain FTP is unencrypted; use only a trusted private LAN. For public-network transfer use an encrypted solution, not this bridge.
 
 Run `npm run test:offline` for the isolated regression suite. It does not perform real payments or write to your configured PostgreSQL database.
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 'use strict';
-/* BlueFlame camera folder watcher (zero dependencies, Node 18+).
-   Watches one or MORE folders (Canon + Sony together) and uploads every new photo to your BlueFlame event.
+/* PicCatchy camera folder watcher (zero dependencies, Node 18+).
+   Watches one or MORE folders (Canon + Sony together) and uploads every new photo to your PicCatchy event.
    Any camera works, as long as its software/transfer puts JPEG files into a folder on this laptop.
 
    node watch-folder.js --server http://localhost:8080 --token vlu_xxxx --event "Priya & Arun" \
         --watch "D:\Canon=Canon" --watch "D:\Sony=Sony"
 
    Options (or env VOWLENS_SERVER / VOWLENS_TOKEN / VOWLENS_EVENT):
-     --server URL      your BlueFlame server (default http://localhost:8080)
+     --server URL      your PicCatchy server (default http://localhost:8080)
      --token  TOKEN    uploader token (create it in Admin > Settings > Camera uploader)
      --event  NAME|ID  event to upload into (name match, or the id)
      --function NAME   optional function gallery to put these photos in (e.g. "Haldi")
@@ -62,7 +62,7 @@ function jpegComplete(fp, size) { if (!/\.jpe?g$/i.test(fp)) return true; try { 
     const list = (await api('GET', '/api/events')).events, q = EVENT.toLowerCase();
     ev = list.find(e => e.id === EVENT) || (list.filter(e => e.name.toLowerCase() === q).length === 1 ? list.find(e => e.name.toLowerCase() === q) : null) || (list.filter(e => e.name.toLowerCase().includes(q)).length === 1 ? list.find(e => e.name.toLowerCase().includes(q)) : null);
     if (!ev) { console.error('Event not found: "' + EVENT + '". Events on this server:\n' + list.map(e => '  - ' + e.name + '  [' + e.status + ']').join('\n')); process.exit(1); }
-  } catch (e) { console.error('Could not reach BlueFlame: ' + e.message + (e.status === 401 ? ' (check the token)' : '')); process.exit(1); }
+  } catch (e) { console.error('Could not reach PicCatchy: ' + e.message + (e.status === 401 ? ' (check the token)' : '')); process.exit(1); }
 if(opt.session){try{await api('POST','/api/connect/sessions/'+encodeURIComponent(opt.session)+'/checkin',{eventId:ev.id});log('Setup session check-in confirmed.');}catch(e){console.warn('Setup diagnostic unavailable: '+e.message+' (photo upload may still work).');}}
 const scope = crypto.createHash('sha256').update(JSON.stringify([SERVER, ev.id, FN, folders.map(f=>f.dir).sort()])).digest('hex').slice(0,16);
 const STATE = path.join(process.cwd(), '.vowlens-watch-state-'+scope+'.json'); let state = { done: {}, baseline: {}, initialized: false };

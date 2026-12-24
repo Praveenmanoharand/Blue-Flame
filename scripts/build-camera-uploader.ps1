@@ -23,4 +23,4 @@ try {
 } finally { Pop-Location }
 $entries = @($files + 'README.txt' + 'package.json' + 'package-lock.json' + 'vendor' | ForEach-Object {Join-Path $stage $_})
 Compress-Archive -LiteralPath $entries -DestinationPath (Join-Path $root 'public/blueflame-camera-uploader.zip') -Force
-Write-Host 'BlueFlame uploader bundle rebuilt.'
+Write-Host 'PicCatchy uploader bundle rebuilt.'

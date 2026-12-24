@@ -1,8 +1,8 @@
-BlueFlame Camera Uploader
+PicCatchy Camera Uploader
 =========================
 1. Install Node.js 18+ from https://nodejs.org/ (a current supported LTS is recommended).
 2. Extract the ZIP to a new folder on your camera computer. Open PowerShell or Terminal inside it.
-3. Open BlueFlame > Connect camera. Select the model, destination event, and connection method.
+3. Open PicCatchy > Connect camera. Select the model, destination event, and connection method.
 4. For FTP only, run `npm ci` once. This package uses plain FTP on a trusted private LAN; never forward FTP ports to the internet.
 5. Use Settings > Camera uploader to create or reuse a token. It is a secret. Don't share your terminal or paste the token into support messages.
 6. Copy the command from the wizard. Replace YOUR_UPLOADER_TOKEN and C:/CameraPhotos with your real dedicated event folder (when applicable). Never point a new event at an old event's photo folder.

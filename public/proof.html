@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#11100e">
-<title>Album Photo Selection | BlueFlame</title>
+<title>Album Photo Selection | PicCatchy</title>
 <meta name="description" content="Select your favourite event photos for printed album layout and add notes for your photographer.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="BlueFlame">
-<meta property="og:title" content="Album Photo Selection | BlueFlame">
+<meta property="og:site_name" content="PicCatchy">
+<meta property="og:title" content="Album Photo Selection | PicCatchy">
 <meta property="og:description" content="Review your event gallery, favourite your top photos, and submit your album selection directly to your photographer.">
 <meta property="og:image" content="/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Album Photo Selection | BlueFlame">
-<meta name="twitter:description" content="Private client album proofing portal powered by BlueFlame.">
+<meta name="twitter:title" content="Album Photo Selection | PicCatchy">
+<meta name="twitter:description" content="Private client album proofing portal powered by PicCatchy.">
 <meta name="twitter:image" content="/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -385,7 +385,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
       <div style="font-size:13px">You haven't selected any photos yet, or this category is empty.</div>
     </div>
     <footer id="proofFooter" style="text-align:center;padding:28px 0 6px;font-size:12px;color:var(--ink2)">
-      <span id="proofBrandSpan">Powered by BlueFlame · </span><a href="/privacy" style="color:inherit;text-decoration:underline">Privacy Policy</a> · <a href="/terms" style="color:inherit;text-decoration:underline">Terms of Service</a>
+      <span id="proofBrandSpan">Powered by PicCatchy · </span><a href="/privacy" style="color:inherit;text-decoration:underline">Privacy Policy</a> · <a href="/terms" style="color:inherit;text-decoration:underline">Terms of Service</a>
     </footer>
   </div>
 </main>
@@ -522,7 +522,7 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
     try {
       let url = `/api/proof/${encodeURIComponent(token)}`;
       const res = await fetch(url, {
-        headers: { 'X-Requested-With': 'vowlens', ...(pin?{'X-BlueFlame-Proof-Pin':pin}:{}), ...(proofAccess?{'X-BlueFlame-Proof-Access':proofAccess}:{}) },
+        headers: { 'X-Requested-With': 'vowlens', ...(pin?{'X-PicCatchy-Proof-Pin':pin}:{}), ...(proofAccess?{'X-PicCatchy-Proof-Access':proofAccess}:{}) },
         signal: ac ? ac.signal : undefined
       });
       const data = await res.json().catch(() => ({}));
@@ -589,11 +589,11 @@ main{max-width:1200px;margin:0 auto;padding:16px 16px 120px;position:relative;z-
     const sn = galleryData.studioName || ev.studioName || '';
 
     el('headEventName').textContent = ev.name || 'Album Selection';
-    if (ev.name) document.title = wl ? (sn ? `${ev.name} — Album Selection | ${sn}` : `${ev.name} — Album Selection`) : `${ev.name} — Album Selection | BlueFlame`;
+    if (ev.name) document.title = wl ? (sn ? `${ev.name} — Album Selection | ${sn}` : `${ev.name} — Album Selection`) : `${ev.name} — Album Selection | PicCatchy`;
     el('headClientName').textContent = pf.clientName ? `For ${pf.clientName}` : (ev.date || 'Album Proofing');
     el('heroTitle').textContent = `Select Photos for ${pf.clientName ? pf.clientName + "'s" : 'Your'} Album`;
     if (el('proofBrandSpan')) {
-      el('proofBrandSpan').textContent = wl ? (sn ? `${sn} · ` : '') : 'Powered by BlueFlame · ';
+      el('proofBrandSpan').textContent = wl ? (sn ? `${sn} · ` : '') : 'Powered by PicCatchy · ';
     }
     
     if (pf.clientNotes) {

@@ -241,7 +241,7 @@ function createRazorpayClient({
       period: isAnnual ? 'yearly' : 'monthly',
       interval: 1,
       item: {
-        name: `BlueFlame ${spec.name} (${isAnnual ? 'Annual' : 'Monthly'})`,
+        name: `PicCatchy ${spec.name} (${isAnnual ? 'Annual' : 'Monthly'})`,
         amount,
         currency: spec.currency,
         description: spec.tagline

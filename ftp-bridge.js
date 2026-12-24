@@ -120,7 +120,7 @@ Sony FTP-compatible camera settings
   let FtpSrv;
   try { ({ FtpSrv } = require('./vendor/camera-ftp')); }
   catch (e) {
-    console.error('Camera FTP runtime is not installed. Run: npm install from the BlueFlame folder.');
+    console.error('Camera FTP runtime is not installed. Run: npm install from the PicCatchy folder.');
     process.exit(1);
   }
 

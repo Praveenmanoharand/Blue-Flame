@@ -1,4 +1,4 @@
-# BlueFlame Scalability V2
+# PicCatchy Scalability V2
 
 ## Scope and compatibility
 

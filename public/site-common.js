@@ -64,7 +64,7 @@
     div.innerHTML =
       '<div>' +
         '<strong style="font-size:14px">Privacy &amp; Cookie Preferences</strong>' +
-        '<p>BlueFlame uses essential storage for sign-in and language settings. Optional analytics help us improve page speed and reliability — enabled only with your consent. <a href="/privacy" style="text-decoration:underline">Privacy Policy</a></p>' +
+        '<p>PicCatchy uses essential storage for sign-in and language settings. Optional analytics help us improve page speed and reliability — enabled only with your consent. <a href="/privacy" style="text-decoration:underline">Privacy Policy</a></p>' +
       '</div>' +
       '<div class="bf-consent-act">' +
         '<button type="button" class="gb sm" id="bf_c_ess">Essential only</button>' +

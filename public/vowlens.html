@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e7e4df">
-<title>BlueFlame — Find Your Event Photos in Seconds</title>
+<title>PicCatchy — Find Your Event Photos in Seconds</title>
 <meta name="description" content="Take a quick selfie to privately find and download only the event photos you appear in. Selfies stay on your phone.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="BlueFlame">
-<meta property="og:title" content="BlueFlame — Find Your Event Photos in Seconds">
+<meta property="og:site_name" content="PicCatchy">
+<meta property="og:title" content="PicCatchy — Find Your Event Photos in Seconds">
 <meta property="og:description" content="Scan the event QR, take one selfie, and download only the photos you appear in.">
 <meta property="og:image" content="/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="BlueFlame — Find Your Event Photos in Seconds">
+<meta name="twitter:title" content="PicCatchy — Find Your Event Photos in Seconds">
 <meta name="twitter:description" content="Private AI selfie photo finder for events.">
 <meta name="twitter:image" content="/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -376,7 +376,7 @@ try{const c=JSON.parse(localStorage.getItem("blueflame_config")||"null");if(c){O
 const DEMO_MATCHES=14; // DEMO: set 0 to preview the "no match" state
 
 /* ============ i18n ============ */
-const I={en:{h1:"Find your photos in seconds.",sub:"Only photos you appear in. Nothing else is shown.",s1t:"Take a selfie",s1d:"Face the camera in good light.",s2t:"We scan your face",s2d:"AI looks for you in this event's photos.",s3t:"Preview & download",s3d:"Pick your favourites and save them.",consent:"I agree to use my photo to find my photos.",take:"Take Selfie",gal:"or choose a photo from gallery",pt:"Your privacy, clearly.",p1:"We do not store your selfie or any photo you take or choose here.",p2:"Your selfie stays on your phone. Only a numeric face code is sent to find your matches, and it is not saved.",p3:"You will see only your own photos, never the full gallery.",p4:"Face matching may not be 100% perfect.",ct:"Need anything else? Contact the event team.",thx:"Thank you for being part of {e}.",call:"Call",wa:"WhatsApp",mail:"Email",ig:"Instagram",web:"Website",foot:"Powered by BlueFlame",back:"Back",h0:"Place your face in the oval",h1b:"Move a little closer",h2b:"Remove sunglasses / mask",h3b:"Hold still",hd:"Too dark, find more light",dt1:"Camera access needed",dt2:"Allow camera in your browser settings (Android: lock icon > Permissions. iPhone: Settings > Safari > Camera), or choose a photo from your gallery.",gal2:"Choose from gallery",sc1:"Detecting your face…",sc2:"Mapping your features…",sc3:"Searching event photos…",found:"We found {n} photos of you",sel:"Select",done:"Done",start:"Start over",dS:"Download ({n})",dA:"Download all (ZIP)",prep:"Preparing… {p}%",saved:"Download complete",notme:"This isn't me",rep:"Reported, thank you (demo)",fav:"♥ Favourite",unfav:"♡ Favourite",dl:"Download",nt:"We couldn't find you yet",nb:"Try another selfie, or the photographer may still be uploading.",retry:"Try again",close:"Close",big:"Photo",err:"Please choose an image under 15 MB",allfn:"All photos"}};
+const I={en:{h1:"Find your photos in seconds.",sub:"Only photos you appear in. Nothing else is shown.",s1t:"Take a selfie",s1d:"Face the camera in good light.",s2t:"We scan your face",s2d:"AI looks for you in this event's photos.",s3t:"Preview & download",s3d:"Pick your favourites and save them.",consent:"I agree to use my photo to find my photos.",take:"Take Selfie",gal:"or choose a photo from gallery",pt:"Your privacy, clearly.",p1:"We do not store your selfie or any photo you take or choose here.",p2:"Your selfie stays on your phone. Only a numeric face code is sent to find your matches, and it is not saved.",p3:"You will see only your own photos, never the full gallery.",p4:"Face matching may not be 100% perfect.",ct:"Need anything else? Contact the event team.",thx:"Thank you for being part of {e}.",call:"Call",wa:"WhatsApp",mail:"Email",ig:"Instagram",web:"Website",foot:"Powered by PicCatchy",back:"Back",h0:"Place your face in the oval",h1b:"Move a little closer",h2b:"Remove sunglasses / mask",h3b:"Hold still",hd:"Too dark, find more light",dt1:"Camera access needed",dt2:"Allow camera in your browser settings (Android: lock icon > Permissions. iPhone: Settings > Safari > Camera), or choose a photo from your gallery.",gal2:"Choose from gallery",sc1:"Detecting your face…",sc2:"Mapping your features…",sc3:"Searching event photos…",found:"We found {n} photos of you",sel:"Select",done:"Done",start:"Start over",dS:"Download ({n})",dA:"Download all (ZIP)",prep:"Preparing… {p}%",saved:"Download complete",notme:"This isn't me",rep:"Reported, thank you (demo)",fav:"♥ Favourite",unfav:"♡ Favourite",dl:"Download",nt:"We couldn't find you yet",nb:"Try another selfie, or the photographer may still be uploading.",retry:"Try again",close:"Close",big:"Photo",err:"Please choose an image under 15 MB",allfn:"All photos"}};
 let L="en";
 const $=id=>document.getElementById(id);
 const T=(k,v={})=>(I[L][k]||I.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
@@ -399,8 +399,8 @@ const s=C.reduce((x,y)=>x+y.length,0);return new Blob([...P,...C,new Uint8Array(
 
 /* ============ DEMO photos (generated, offline) ============ */
 const PAL=[["#cfc8ee","#7d6ee0"],["#b1a3d6","#3e3699"],["#d7d3cc","#5a574f"],["#2a2924","#6a665e"],["#e2deff","#5b4dd0"],["#8170d0","#2a2924"]],HS=[800,640,720,560,760,680];
-function mk(i){const p=PAL[i%6],h=HS[i%6];const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${h}" viewBox="0 0 600 ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs><rect width="600" height="${h}" fill="url(#g)"/><circle cx="300" cy="${h*.4}" r="70" fill="rgba(255,255,255,.35)"/><path d="M160 ${h*.82}c10-110 70-150 140-150s130 40 140 150z" fill="rgba(255,255,255,.35)"/><text x="30" y="${h-30}" font-family="Arial" font-size="26" fill="#fff" opacity=".9">DEMO #${i+1}${EVENT.watermark?" · BlueFlame":""}</text></svg>`;return{h,svg,url:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}}
-const fn=i=>"BlueFlame_demo_"+String(i+1).padStart(2,"0")+".svg";
+function mk(i){const p=PAL[i%6],h=HS[i%6];const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="${h}" viewBox="0 0 600 ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${p[0]}"/><stop offset="1" stop-color="${p[1]}"/></linearGradient></defs><rect width="600" height="${h}" fill="url(#g)"/><circle cx="300" cy="${h*.4}" r="70" fill="rgba(255,255,255,.35)"/><path d="M160 ${h*.82}c10-110 70-150 140-150s130 40 140 150z" fill="rgba(255,255,255,.35)"/><text x="30" y="${h-30}" font-family="Arial" font-size="26" fill="#fff" opacity=".9">DEMO #${i+1}${EVENT.watermark?" · PicCatchy":""}</text></svg>`;return{h,svg,url:"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg)}}
+const fn=i=>"PicCatchy_demo_"+String(i+1).padStart(2,"0")+".svg";
 
 /* ============ render ============ */
 function contactHTML(){const c=CONTACT,d=s=>(s||"").replace(/\D/g,""),B=[];
@@ -416,8 +416,8 @@ function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.lengt
  $("dA").disabled=busy;$("dA").innerHTML=busy&&pct==null?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dA"))}</span>`:esc(pct!=null?T("prep",{p:pct}):T("dA"));
  $("lbD").disabled=busy;$("lbD").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dl"))}</span>`:esc(T("dl"));
  $("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
-function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | BlueFlame");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
-function wmLabel(){return "© "+(CONTACT.name||EVENT.studioName||EVENT.name||"BlueFlame")}
+function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | PicCatchy");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
+function wmLabel(){return "© "+(CONTACT.name||EVENT.studioName||EVENT.name||"PicCatchy")}
 function grid(){const g=$("grid");const old=new Map([...g.children].map(b=>[b.dataset.i+":"+b.dataset.url,b]));const nodes=[];photos.forEach((p,i)=>{const mark=EVENT.watermark?wmLabel():"";const existing=old.get(i+":"+p.url);const b=existing&&existing.dataset.mark===mark&&existing.firstElementChild?.tagName==="IMG"?existing:document.createElement("button");const loaded=b.classList.contains("ld");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"")+(loaded?" ld":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;if(!b.firstChild){b.dataset.url=p.url;b.dataset.mark=mark;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="${i<2?"eager":"lazy"}" fetchpriority="${i<2?"high":"auto"}" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;}b.firstChild.alt=T("big")+" "+(i+1);nodes.push(b)});if(g.children.length!==nodes.length||nodes.some((b,i)=>g.children[i]!==b))g.replaceChildren(...nodes);$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false;renderFnTabs()}
 function fnList(){return (EVENT.fns||[]).filter(Boolean)}
 function fnCount(f){return LIVE?+(FN_COUNTS[f]||0):demoAll.filter(p=>p.fn===f).length}
@@ -464,7 +464,7 @@ function pickFile(f){if(!f)return;if(!/^image\//.test(f.type)||f.size>15e6){toas
 /* ============ downloads ============ */
 async function dl(ids){if(!ids.length||busy)return;busy=true;
  try{if(LIVE){await liveDl(ids)}else if(ids.length===1)save(new Blob([photos[ids[0]].svg],{type:"image/svg+xml"}),fn(ids[0]));
- else{const e=new TextEncoder(),fs=[];for(let k=0;k<ids.length;k++){fs.push({n:fn(ids[k]),d:e.encode(photos[ids[k]].svg)});pct=Math.round((k+1)/ids.length*100);upd();await new Promise(r=>setTimeout(r,60))}save(zip(fs),"BlueFlame_photos.zip")}
+ else{const e=new TextEncoder(),fs=[];for(let k=0;k<ids.length;k++){fs.push({n:fn(ids[k]),d:e.encode(photos[ids[k]].svg)});pct=Math.round((k+1)/ids.length*100);upd();await new Promise(r=>setTimeout(r,60))}save(zip(fs),"PicCatchy_photos.zip")}
  downloaded=true;document.body.classList.add("dl");toast(T("saved"));setTimeout(()=>{if(!fbDone()&&!fbAsked){fbAsked=true;openFb()}},1500)}catch(er){toast(er.message||T("err2"))}finally{busy=false;pct=null;upd()}}
 
 /* ============ lightbox ============ */
@@ -496,7 +496,7 @@ $("lbi").onclick=e=>{if(e.target.id==="lbImg")$("lbi").classList.toggle("z")};
 let tx=0;$("lb").addEventListener("touchstart",e=>tx=e.touches[0].clientX,{passive:true});
 $("lb").addEventListener("touchend",e=>{if($("lbi").classList.contains("z"))return;const d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)step(d<0?1:-1)},{passive:true});
 document.addEventListener("keydown",e=>{if(!$("lb").classList.contains("on"))return;if(e.key==="Escape")closeLb();if(e.key==="ArrowLeft")step(-1);if(e.key==="ArrowRight")step(1)});
-/* ===== Live mode: opened from /e/<token> on a BlueFlame server ===== */
+/* ===== Live mode: opened from /e/<token> on a PicCatchy server ===== */
 let LIVE=false,TICKET="",FP=null,HEALTH={},DESC=null,liveT=null,lastRev=0,liveBusy=false;window.flameHold=0;const holdFlame=d=>{window.flameHold=Math.max(0,(window.flameHold||0)+d)};
 let TOKEN=(location.pathname.match(/^\/e\/([\w-]{8,64})\/?$/)||[])[1]||new URLSearchParams(location.search).get("e")||"";
 const STUDIO_ID=(location.pathname.match(/^\/live\/([\w-]+)$/)||[])[1]||"";
@@ -555,8 +555,8 @@ async function stampWatermark(blob){
     return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),"image/jpeg",0.92));
   }catch(e){return blob}
 }
-async function liveDl(ids){if(ids.length===1){const p=photos[ids[0]],r=await fetch(p.full+"&dl=1");if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}throw new Error(T("err2"))}let b=await r.blob();if(EVENT.watermark)b=await stampWatermark(b);save(b,(EVENT.whiteLabel?(EVENT.studioName||"Photo").replace(/[^\w\-]/g,"_"): "BlueFlame")+"_"+(p.name||"photo"));return}
- const r=await fetch("/api/e/"+TOKEN+"/zip",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({k:TICKET,ids:ids.map(i=>photos[i].id)})});if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}const problem=await r.json().catch(()=>null);throw new Error(problem?.error||T("err2"))}save(await r.blob(),(EVENT.whiteLabel?"Photos":"BlueFlame_photos")+".zip")}
+async function liveDl(ids){if(ids.length===1){const p=photos[ids[0]],r=await fetch(p.full+"&dl=1");if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}throw new Error(T("err2"))}let b=await r.blob();if(EVENT.watermark)b=await stampWatermark(b);save(b,(EVENT.whiteLabel?(EVENT.studioName||"Photo").replace(/[^\w\-]/g,"_"): "PicCatchy")+"_"+(p.name||"photo"));return}
+ const r=await fetch("/api/e/"+TOKEN+"/zip",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({k:TICKET,ids:ids.map(i=>photos[i].id)})});if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}const problem=await r.json().catch(()=>null);throw new Error(problem?.error||T("err2"))}save(await r.blob(),(EVENT.whiteLabel?"Photos":"PicCatchy_photos")+".zip")}
 const esc = s => String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function bootLive(){
   const forceDemo = new URLSearchParams(location.search).get("demo") === "1";
@@ -571,14 +571,14 @@ async function bootLive(){
     const hz = await gapi("GET","/api/health").catch(()=>null);
     if(!hz || hz.dbOk===false){
       document.body.classList.add("live");
-      $("ev").textContent = "BlueFlame";
+      $("ev").textContent = "PicCatchy";
       $("dt").textContent = "Service unavailable";
       $("closed").hidden = false;
       if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
       if(cl) cl.textContent = (hz && hz.dbError)
         ? ("Database connection issue (" + hz.dbError + "). Please check DATABASE_URL on the server.")
-        : ("Unable to reach the BlueFlame server right now. Please try again shortly.");
+        : ("Unable to reach the PicCatchy server right now. Please try again shortly.");
       $("selfie").disabled = true;
       $("ok").disabled = true;
       $("gal").disabled = true;
@@ -599,7 +599,7 @@ async function bootLive(){
     }
 
     if(!TOKEN){
-      $("ev").textContent = "BlueFlame";
+      $("ev").textContent = "PicCatchy";
       $("dt").textContent = (STUDIO_ID?"No live event for this studio":"Scan your studio's QR code to open its guest page.");
       $("closed").hidden = false;
       if(br){ br.hidden = false; br.onclick = bootLive; }
@@ -663,7 +663,7 @@ function showGuestConsent(force){
  if(!force&&getConsent()){if(getConsent().level==="all")gTrack("guest_view");return}
  if($("bf_consent_banner"))return;
  const d=document.createElement("aside");d.id="bf_consent_banner";d.className="bf-consent";d.setAttribute("role","dialog");d.setAttribute("aria-label","Cookie Preferences");
- d.innerHTML=`<p><strong>Privacy &amp; Cookies:</strong> BlueFlame stores only your cookie choice locally. Optional analytics are off unless accepted. <a href="/guest/privacy" style="text-decoration:underline">Privacy Policy</a> · <a href="/guest/cookies" style="text-decoration:underline">Cookies</a></p><div class="bf-consent-act"><button type="button" class="gb sm" id="gc_ess">Essential only</button><button type="button" class="gb sm pr" id="gc_all">Accept analytics</button></div>`;
+ d.innerHTML=`<p><strong>Privacy &amp; Cookies:</strong> PicCatchy stores only your cookie choice locally. Optional analytics are off unless accepted. <a href="/guest/privacy" style="text-decoration:underline">Privacy Policy</a> · <a href="/guest/cookies" style="text-decoration:underline">Cookies</a></p><div class="bf-consent-act"><button type="button" class="gb sm" id="gc_ess">Essential only</button><button type="button" class="gb sm pr" id="gc_all">Accept analytics</button></div>`;
  document.body.appendChild(d);
  const saveC=lv=>{try{localStorage.setItem(CONSENT_KEY,JSON.stringify({level:lv,ts:Date.now()}))}catch(e){}d.remove();if(lv==="all")gTrack("guest_view")};
  $("gc_ess").onclick=()=>saveC("essential");$("gc_all").onclick=()=>saveC("all");

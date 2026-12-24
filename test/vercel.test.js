@@ -165,10 +165,10 @@ async function callHandler(handler, { method = 'GET', url = '/', headers = {}, b
     assert.match(prRes.body.toString('utf8'), /Pricing &amp; Subscription Plans/);
     const pvRes = await callHandler(handler, { url: '/privacy' });
     assert.equal(pvRes.status, 200);
-    assert.match(pvRes.body.toString('utf8'), /Privacy Policy \| BlueFlame/);
+    assert.match(pvRes.body.toString('utf8'), /Privacy Policy \| PicCatchy/);
     const tmRes = await callHandler(handler, { url: '/terms' });
     assert.equal(tmRes.status, 200);
-    assert.match(tmRes.body.toString('utf8'), /Terms of Service \| BlueFlame/);
+    assert.match(tmRes.body.toString('utf8'), /Terms of Service \| PicCatchy/);
     const ogRes = await callHandler(handler, { url: '/og-image.png' });
     assert.equal(ogRes.status, 200);
     assert.equal(ogRes.headers['content-type'], 'image/png');

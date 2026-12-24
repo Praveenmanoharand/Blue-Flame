@@ -1,11 +1,11 @@
-# BlueFlame event photo retention (V2)
+# PicCatchy event photo retention (V2)
 
 ## Policy
 - Free: **7 days only**. Pro: 7 or 15 days. Studio: 7, 15 or 30 days.
 - Defaults are the plan maximum (7/15/30). The clock starts at the first accepted original upload, not event creation or the event date. All timestamps are UTC milliseconds.
 - The owner may change a draft period or extend a running period within the current plan. Extensions are anchored to the original start, not the extension date. Active periods cannot be shortened; manual deletion remains available. Subscription expiry does not confiscate a previously approved period; a pending event is capped to the effective plan at its first accepted upload.
 - Before expiry: in-app warnings (no email required) at the 3-day, 24-hour and 1-hour thresholds. If the scheduler was unavailable, the next run issues the current most urgent warning, not obsolete ones. A new deadline supersedes old notices. The expiry and successful purge are also notified. Dashboard notifications are owner-scoped.
-- At expiry: guests cannot match, use old tickets, open proofing or start ZIP downloads; uploads, indexing and opening the expired event again are blocked. Short-lived signed URLs/cache TTLs are bounded by the deadline. A completed download or already cached copy outside BlueFlame cannot be revoked.
+- At expiry: guests cannot match, use old tickets, open proofing or start ZIP downloads; uploads, indexing and opening the expired event again are blocked. Short-lived signed URLs/cache TTLs are bounded by the deadline. A completed download or already cached copy outside PicCatchy cannot be revoked.
 - Cleanup deletes managed originals and thumbnail/web variants, face descriptors and proofing photo selections. Event history, guest counters and original camera/watch-folder files remain. Previously migrated laptop copies are intentionally preserved as backups. Manual event deletion still removes the event itself.
 - Existing events with photos but no retention record remain readable. An owner must explicitly select retention in Events before uploading additional photos. Enrollment starts a new full plan-limited grace period; no old event date is used to delete customer files. Existing empty events start on the first new upload.
 
@@ -23,8 +23,8 @@ For a hosted deployment, configure a randomly generated secret of at least 16 ch
 
 ### Hosted scheduler: cron-job.org (free external service)
 1. After approving the code deployment, generate the secret in PowerShell: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))" | Set-Clipboard`. Paste it into Vercel Production environment variable RETENTION_JOB_SECRET. Never paste it into chat, Git, or a URL.
-2. Deploy the approved BlueFlame code/env change. The status endpoint must exist before scheduling.
-3. At https://cron-job.org/en/ create a job named BlueFlame Retention; URL https://blue-flame-rho.vercel.app/api/jobs/retention (replace with the actual production URL if different), method GET, every 5 minutes. Add the custom HTTP header Authorization with value Bearer followed by a space and the same secret. Enable failure notifications to the operator if desired. Do not include the secret in the job name or URL. This is an operational alert, not guest/photographer email.
+2. Deploy the approved PicCatchy code/env change. The status endpoint must exist before scheduling.
+3. At https://cron-job.org/en/ create a job named PicCatchy Retention; URL https://blue-flame-rho.vercel.app/api/jobs/retention (replace with the actual production URL if different), method GET, every 5 minutes. Add the custom HTTP header Authorization with value Bearer followed by a space and the same secret. Enable failure notifications to the operator if desired. Do not include the secret in the job name or URL. This is an operational alert, not guest/photographer email.
 4. Turn on the job only after the deployment and deletion policy are approved. The next invocation runs actual deletion for enrolled expired events.
 5. Verify without performing cleanup: set the secret in the current PowerShell environment (e.g. $env:RETENTION_JOB_SECRET = (Get-Clipboard)), then run `npm run retention:status -- https://blue-flame-rho.vercel.app`. The protected status endpoint reports the last hosted/local run, whether it is stale, failures and pending event counts. A successful authorized status read does NOT trigger cleanup. The CLI exits 2 until the hosted job has a recent successful invocation.
 6. Check scheduler execution history. Five-minute calls are approximately 288 requests per day and consume hosting/database quota. A free external scheduler is best-effort, not a guaranteed SLA. Pause the job if usage or persistent failures require investigation.
