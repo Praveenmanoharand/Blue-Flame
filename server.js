@@ -1160,7 +1160,7 @@ route('POST','/api/account/export',{auth:1,adminOnly:1},async c=>{
  if(!await authLimit('account-export:'+c.s.uid,3,3600000))throw new HE(429,'Export limit reached');
  const uid=c.s.uid,u=getUser(uid);if(!u)throw new HE(404,'Account not found');
  const evs=db.events.filter(e=>e.ownerId===uid),ids=new Set(evs.map(e=>e.id)),ent=getPlanEnt(uid),settings=getUserSettings(uid);
- const data={format:'piccatchy-account-v1',exportedAt:now(),account:{id:uid,email:u.email,name:u.name,createdAt:u.created,signIn:u.socialOnly?'social':'password',plan:ent.plan},settings:{name:settings.name,warn:settings.warn,base:settings.base},profile:profileView(uid),events:evs.map(e=>({id:e.id,name:e.name,date:e.date,status:e.status,retention:retention.view(e,now())})),photos:db.photos.filter(p=>ids.has(p.eid)).map(p=>({id:p.id,eventId:p.eid,name:p.name,size:p.size,createdAt:p.created,storage:p.storage})),support:(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===uid).map(supportTicketView)};
+ const data={format:'piccatchy-account-v1',exportedAt:now(),account:{id:uid,email:u.email,name:u.name,createdAt:u.created,signIn:u.socialOnly?'social':'password',plan:ent.plan},settings:{name:settings.name,warn:settings.warn,base:settings.base},profile:profileView(uid),watermarkLogo:u.watermarkLogo||'',events:evs.map(e=>({id:e.id,name:e.name,date:e.date,status:e.status,retention:retention.view(e,now())})),photos:db.photos.filter(p=>ids.has(p.eid)).map(p=>({id:p.id,eventId:p.eid,name:p.name,size:p.size,createdAt:p.created,storage:p.storage})),support:(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===uid).map(supportTicketView)};
  send(c.res,200,data,{'Cache-Control':'no-store','Content-Disposition':'attachment; filename="piccatchy-account.json"'});
 });
 route('GET','/api/account/deletion-request',{auth:1,adminOnly:1},c=>{const t=(db.ownerControl?.supportTickets||[]).find(t=>t.ownerId===c.s.uid&&t.accountDeletion===true);send(c.res,200,{request:t?{ticketId:t.id,status:t.status,cancelled:!!t.accountDeletionCancelled,canWithdraw:t.status==="open"&&!t.messages.some(m=>m.from==="owner"),updatedAt:t.updatedAt}:null},{'Cache-Control':'no-store'});});
@@ -1428,6 +1428,8 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     }
     if(ct.website!==undefined&&clean(ct.website,120)&&!contactWebsite(ct.website))throw new HE(400,'Website must be a valid HTTP or HTTPS URL');
     const g = target.guest;
+    if (ev.watermark!==undefined&&typeof ev.watermark!=='boolean')throw new HE(400,'Watermark must be a boolean');
+    if (ev.whiteLabel!==undefined&&typeof ev.whiteLabel!=='boolean')throw new HE(400,'White-label must be a boolean');
     if (ev.name !== undefined) g.name = clean(ev.name, 80);
     if (ev.date !== undefined) g.date = clean(ev.date, 30);
     if (['original', 'compressed'].includes(ev.downloadQuality)) g.downloadQuality = ev.downloadQuality;
@@ -1435,7 +1437,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     if (ev.watermark !== undefined) g.watermark = !!ev.watermark;
     if (ev.whiteLabel !== undefined) g.whiteLabel = !!ev.whiteLabel;
     for (const k of ['name', 'phone', 'whatsapp', 'email', 'instagram', 'website']) if (ct[k] !== undefined) g.contact[k] = k==='website'?contactWebsite(ct[k]):clean(ct[k], 120);
-    return target;
+    touch(target.id);return target;
   });
   send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
 });
@@ -1845,9 +1847,16 @@ route('DELETE', '/api/photos/:pid', { auth: 1, adminOnly: 1 }, async c => {
 });
 
 const photoWatermark=require('./photo-watermark');
-let activeWatermarks=0,activeMarkedZips=0;
+let activeWatermarks=0,activeMarkedZips=0,activeLogoUploads=0;
 const wmPreviewCache=new Map(),WM_CACHE_BYTES=16*1024*1024;let wmCachedBytes=0;
-function guestWatermark(e){return e?.guest?.watermark&&getPlanEnt(e.ownerId).features.watermark?String(e.guest.contact?.name||getUser(e.ownerId)?.settings?.name||e.name||'PicCatchy').slice(0,48):'';}
+function guestWatermark(e){if(!e?.guest?.watermark||!getPlanEnt(e.ownerId).features.watermark)return '';const u=getUser(e.ownerId);return u?.watermarkLogo?'logo:'+u.watermarkLogo:'text:'+String(e.guest.contact?.name||u?.settings?.name||u?.name||e.name||'PicCatchy').slice(0,48);}
+const watermarkLogoView=uid=>({logo:getUser(uid)?.watermarkLogo||'',position:'bottom-left',widthPercent:10,opacityPercent:50});
+route('GET','/api/branding/watermark',{auth:1,adminOnly:1},c=>{if(!getPlanEnt(c.s.uid).features.watermark)throw planErr('Studio watermark requires Pro or Studio','pro',getPlanEnt(c.s.uid).plan);send(c.res,200,watermarkLogoView(c.s.uid),{'Cache-Control':'no-store'});});
+route('PUT','/api/branding/watermark',{auth:1,adminOnly:1},async c=>{
+  const uid=c.s.uid,ensure=()=>{const ent=getPlanEnt(uid);if(!ent.features.watermark)throw planErr('Studio watermark requires Pro or Studio','pro',ent.plan);};ensure();
+  if(!await authLimit('watermark-logo:'+uid,12,3600000))throw new HE(429,'Too many logo updates; try again later');const b=await jbody(c.req,2400000);if(!b||typeof b.logo!=='string')throw new HE(400,'Choose a valid logo');let logo='';if(b.logo){if(activeLogoUploads>=2)throw new HE(503,'Logo processing busy; retry shortly');activeLogoUploads++;try{logo=await photoWatermark.normalizeLogo(b.logo)}catch{throw new HE(400,'Invalid logo. Choose a visible, non-animated PNG, JPG or WebP image.');}finally{activeLogoUploads--;}}
+  await mutateDb(()=>{ensure();const u=getUser(uid);if(!u)throw new HE(404,'Account not found');if(logo)u.watermarkLogo=logo;else delete u.watermarkLogo;for(const e of db.events)if(e.ownerId===uid&&e.guest?.watermark)touch(e.id);},{durable:true});send(c.res,200,watermarkLogoView(uid),{'Cache-Control':'no-store'});
+});
 async function photoBytes(p,key){
   const fp=path.join(PH,key),max=photoWatermark.MAX_INPUT;
   if(p.storage!=='postgres'&&fs.existsSync(fp)){const size=(await fs.promises.stat(fp)).size;if(size>max)throw new HE(413,'Photo too large to watermark');return fs.promises.readFile(fp);}
@@ -1902,7 +1911,7 @@ async function runIndexBatch({limit=2,prepare=require('./face-worker').prepare}=
 }
 async function indexWorkerHeartbeat(result){await saveRetentionJobStatus('index-worker',{finishedAt:now(),done:result.done||0,failed:result.failed||0});}
 async function markedPhoto(p,key,label,maxDimension=0){
-  const cacheKey=maxDimension===480?JSON.stringify([p.id,key,label,p.t,p.w]):null;
+  const cacheKey=maxDimension===480?JSON.stringify([p.id,key,crypto.createHash('sha256').update(label).digest('hex'),p.t,p.w]):null;
   if(cacheKey){const cached=wmPreviewCache.get(cacheKey);if(cached){if(cached.until>now())return cached.buf;wmCachedBytes-=cached.buf.length;wmPreviewCache.delete(cacheKey);}}
   if(activeWatermarks>=2)throw new HE(503,'Photo processing is busy; please retry shortly');activeWatermarks++;
   try{const input=await photoBytes(p,key);try{const buf=await photoWatermark.render(input,label,{maxDimension});if(cacheKey&&buf.length<=WM_CACHE_BYTES){while(wmPreviewCache.size&&(wmCachedBytes+buf.length>WM_CACHE_BYTES||wmPreviewCache.size>=96)){const k=wmPreviewCache.keys().next().value;wmCachedBytes-=wmPreviewCache.get(k).buf.length;wmPreviewCache.delete(k);}if(!wmPreviewCache.has(cacheKey)){wmPreviewCache.set(cacheKey,{buf,until:now()+30000});wmCachedBytes+=buf.length;}}return buf;}catch{throw new HE(422,'This photo could not be prepared with its required watermark');}}finally{activeWatermarks--;}
@@ -3030,7 +3039,7 @@ route('GET', '/api/proof/:token/p/:pid', { guestOnly: 1 }, async c => {
   const p = getPh(c.p.pid);
   if (!p || p.eid !== e.id || p.priv || p.blocked) throw new HE(404, 'photo not found');
   const sz = c.q.get('s');
-  await servePhoto(c, p, sz === 'w' ? 'web' : 'thumb', 'Proof_' + p.name, false,undefined,guestWatermark(e),()=>{const current=getEvByProofToken(c.p.token);if(!current||current.revoked||current.id!==e.id||!getProofing(current).enabled||!proofAccess(c,current,getProofing(current)))throw new HE(403,'Gallery access changed');});
+  const mark=guestWatermark(e);await servePhoto(c, p, sz === 'w' ? 'web' : 'thumb', 'Proof_' + p.name, false,undefined,mark,async()=>{await refreshGuestPolicy();const current=getEvByProofToken(c.p.token),latest=getPh(p.id);if(!current||current.revoked||current.id!==e.id||!getProofing(current).enabled||!proofAccess(c,current,getProofing(current))||!latest||latest.eid!==e.id||latest.priv||latest.blocked)throw new HE(403,'Gallery access changed');if(guestWatermark(current)!==mark)throw new HE(409,'Watermark changed; refresh and retry');},true);
 });
 
 route('POST', '/api/proof/:token/select', { guestOnly: 1 }, async c => {

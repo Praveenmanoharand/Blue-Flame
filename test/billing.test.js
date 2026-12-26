@@ -167,6 +167,7 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     assert.equal(tok2Blocked.r.status, 403);
     assert.equal(tok2Blocked.j.requiredPlan, 'pro');
 
+    assert.equal((await J('GET','/api/branding/watermark')).r.status,403);assert.equal((await J('PUT','/api/branding/watermark',{logo:''})).r.status,403);
     const wmBlocked = await J('PUT', `/api/events/${ev1.id}/guest`, { event: { watermark: true } });
     assert.equal(wmBlocked.r.status, 403);
     assert.equal(wmBlocked.j.requiredPlan, 'pro');
@@ -259,10 +260,25 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     assert.equal((await require('sharp')(zip.subarray(start,start+zip.readUInt32LE(central+24))).metadata()).width,320);
     const backup=await fetch(B+'/api/events/'+ev1.id+'/backup',{method:'POST',headers:H({'Content-Type':'application/json'}),body:JSON.stringify({ids:[photo1.id]})});
     assert.equal(backup.status,200);const bz=Buffer.from(await backup.arrayBuffer());assert.deepEqual(bz.subarray(30+bz.readUInt16LE(26)+bz.readUInt16LE(28),30+bz.readUInt16LE(26)+bz.readUInt16LE(28)+source.length),source);
+    const sharp=require('sharp'),wm=require('../photo-watermark');
+    const rgba=Buffer.alloc(160*80*4,255);for(let y=0;y<80;y++)for(let x=0;x<80;x++)rgba[(y*160+x)*4+3]=0;
+    const logoInput='data:image/png;base64,'+(await sharp(rgba,{raw:{width:160,height:80,channels:4}}).png().toBuffer()).toString('base64');
+    assert.equal((await J('PUT','/api/branding/watermark',{logo:'data:image/svg+xml;base64,AAAA'})).r.status,400);assert.equal((await J('PUT','/api/branding/watermark',{logo:'data:image/png;base64,AAAA'})).r.status,400);
+    const invisible='data:image/png;base64,'+(await sharp({create:{width:64,height:64,channels:4,background:{r:0,g:0,b:0,alpha:0}}}).png().toBuffer()).toString('base64');assert.equal((await J('PUT','/api/branding/watermark',{logo:invisible})).r.status,400);
+    const uploaded=await J('PUT','/api/branding/watermark',{logo:logoInput});assert.equal(uploaded.r.status,200);const mark=uploaded.j.logo;assert.match(mark,/^data:image\/webp;base64,/);assert.equal(uploaded.j.widthPercent,10);assert.equal(uploaded.j.opacityPercent,50);assert.equal(uploaded.j.position,'bottom-left');assert.equal((await J('GET','/api/branding/watermark')).j.logo,mark);assert.ok(!JSON.stringify((await J('GET','/api/e/'+ev1.token)).j).includes(mark));
+    for(const [w,h] of [[1000,800],[800,1000]]){const input=await sharp({create:{width:w,height:h,channels:3,background:'#000'}}).jpeg().toBuffer();for(const maxDimension of [0,480]){const result=await wm.render(input,'logo:'+mark,{maxDimension});const {data,info}=await sharp(result).raw().toBuffer({resolveWithObject:true});const width=info.width,height=info.height,margin=Math.round(Math.min(width,height)*.02),lw=Math.round(width*.10),lh=Math.round(lw/2),top=height-margin-lh;const pixel=(x,y)=>data[(y*width+x)*info.channels];assert.ok(pixel(margin+Math.floor(lw*.75),top+Math.floor(lh*.5))>=110&&pixel(margin+Math.floor(lw*.75),top+Math.floor(lh*.5))<=145,'50% alpha');assert.ok(pixel(margin+Math.floor(lw*.25),top+Math.floor(lh*.5))<12,'transparency preserved');assert.ok(pixel(margin+lw+8,top+Math.floor(lh*.5))<12,'logo limited to 10% width');assert.ok(pixel(width-20,height-20)<12,'bottom-right untouched');}}
+    const markedLogo=async url=>{const r=await fetch(B+url);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'private, no-store');return Buffer.from(await r.arrayBuffer())};
+    const directLogo=await markedLogo(match.photos[0].full+'&dl=1');assert.deepEqual(directLogo,await wm.render(source,'logo:'+mark));const thumbLogo=await markedLogo(match.photos[0].thumb);assert.deepEqual(thumbLogo,await wm.render(source,'logo:'+mark,{maxDimension:480}));const webLogo=await markedLogo(match.photos[0].view);assert.deepEqual(webLogo,await wm.render(source,'logo:'+mark,{maxDimension:1600}));
+    const zLogo=await fetch(B+'/api/e/'+ev1.token+'/zip',{method:'POST',headers:H({'Content-Type':'application/json'}),body:JSON.stringify({k:match.k,ids:[photo1.id]})});assert.equal(zLogo.status,200);const zl=Buffer.from(await zLogo.arrayBuffer()),zls=30+zl.readUInt16LE(26)+zl.readUInt16LE(28),zlc=zl.readUInt32LE(zl.length-6);assert.deepEqual(zl.subarray(zls,zls+zl.readUInt32LE(zlc+24)),directLogo);
+    cookie=other.r.headers.get('set-cookie').split(';')[0];assert.equal((await J('GET','/api/branding/watermark')).r.status,403);assert.equal((await J('PUT','/api/branding/watermark',{logo:''})).r.status,403);cookie=ownerCookie;
+    assert.equal((await J('PUT','/api/branding/watermark',{logo:''})).j.logo,'');assert.notDeepEqual(await markedLogo(match.photos[0].full+'&dl=1'),directLogo);assert.equal((await J('PUT','/api/branding/watermark',{logo:logoInput})).r.status,200);
+    console.log('  ok  Studio logo: fixed 10% bottom-left placement and 50% alpha, transparent pixels, original aspect ratio, guest thumbnails/web/direct/ZIP, removal and plan isolation');
     const usage=await J('GET','/api/storage/usage');assert.equal(usage.j.originalBytes,source.length);assert.equal(usage.j.photos,1);
     cookie=other.r.headers.get('set-cookie').split(';')[0];assert.equal((await J('POST','/api/events/'+ev1.id+'/backup',{ids:[photo1.id]})).r.status,404);assert.equal((await J('GET','/api/storage/usage')).j.originalBytes,0);cookie=ownerCookie;
     console.log('  ok  Required watermark baked into direct and ZIP JPEGs; original studio backup and cross-tenant denial');
     assert.equal(pubGuestPro.contact.whatsapp, '+919999988888');
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/guest`, { contact: { website: 'javascript:alert(1)' } })).r.status, 400);
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/guest`, { contact: { website: 'https://example.com' } })).r.status, 200);
 
     const proExp = await J('GET', `/api/events/${ev1.id}/proofing/export`);
     assert.equal(proExp.j.lightroomLocked, false);
@@ -321,7 +337,7 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     assert.ok(pfUnlocked.photos.every(p=>!p.thumb.includes('pin=')&&!p.view.includes('pin=')));
     const proofPath='/api/proof/'+ev1.proofing.token;
     assert.equal((await J('GET',proofPath+'/p/'+photo1.id+'?pin=5678')).r.status,403);
-    assert.equal((await fetch(B+pfUnlocked.photos[0].thumb)).status,200);
+    const proofLogo=await fetch(B+pfUnlocked.photos[0].thumb);assert.equal(proofLogo.status,200);assert.deepEqual(Buffer.from(await proofLogo.arrayBuffer()),await wm.render(source,'logo:'+mark,{maxDimension:480}));
     assert.equal((await J('GET',proofPath+'?access='+encodeURIComponent(pfUnlocked.access))).j.pinRequired,false);
     assert.equal((await J('PUT','/api/events/'+ev1.id+'/proofing',{pin:'6789'})).r.status,200);
     assert.equal((await fetch(B+pfUnlocked.photos[0].thumb)).status,403);
