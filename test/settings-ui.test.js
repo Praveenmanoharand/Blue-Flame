@@ -9,12 +9,12 @@ for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
 assert.ok(scripts);
 const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,{value:'',checked:false,hidden:false,innerHTML:'',textContent:'',attrs:{},focus(){this.focused=true},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]}});return nodes.get(id)};
 const local=new Map(),calls=[],toasts=[];let fail=false,updated=0;
-const ctx=vm.createContext({$,BACK:true,authed:true,CURRENT_UID:'uA',sessionEpoch:0,settingsReady:false,clearSocialPending(){},statsPrefetchP:null,window:{},SET:{},GUEST_BASE_LOCKED:false,GUEST_ORIGIN:'https://original.test',location:{origin:'https://admin.test'},URL,
+const ctx=vm.createContext({$,setInterval:()=>0,BACK:true,authed:true,CURRENT_UID:'uA',sessionEpoch:0,settingsReady:false,clearSocialPending(){},statsPrefetchP:null,window:{},SET:{},GUEST_BASE_LOCKED:false,GUEST_ORIGIN:'https://original.test',location:{origin:'https://admin.test'},URL,
  ST:{get:(k,v)=>local.has(k)?local.get(k):v,set:(k,v)=>local.set(k,v)},events:[{id:'e_a',name:'Same',status:'Live',multi:true,fns:['Ceremony']},{id:'e_b',name:'Same',status:'Draft',multi:true,fns:['Reception']}],
- api:async(m,p,b)=>{calls.push({m,p,b});if(fail)throw Error('mock failure');if(p==='/api/auth/tokens')return m==='GET'?{tokens:[]}:{token:'vlu_test_only_token'};return {settings:b,guestBaseUrl:b?.base||'https://fixed.test',guestBaseLocked:!('base' in (b||{}))}},
+ api:async(m,p,b)=>{calls.push({m,p,b});if(fail)throw Error('mock failure');if(p==='/api/staff')return {accountId:'uA',canInvite:false,managed:[],shared:[]};if(p==='/api/auth/tokens')return m==='GET'?{tokens:[]}:{token:'vlu_test_only_token'};return {settings:b,guestBaseUrl:b?.base||'https://fixed.test',guestBaseLocked:!('base' in (b||{}))}},
  withBusy:async(_,__,fn)=>fn(),toast:s=>toasts.push(s),handlePlanErr:e=>toasts.push(e.message),logA(){},loadEvents:async()=>{updated++},
  esc:s=>String(s),ask(){},navigator:{} });
-const run=code=>vm.runInContext(code,ctx);
+const run=code=>vm.runInContext(code,ctx);run('const studioContext=()=>({epoch:sessionEpoch,owner:CURRENT_UID});const assertStudio=c=>{if(!authed||c.epoch!==sessionEpoch||c.owner!==CURRENT_UID)throw Error("Account session changed")};');
 const a=html.indexOf('async function bTokens(){'),b=html.indexOf('/* moderation, downloads, settings */',a);
 run(html.slice(a,b));
 const sa=html.indexOf('function resetSettingsPrivate(){'),sb=html.indexOf('function applyBackUI(){',sa);run(html.slice(sa,sb));
@@ -39,7 +39,7 @@ const start=html.indexOf('let qsel=0;const base='),end=html.indexOf('\n',start);
  run('resetSettingsPrivate();CURRENT_UID="uA";authed=true');resolveOld({tokens:[{id:"old-token",label:"Old account secret"}]});await oldTokenList;assert.equal($('tk_list').innerHTML,'');
  let fetchResolve,fetchHeaders,clears=0,navs=[];
  const actual=vm.createContext({BACK:true,authed:true,CURRENT_UID:'uA',sessionEpoch:1,XH:{},netStart(){},netEnd(){},setTimeout,clearTimeout,fetch:(p,o)=>{fetchHeaders=o.headers;return new Promise(r=>{fetchResolve=r})},clearAdminSession(){clears++;actual.sessionEpoch++;actual.authed=false},toast(){},nav:p=>navs.push(p)});
- const apiA=html.indexOf('async function api(m,p,b,raw,opts){'),apiB=html.indexOf('async function loadEvents(){',apiA);vm.runInContext(html.slice(apiA,apiB),actual);
+ const apiA=html.indexOf('async function api(m,p,b,raw,opts){'),apiB=html.indexOf('function supportSafeText(v)',apiA);vm.runInContext(html.slice(apiA,apiB),actual);
  const response=(status,body)=>({status,ok:status>=200&&status<300,json:async()=>body,headers:{get(){return null}}});
  const old=vm.runInContext('api("GET","/api/events")',actual);assert.equal(fetchHeaders['X-BlueFlame-Studio'],'uA');actual.sessionEpoch++;actual.CURRENT_UID='uB';fetchResolve(response(200,{events:['old']}));await assert.rejects(old,/Account session changed/);
  const old401=vm.runInContext('api("GET","/api/stats")',actual);actual.sessionEpoch++;fetchResolve(response(401,{}));await assert.rejects(old401,/Account session changed/);assert.equal(clears,0,'late 401 must not sign out new user');

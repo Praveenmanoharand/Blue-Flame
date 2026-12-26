@@ -25,49 +25,57 @@ function catalogIndex(getRows, key, group) {
       if (group) { const k = group(row); if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(row); }
     }
   }
-  return { get(k) { refresh(); return byKey.get(k) || null; }, group(k) { refresh(); return byGroup.get(k) || []; } };
+  return { invalidate(){source=null;length=-1;}, get(k) { refresh(); return byKey.get(k) || null; }, group(k) { refresh(); return byGroup.get(k) || []; } };
 }
 
 // Batch overlapping existence reads across guests within one event-loop turn.
 // Never retain an answer after the batch finishes; chunks bound SQL parameters.
-function batchPresence(load, chunkSize = 2000) {
-  let jobs = [], scheduled = false, queuedKeys = 0;
-  return keys => {
-    if (!keys.length) return Promise.resolve(new Set());
-    if (queuedKeys + keys.length > 20000) return load(keys);
-    return new Promise((resolve, reject) => {
-      jobs.push({keys, resolve, reject}); queuedKeys += keys.length;
-      if (scheduled) return;
-      scheduled = true;
-      setImmediate(async () => {
-        const batch = jobs; jobs = []; scheduled = false; queuedKeys = 0;
-        try {
-          const unique = [...new Set(batch.flatMap(j => j.keys))], found = new Set();
-          for (let i=0;i<unique.length;i+=chunkSize) for (const key of await load(unique.slice(i,i+chunkSize))) found.add(key);
-          for (const j of batch) j.resolve(new Set(j.keys.filter(k => found.has(k))));
-        } catch (e) { for (const j of batch) j.reject(e); }
-      });
-    });
-  };
+function batchPresence(load,chunkSize=2000){
+ const enqueue=batchResults(async groups=>{
+   const unique=new Set();for(const keys of groups)for(const key of keys)unique.add(key);
+   const keys=[...unique],found=new Set();for(let i=0;i<keys.length;i+=chunkSize)for(const key of await load(keys.slice(i,i+chunkSize)))found.add(key);
+   return groups.map(group=>({ok:true,value:new Set(group.filter(key=>found.has(key)))}));
+ },{chunkSize:512,maxPending:4096});
+ return keys=>keys.length?enqueue(keys):Promise.resolve(new Set());
 }
 
 // Acknowledge each write only after its batch is committed by SQL. No fire-and-
 // forget buffers, so serverless shutdown cannot discard an acknowledged write.
-function batchWrites(write, chunkSize=250) {
-  let jobs=[], scheduled=false;
-  return value=>new Promise((resolve,reject)=>{
-    jobs.push({value,resolve,reject});
-    if(scheduled)return;
-    scheduled=true;
-    setImmediate(async()=>{
-      const batch=jobs;jobs=[];scheduled=false;
-      for(let i=0;i<batch.length;i+=chunkSize){
-        const chunk=batch.slice(i,i+chunkSize);
-        try{await write(chunk.map(j=>j.value));for(const j of chunk)j.resolve();}
-        catch(e){for(const j of chunk)j.reject(e);}
-      }
-    });
-  });
+function queueFull(){return Object.assign(new Error('Database queue is busy; retry shortly'),{code:'DB_QUEUE_FULL'});}
+// One bounded draining lane, not a new pool-filling task per event loop turn.
+// Results resolve only after commit; failures are propagated to every affected request.
+function batchResults(write, {chunkSize=250,maxPending=4096,delayMs=0}={}) {
+  let jobs=[], running=false, active=0;
+  const start=()=>delayMs?setTimeout(drain,delayMs):setImmediate(drain);
+  async function drain(){
+    while(jobs.length){
+      const chunk=jobs.splice(0,chunkSize);active=chunk.length;
+      try{
+        const results=await write(chunk.map(j=>j.value));
+        if(!Array.isArray(results)||results.length!==chunk.length)throw Error('Invalid batch result');
+        for(let i=0;i<chunk.length;i++){const r=results[i];if(r.ok)chunk[i].resolve(r.value);else chunk[i].reject(r.error);}
+      }catch(e){for(const j of chunk)j.reject(e);}
+      finally{active=0;}
+    }
+    running=false;
+  }
+  return value=>{
+    if(jobs.length+active>=maxPending)return Promise.reject(queueFull());
+    const p=new Promise((resolve,reject)=>jobs.push({value,resolve,reject}));
+    if(!running){running=true;start();}
+    return p;
+  };
+}
+function batchWrites(write,chunkSize=250){
+  return batchResults(async values=>{await write(values);return values.map(()=>({ok:true}));},{chunkSize});
+}
+// Batched independent lookups retain no data after the query finishes.
+function batchReadMap(load,chunkSize=1000){
+  return batchResults(async groups=>{
+    const unique=new Set();for(const group of groups)for(const key of group)unique.add(key);const keys=[...unique],out=new Map();
+    for(let i=0;i<keys.length;i+=chunkSize)for(const [key,value] of await load(keys.slice(i,i+chunkSize)))out.set(key,value);
+    return groups.map(group=>({ok:true,value:new Map(group.filter(k=>out.has(k)).map(k=>[k,out.get(k)]))}));
+  },{chunkSize:512,maxPending:4096});
 }
 
 async function mapLimit(items, limit, fn) {
@@ -82,4 +90,4 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-module.exports = { singleFlight, catalogIndex, batchPresence, batchWrites, mapLimit };
+module.exports = { singleFlight, catalogIndex, batchPresence, batchWrites, batchResults, batchReadMap, queueFull, mapLimit };

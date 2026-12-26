@@ -54,6 +54,7 @@ button{font:inherit;color:inherit}
 /* ===== Screens ===== */
 .scr{position:fixed;inset:0;z-index:1;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;opacity:0;visibility:hidden;transform:translateY(14px);transition:opacity .4s,transform .5s var(--sp),visibility 0s .5s}
 .scr.on{opacity:1;visibility:visible;transform:none;transition-delay:0s}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
 .wrap{width:100%;max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 84px) 18px calc(env(safe-area-inset-bottom,0px) + 28px);display:flex;flex-direction:column;gap:14px}
 #s_res .wrap{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 110px)}
 .top{position:fixed;z-index:20;top:calc(env(safe-area-inset-top,0px) + 12px);left:14px;right:14px;max-width:492px;margin:0 auto;height:56px;display:flex;align-items:center;gap:10px;padding:0 8px 0 20px;opacity:0;pointer-events:none}
@@ -157,6 +158,8 @@ body.dl .ctc{display:block}
 .bar{position:fixed;z-index:20;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);left:14px;right:14px;max-width:492px;margin:0 auto;display:flex;gap:8px;padding:8px;opacity:0;pointer-events:none;transform:translateY(20px)}
 body[data-s=res] .bar.on{opacity:1;pointer-events:auto;transform:none}
 .bar .gb{flex:1;min-width:0;font-size:13px}
+#guestQuality{background:var(--card);color:var(--ink);border:1px solid currentColor;border-radius:10px;padding:8px;font:inherit;font-size:12px;min-width:0}
+@media(max-width:440px){.bar{flex-wrap:wrap}#guestQuality:not([hidden]){flex-basis:100%;max-width:none!important}#s_res .wrap{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 165px)}}
 
 /* lightbox */
 .lb{position:fixed;inset:0;z-index:40;background:rgba(8,8,16,.95);--tx:#fff;--tint:rgba(255,255,255,.16);color:#fff;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s;display:flex;flex-direction:column}
@@ -265,7 +268,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 .wm-mark{position:absolute;right:10px;bottom:10px;padding:3px 9px;border-radius:999px;background:rgba(15,14,30,.55);color:rgba(255,255,255,.92);font:600 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.03em;pointer-events:none;backdrop-filter:blur(4px);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 .lbi{position:relative}
 .lbi.wm::after{content:attr(data-wm);position:fixed;bottom:92px;left:50%;transform:translateX(-50%);padding:6px 14px;border-radius:999px;background:rgba(15,14,30,.6);color:rgba(255,255,255,.92);font:600 12px Inter,system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;z-index:2}
-</style>
+.ph.failed{position:relative;min-height:90px;background:#444}.ph.failed::after{content:"Retry";display:grid;place-items:center;position:absolute;inset:0;font-size:16px;color:white;background:#333}.ph.failed img{visibility:hidden}</style>
 <meta name="robots" content="noindex,nofollow">
 </head>
 <body data-s="home">
@@ -285,15 +288,15 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 </svg>
 <div class="aur"></div><canvas id="flame" aria-hidden="true"></canvas><div class="grain"></div>
 
-<header class="lg pill top"><span class="ttl" id="ev"></span><span class="bdg" title="Sample data, no real AI yet">DEMO</span></header>
+<header class="lg pill top"><span class="ttl" id="ev"></span><span class="bdg" title="Sample data, no real AI yet">DEMO</span><select id="guestLang" aria-label="Language" style="max-width:100px;border-radius:12px;padding:4px;background:var(--bg);color:var(--ink);font:inherit"><option value="en">English</option><option value="ta">&#2980;&#2990;&#3007;&#2996;&#3021;</option></select></header>
 
 <!-- HOME -->
 <main class="scr on" id="s_home"><div class="wrap">
   <div class="chip rv" id="dt"></div>
   <h1 class="rv" style="--d:1" data-i="h1"></h1>
   <p class="sub rv" style="--d:2" data-i="sub"></p>
-  <div class="lg soft boot-load" id="bootLoad" hidden role="status" aria-live="polite"><span class="bf-spin" style="color:var(--ac)" aria-hidden="true"></span><span>Connecting to event…</span></div>
-  <div class="lg soft none" id="closed" hidden><h3 data-i="cl1"></h3><p data-i="cl2"></p><button type="button" class="gb pr" id="bootRetry" hidden>Try again</button></div>
+  <div class="lg soft boot-load" id="bootLoad" hidden role="status" aria-live="polite"><span class="bf-spin" style="color:var(--ac)" aria-hidden="true"></span><span data-i="connecting">Connecting to event.</span></div>
+  <div class="lg soft none" id="closed" hidden><h3 data-i="cl1"></h3><p data-i="cl2"></p><button type="button" class="gb pr" id="bootRetry" data-i="retry" hidden>Try again</button></div>
   <div class="lg soft step rv" style="--d:3"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></div><div><b data-i="s1t"></b><span data-i="s1d"></span></div></div>
   <div class="lg soft step rv" style="--d:4"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M7.5 17c1-2.5 2.5-3.5 4.5-3.5s3.5 1 4.5 3.5"/></svg></div><div><b data-i="s2t"></b><span data-i="s2d"></span></div></div>
   <div class="lg soft step rv" style="--d:5"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg></div><div><b data-i="s3t"></b><span data-i="s3d"></span></div></div>
@@ -308,7 +311,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
     <li><span class="ck2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i="p2"></span></li>
     <li><span class="ck2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i="p3"></span></li>
     <li><span class="ck2"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i="p4"></span></li></ul></div>
-  <div class="foot"><span data-i="foot"></span><div class="foot-links"><a href="/guest/privacy">Privacy Policy</a><a href="/guest/terms">Terms of Service</a><a href="/guest/support">Support</a><a href="/guest/cookies">Cookies</a></div></div>
+  <div class="foot"><span data-i="foot"></span><div class="foot-links"><a href="/guest/privacy" data-i="privacyLink">Privacy Policy</a><a href="/guest/terms" data-i="termsLink">Terms of Service</a><a href="/guest/support" data-i="supportLink">Support</a><a href="/guest/cookies" data-i="cookieLink">Cookies</a></div></div>
 </div></main>
 
 <!-- CAMERA -->
@@ -316,7 +319,7 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
   <video id="vid" playsinline muted></video>
   <div class="lg pill hint" id="hint"></div>
   <div class="lg soft deny" id="deny" hidden><h3 data-i="dt1"></h3><p data-i="dt2"></p><button class="gb pr" id="dg" data-i="gal2">Photos</button></div>
-  <div class="cc"><button class="gb" id="cb" data-i="back">Back</button><button class="shut" id="shut" aria-label="Capture"><i></i></button><span style="flex:1;max-width:120px"></span></div>
+  <div class="cc"><button class="gb" id="cb" data-i="back">Back</button><button class="shut" id="shut" data-aria-i="capture" aria-label="Capture"><i></i></button><span style="flex:1;max-width:120px"></span></div>
 </section>
 
 <!-- SCAN -->
@@ -329,31 +332,34 @@ h1{--tw:2.7em;background-image:linear-gradient(180deg,transparent 80%,rgba(143,1
 
 <!-- RESULTS -->
 <section class="scr" id="s_res"><div class="wrap">
-  <div class="lg soft rh"><h2 id="found"></h2><div class="rr"><button class="gb sm" id="openFbBtn" style="background:rgba(255,193,7,0.15);color:#ffb300;border:1px solid rgba(255,193,7,0.3);font-weight:600">Rate</button><button class="gb" id="selB"></button><button class="gb" id="rst" data-i="start">Start over</button></div></div>
+  <div class="lg soft rh"><h2 id="found"></h2><div class="rr"><button class="gb sm" id="openFbBtn" data-i="rate" style="background:rgba(255,193,7,0.15);color:#ffb300;border:1px solid rgba(255,193,7,0.3);font-weight:600">Rate</button><button class="gb" id="selB"></button><button class="gb" id="rst" data-i="start">Start over</button></div></div>
   <div class="lg soft fnbar" id="fnbar" hidden></div>
   <div class="lg soft none" id="none" hidden><h3 data-i="nt"></h3><p data-i="nb"></p><div class="cb"><button class="gb pr" id="retry" data-i="retry">Try again</button></div></div>
   <div class="grid" id="grid"></div>
+  <div id="guestMoreWrap" hidden style="margin:16px 0;text-align:center"><button type="button" class="gb pr" id="guestMore" data-i="more">Load more photos</button><p id="guestPageCount" role="status" aria-live="polite" style="font-size:13px"></p></div>
+  <div id="guestConnection" hidden role="status" aria-live="polite" class="lg soft" style="padding:12px;margin:12px 0;text-align:center"></div>
+  <div id="guestBatch" hidden role="status" aria-live="polite" class="lg soft" style="padding:12px;margin:12px 0;text-align:center"><p id="guestBatchText"></p><button type="button" class="gb sm" id="guestBatchCancel" data-i="cancelDl">Cancel remaining downloads</button></div>
   <div class="lg soft ctc" id="c2"></div>
 </div></section>
 
-<div class="lg pill bar" id="bar"><button class="gb" id="dS"></button><button class="gb pr" id="dA"></button></div>
+<div class="lg pill bar" id="bar"><select id="guestQuality" data-aria-i="qualityLabel" aria-label="Download image quality" style="max-width:145px"><option value="original" data-i="qualityOriginal">Original</option><option value="compressed" data-i="qualitySmall">Smaller JPEG</option></select><button class="gb" id="dS"></button><button class="gb pr" id="dA"></button></div>
 
 <!-- LIGHTBOX -->
-<div class="lb" id="lb" aria-modal="true" role="dialog">
+<div class="lb" id="lb" aria-modal="true" role="dialog" aria-labelledby="lbN" aria-hidden="true" inert>
   <div class="lbt"><button class="gb" id="lbX" data-i="close">Close</button><span id="lbN" style="font-weight:600"></span></div>
   <div class="lbi" id="lbi"><img id="lbImg" alt=""></div>
-  <button class="lg gb nv l" id="pv" aria-label="Previous">‹</button><button class="lg gb nv r" id="nx" aria-label="Next">›</button>
+  <button class="lg gb nv l" id="pv" data-aria-i="previous" aria-label="Previous">‹</button><button class="lg gb nv r" id="nx" data-aria-i="next" aria-label="Next">›</button>
   <div class="lg pill lbb"><button class="gb" id="lbF"></button><button class="gb" id="lbR" data-i="notme">This isn't me</button><button class="gb pr" id="lbD"></button></div>
 </div>
-<div class="fbw" id="fbw"><div class="fbk" id="fbk"></div>
+<div class="fbw" id="fbw" aria-hidden="true" inert><div class="fbk" id="fbk"></div>
 <div class="lg fb" id="fb" role="dialog" aria-modal="true" aria-labelledby="fbt">
   <div class="fbg" id="fbg"><i></i></div>
   <div class="fbs" id="fbs">
     <div id="fb1">
       <h3 id="fbt" data-i="fbt"></h3><p class="fbsub" id="fbsub"></p>
-      <div class="stars" id="stars" role="radiogroup" aria-label="Rating"></div>
+      <div class="stars" id="stars" role="radiogroup" data-aria-i="rate" aria-label="Rating"></div>
       <div class="rl" id="rl" aria-live="polite"></div>
-      <div class="xt" id="xt"><div><div class="tgs" id="fbtg"></div><textarea class="fbc" id="fbc" maxlength="300" rows="3"></textarea></div></div>
+      <div class="xt" id="xt"><div><div class="tgs" id="fbtg"></div><textarea class="fbc" id="fbc" data-aria-i="commentLabel" aria-label="Optional comment" maxlength="300" rows="3"></textarea></div></div>
       <button class="gb pr fbb" id="fbsb" disabled data-i="fbsend">Submit Feedback</button>
       <button class="lnk" id="fbsk" data-i="fbskip">Maybe later</button>
     </div>
@@ -377,13 +383,17 @@ const DEMO_MATCHES=14; // DEMO: set 0 to preview the "no match" state
 
 /* ============ i18n ============ */
 const I={en:{h1:"Find your photos in seconds.",sub:"Only photos you appear in. Nothing else is shown.",s1t:"Take a selfie",s1d:"Face the camera in good light.",s2t:"We scan your face",s2d:"AI looks for you in this event's photos.",s3t:"Preview & download",s3d:"Pick your favourites and save them.",consent:"I agree to use my photo to find my photos.",take:"Take Selfie",gal:"or choose a photo from gallery",pt:"Your privacy, clearly.",p1:"We do not store your selfie or any photo you take or choose here.",p2:"Your selfie stays on your phone. Only a numeric face code is sent to find your matches, and it is not saved.",p3:"You will see only your own photos, never the full gallery.",p4:"Face matching may not be 100% perfect.",ct:"Need anything else? Contact the event team.",thx:"Thank you for being part of {e}.",call:"Call",wa:"WhatsApp",mail:"Email",ig:"Instagram",web:"Website",foot:"Powered by PicCatchy",back:"Back",h0:"Place your face in the oval",h1b:"Move a little closer",h2b:"Remove sunglasses / mask",h3b:"Hold still",hd:"Too dark, find more light",dt1:"Camera access needed",dt2:"Allow camera in your browser settings (Android: lock icon > Permissions. iPhone: Settings > Safari > Camera), or choose a photo from your gallery.",gal2:"Choose from gallery",sc1:"Detecting your face…",sc2:"Mapping your features…",sc3:"Searching event photos…",found:"We found {n} photos of you",sel:"Select",done:"Done",start:"Start over",dS:"Download ({n})",dA:"Download all (ZIP)",prep:"Preparing… {p}%",saved:"Download complete",notme:"This isn't me",rep:"Reported, thank you (demo)",fav:"♥ Favourite",unfav:"♡ Favourite",dl:"Download",nt:"We couldn't find you yet",nb:"Try another selfie, or the photographer may still be uploading.",retry:"Try again",close:"Close",big:"Photo",err:"Please choose an image under 15 MB",allfn:"All photos"}};
-let L="en";
+Object.assign(I.en,{more:"Load more photos",loaded:"{n} of {total} photos loaded",nextDl:"Download next part",batch:"Downloaded {n} of {total} parts",cancelDl:"Cancel remaining downloads",reconnect:"Connection lost. Reconnecting automatically.",incomplete:"Download incomplete. Please retry.",nextReady:"Part saved. Tap to download the next part.",imageRetry:"Photo failed to load. Tap to retry."});
+I.ta={h1:"உங்கள் புகைப்படங்களை நொடிகளில் கண்டறியுங்கள்.",sub:"நீங்கள் உள்ள புகைப்படங்களை மட்டும் பார்க்கலாம்.",s1t:"செல்ஃபி எடுக்கவும்",s1d:"நல்ல வெளிச்சத்தில் முகத்தை காட்டவும்.",s2t:"முகத்தை தேடுகிறோம்",s2d:"நிகழ்வு படங்களில் உங்கள் முகத்தை தேடுகிறோம்.",s3t:"பார்த்து பதிவிறக்கவும்",s3d:"பிடித்த படங்களை சேமிக்கவும்.",consent:"என் புகைப்படத்தை தேடலுக்கு பயன்படுத்த சம்மதிக்கிறேன்.",take:"செல்ஃபி எடுக்க",gal:"அல்லது கேலரியில் இருந்து தேர்வு செய்யவும்",pt:"உங்கள் தனியுரிமை",p1:"உங்கள் செல்ஃபியை சேமிப்பதில்லை.",p2:"செல்ஃபி உங்கள் சாதனத்திலேயே இருக்கும்; முகக் குறியீடு மட்டும் தேடலுக்கு அனுப்பப்படும்.",p3:"முழு கேலரியும் காட்டப்படாது.",p4:"முகப் பொருத்தம் எப்போதும் துல்லியமாக இருக்காது.",ct:"நிகழ்வு குழுவை தொடர்பு கொள்ளவும்.",thx:"{e} நிகழ்வில் பங்கேற்றதற்கு நன்றி.",call:"அழைக்க",mail:"மின்னஞ்சல்",web:"இணையதளம்",foot:"PicCatchy வழங்குகிறது",back:"பின்செல்",h0:"நல்ல வெளிச்சத்தில் கேமராவை பார்க்கவும்",h1b:"சற்று அருகில் வரவும்",h2b:"கண்ணாடி அல்லது முகக்கவசத்தை அகற்றவும்",h3b:"அசையாமல் இருக்கவும்",hd:"வெளிச்சம் போதவில்லை",dt1:"கேமரா அனுமதி தேவை",dt2:"உலாவி அமைப்புகளில் கேமராவை அனுமதிக்கவும் அல்லது கேலரியை பயன்படுத்தவும்.",gal2:"கேலரியில் தேர்வு செய்யவும்",sc1:"முகத்தை கண்டறிகிறோம்",sc2:"முக அம்சங்களை அளவிடுகிறோம்",sc3:"படங்களை தேடுகிறோம்",found:"உங்கள் {n} புகைப்படங்கள் கிடைத்தன",sel:"தேர்வு",done:"முடிந்தது",start:"மீண்டும் தொடங்கு",dS:"பதிவிறக்கு ({n})",dA:"அனைத்தும் பதிவிறக்கு (ZIP)",prep:"தயாராகிறது. {p}%",saved:"பதிவிறக்கம் முடிந்தது",notme:"இது நான் இல்லை",rep:"புகார் அனுப்பப்பட்டது",fav:"பிடித்தது",unfav:"பிடித்ததை நீக்கு",dl:"பதிவிறக்கு",nt:"இன்னும் படம் கிடைக்கவில்லை",nb:"மற்றொரு செல்ஃபியை முயற்சிக்கவும்.",retry:"மீண்டும் முயற்சி",close:"மூடு",big:"புகைப்படம்",err:"15 MB க்குள் உள்ள படத்தை தேர்வு செய்யவும்",allfn:"அனைத்து படங்கள்",more:"மேலும் படங்கள்",loaded:"{total} இல் {n} படங்கள்",nextDl:"அடுத்த பகுதியை பதிவிறக்கு",batch:"{total} இல் {n} பகுதிகள் பதிவிறக்கப்பட்டன",cancelDl:"மீதமுள்ள பதிவிறக்கங்களை ரத்து செய்",reconnect:"இணைப்பு துண்டிக்கப்பட்டது. மீண்டும் இணைகிறது.",incomplete:"பதிவிறக்கம் முழுமையடையவில்லை.",nextReady:"அடுத்த பகுதியை பதிவிறக்கவும்.",imageRetry:"படம் ஏற்றப்படவில்லை. மீண்டும் முயற்சி செய்.",newp:"{n} புதிய படங்கள்",noface:"முகம் தெளிவாக இல்லை. நல்ல வெளிச்சத்தில் முயற்சிக்கவும்.",multi:"ஒரு முகம் மட்டும் இருக்க வேண்டும்.",model:"முகத் தேடல் தயாராகவில்லை. இணையத்தை சரிபார்க்கவும்.",slow:"சிறிது நேரம் கழித்து முயற்சிக்கவும்.",err2:"பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.",exp:"அமர்வு முடிந்தது. மீண்டும் முகத்தை ஸ்கேன் செய்யவும்.",rep2:"நன்றி. நிகழ்வு குழு பரிசீலிக்கும்.",cl1:"நிகழ்வு இணைப்பு செயலில் இல்லை",cl2:"புதிய QR குறியீட்டை பெற நிகழ்வு குழுவை அணுகவும்.",fbt:"புகைப்பட அனுபவம் எப்படி இருந்தது?",fbs:"{e} நிகழ்வுக்கு மதிப்பிடவும்",r1:"திருப்தி இல்லை",r2:"மேம்படுத்தலாம்",r3:"நன்று",r4:"மிக நன்று",r5:"அருமை",t1:"விரைவான தேடல்",t2:"சிறந்த படங்கள்",t3:"எளிதானது",t4:"உயர் தரம்",fbp1:"கருத்து (விருப்பம்)",fbp2:"எதை மேம்படுத்தலாம்?",fbsend:"கருத்து அனுப்பு",fbskip:"பிறகு",ty1:"நன்றி! {e} நிகழ்வை ரசித்ததில் மகிழ்ச்சி.",ty2:"உங்கள் கருத்துக்கு நன்றி.",fbcp:"நிகழ்வுக்கு குழுவை அணுகுங்கள்.",fbdone:"என் படங்களுக்கு திரும்பு",wait:"படங்களை தேடுகிறோம்."};
+let L="en";try{if(localStorage.getItem('pc_guest_lang')==='ta')L='ta'}catch{}
 const $=id=>document.getElementById(id);
-const T=(k,v={})=>(I[L][k]||I.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
+const T=(k,v={})=>(I[L]?.[k]||I.en[k]||k).replace(/\{(\w+)\}/g,(_,x)=>v[x]??"");
 
 /* ============ state ============ */
 let stream=null,selfie=null,photos=[],sel=new Set(),fav=new Set(),selMode=false,downloaded=false,cur=0,busy=false,hT=null,hI=0,pct=null;
-let fnSel="",FN_COUNTS={},FN_TOTAL=0,demoAll=[];
+let fnSel="",FN_COUNTS={},FN_TOTAL=0,demoAll=[],matchedTotal=0,nextOffset=null,downloadPlan=null;const GUEST_PAGE=48;
+const asPhoto=x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||'',size:Number(x.size)||0});
+function pageState(r){matchedTotal=r.matchedTotal??r.photos?.length??0;nextOffset=r.nextOffset??null;}
 
 /* ============ helpers ============ */
 function show(s){document.body.dataset.s=s;document.querySelectorAll(".scr").forEach(e=>e.classList.toggle("on",e.id==="s_"+s));$("s_"+s).scrollTop=0;$("bar").classList.toggle("on",s==="res"&&photos.length>0);if(s!=="cam")stopCam()}
@@ -411,33 +421,36 @@ if(c.instagram)B.push(`<a class="gb" target="_blank" rel="noopener" href="${/^ht
 if(c.website)B.push(`<a class="gb" target="_blank" rel="noopener" href="${esc(c.website)}">${T("web")}</a>`);
 if(!c.name&&!B.length)return "";
 return `<h3>${T("ct")}</h3>${c.name?`<div class="nm">${esc(c.name)}</div>`:""}<p>${T("thx",{e:EVENT.name})}</p><div class="cb">${B.join("")}</div>`}
-function upd(){const n=sel.size;$("found").textContent=T("found",{n:photos.length});$("selB").textContent=selMode?T("done"):T("sel");
- $("dS").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dS",{n}))}</span>`:esc(T("dS",{n}));$("dS").disabled=!n||busy;
- $("dA").disabled=busy;$("dA").innerHTML=busy&&pct==null?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dA"))}</span>`:esc(pct!=null?T("prep",{p:pct}):T("dA"));
- $("lbD").disabled=busy;$("lbD").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dl"))}</span>`:esc(T("dl"));
+function upd(){if(document.body.dataset.s==="res")$("bar").classList.toggle("on",photos.length>0);const n=sel.size;$("found").textContent=T("found",{n:LIVE?matchedTotal:photos.length});$("selB").textContent=selMode?T("done"):T("sel");
+ $("dS").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dS",{n}))}</span>`:esc(T("dS",{n}));$("dS").disabled=!n||busy||fnBusy||!!downloadPlan;
+ $("dA").disabled=busy||fnBusy;$("dA").innerHTML=busy&&pct==null?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dA"))}</span>`:esc(pct!=null?T("prep",{p:pct}):downloadPlan?T("nextDl"):T("dA"));
+ $("guestQuality").hidden=!LIVE;$("guestQuality").disabled=busy||!!downloadPlan||EVENT.downloadQuality==="compressed";if(EVENT.downloadQuality==="compressed")$("guestQuality").value="compressed";$("guestMoreWrap").hidden=!LIVE||nextOffset===null;$("guestMore").disabled=busy||fnBusy||!!downloadPlan;$("guestPageCount").textContent=T("loaded",{n:photos.length,total:matchedTotal});$("guestBatch").hidden=!downloadPlan;$("guestBatchCancel").disabled=busy;if(downloadPlan)$("guestBatchText").textContent=T("batch",{n:downloadPlan.done,total:downloadPlan.done+downloadPlan.batches.length});
+ $("lbD").disabled=busy||!!downloadPlan;$("lbD").innerHTML=busy?`<span class="bf-spin" aria-hidden="true"></span><span>${esc(T("dl"))}</span>`:esc(T("dl"));
  $("lbF").textContent=fav.has(cur)?T("fav"):T("unfav");$("lbN").textContent=photos.length?(cur+1)+" / "+photos.length:""}
-function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | PicCatchy");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
+Object.assign(I.en,{qualityOriginal:"Original",qualitySmall:"Smaller JPEG"});Object.assign(I.ta,{qualityOriginal:"அசல் படம்",qualitySmall:"சிறிய JPEG"});
+function apply(){document.documentElement.lang=L;document.querySelectorAll("[data-aria-i]").forEach(el=>el.setAttribute("aria-label",T(el.dataset.ariaI)));document.querySelectorAll("[data-i]").forEach(e=>e.textContent=T(e.dataset.i));$("ev").textContent=EVENT.name;if(!$("ev_picker"))$("dt").textContent=EVENT.date;if(LIVE&&EVENT.name)document.title=EVENT.name+" — Find Your Photos"+(EVENT.whiteLabel?(EVENT.studioName?" | "+EVENT.studioName:""):" | PicCatchy");const ft=document.querySelector(".foot [data-i='foot']");if(ft)ft.hidden=!!EVENT.whiteLabel;const ch=contactHTML();$("c1").innerHTML=$("c2").innerHTML=ch;$("c1").hidden=$("c2").hidden=!ch;updHint();upd();if(window.fbTxt)fbTxt()}
 function wmLabel(){return "© "+(CONTACT.name||EVENT.studioName||EVENT.name||"PicCatchy")}
-function grid(){const g=$("grid");const old=new Map([...g.children].map(b=>[b.dataset.i+":"+b.dataset.url,b]));const nodes=[];photos.forEach((p,i)=>{const mark=EVENT.watermark?wmLabel():"";const existing=old.get(i+":"+p.url);const b=existing&&existing.dataset.mark===mark&&existing.firstElementChild?.tagName==="IMG"?existing:document.createElement("button");const loaded=b.classList.contains("ld");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"")+(loaded?" ld":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;if(!b.firstChild){b.dataset.url=p.url;b.dataset.mark=mark;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="${i<2?"eager":"lazy"}" fetchpriority="${i<2?"high":"auto"}" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;im.onload=()=>b.classList.add("ld");im.src=p.url;}b.firstChild.alt=T("big")+" "+(i+1);nodes.push(b)});if(g.children.length!==nodes.length||nodes.some((b,i)=>g.children[i]!==b))g.replaceChildren(...nodes);$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false;renderFnTabs()}
+function grid(){const g=$("grid");const old=new Map([...g.children].map(b=>[b.dataset.i+":"+b.dataset.url,b]));const nodes=[];photos.forEach((p,i)=>{const mark=EVENT.watermark&&!LIVE?wmLabel():"";const existing=old.get(i+":"+p.url);const b=existing&&existing.dataset.mark===mark&&existing.firstElementChild?.tagName==="IMG"?existing:document.createElement("button");const loaded=b.classList.contains("ld"),failed=b.classList.contains("failed");b.className="ph"+(sel.has(i)?" sel":"")+(fav.has(i)?" fv":"")+(p.isNew?" nw":"")+(loaded?" ld":"")+(failed?" failed":"");if(p.h)b.style.aspectRatio="600/"+p.h;b.dataset.i=i;if(!b.firstChild){b.dataset.url=p.url;b.dataset.mark=mark;b.innerHTML=`<img alt="${T("big")} ${i+1}" loading="${i<2?"eager":"lazy"}" fetchpriority="${i<2?"high":"auto"}" decoding="async"><span class="k">✓</span><span class="hr">♥</span>${EVENT.watermark&&!LIVE?`<span class="wm-mark">${esc(wmLabel())}</span>`:""}`;const im=b.firstChild;let failures=0;const retry=()=>{b.classList.remove("failed");b.removeAttribute("title");im.src=p.url+(p.url.includes("?")?"&":"?")+"_retry="+Date.now()};b._retry=()=>{failures=0;retry()};im.onload=()=>{b.classList.add("ld");b.classList.remove("failed");b.removeAttribute("title")};im.onerror=()=>{if(++failures<=2){setTimeout(()=>{if(b.isConnected)retry()},failures*1200)}else{b.classList.add("failed");b.title=T("imageRetry")}};im.src=p.url;}b.firstChild.alt=T("big")+" "+(i+1);if(selMode)b.setAttribute("aria-pressed",String(sel.has(i)));else b.removeAttribute("aria-pressed");nodes.push(b)});if(g.children.length!==nodes.length||nodes.some((b,i)=>g.children[i]!==b))g.replaceChildren(...nodes);$("none").hidden=photos.length>0;$("selB").hidden=!photos.length;$("rst").hidden=false;renderFnTabs()}
 function fnList(){return (EVENT.fns||[]).filter(Boolean)}
 function fnCount(f){return LIVE?+(FN_COUNTS[f]||0):demoAll.filter(p=>p.fn===f).length}
-function renderFnTabs(){const bar=$("fnbar"),fs=fnList();if(!bar)return;if(!fs.length||(!LIVE&&!demoAll.length)||(LIVE&&!FN_TOTAL&&!photos.length)){bar.hidden=true;bar.innerHTML="";return}const total=LIVE?FN_TOTAL:demoAll.length;bar.hidden=false;bar.innerHTML=[{k:"",l:T("allfn"),n:total}].concat(fs.map(f=>({k:f,l:f,n:fnCount(f)}))).map(it=>`<button type="button" class="fnbtn${fnSel===it.k?" on":""}" data-fn="${esc(it.k)}">${esc(it.l)}<span class="fnc">${it.n}</span></button>`).join("")}
+function renderFnTabs(){const bar=$("fnbar"),fs=fnList();if(!bar)return;if(!fs.length||(!LIVE&&!demoAll.length)||(LIVE&&!FN_TOTAL&&!photos.length)){bar.hidden=true;bar.innerHTML="";return}const total=LIVE?FN_TOTAL:demoAll.length;bar.hidden=false;bar.innerHTML=[{k:"",l:T("allfn"),n:total}].concat(fs.map(f=>({k:f,l:f,n:fnCount(f)}))).map(it=>`<button type="button" class="fnbtn${fnSel===it.k?" on":""}" aria-pressed="${fnSel===it.k}" data-fn="${esc(it.k)}">${esc(it.l)}<span class="fnc">${it.n}</span></button>`).join("")}
 function applyFn(){if(!LIVE){photos=fnSel?demoAll.filter(p=>p.fn===fnSel):demoAll.slice();sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd()}}
 let fnRequest=0,fnBusy=false;
 async function setFn(fn){
  if(fn===fnSel&&!fnBusy)return;
  if(!LIVE){fnSel=fn;applyFn();return}
- if(!DESC||busy)return;
+ if(!DESC||busy||downloadPlan)return;
  const request=++fnRequest,descriptor=DESC;
  fnBusy=true;
  try{
-  const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:descriptor,fn});
+ const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:descriptor,fn,pageSize:GUEST_PAGE});
   if(request!==fnRequest||descriptor!==DESC||document.body.dataset.s!=="res")return;
-  fnSel=r.fn||"";lastRev=r.rev??lastRev;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total??0;photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||""}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();
+  fnSel=r.fn||"";lastRev=r.rev??lastRev;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total??0;photos=(r.photos||[]).map(asPhoto);pageState(r);sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();
  }catch(e){if(request===fnRequest)toast(e.code&&I.en[e.code]?T(e.code):e.status===429?T("slow"):e.message||T("err2"))}
- finally{if(request===fnRequest)fnBusy=false}
+ finally{if(request===fnRequest){fnBusy=false;upd()}}
 }
-function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",sel.has(i));e.classList.toggle("fv",fav.has(i))}}
+async function loadMore(){if(nextOffset===null||fnBusy||busy||downloadPlan||!TICKET)return;const request=++fnRequest,k=TICKET,t=TOKEN;fnBusy=true;upd();try{const r=await gapi('POST','/api/e/'+t+'/page',{k,offset:nextOffset,pageSize:GUEST_PAGE});if(request!==fnRequest||k!==TICKET||t!==TOKEN||document.body.dataset.s!=='res')return;const seen=new Set(photos.map(p=>p.id));photos.push(...(r.photos||[]).filter(p=>!seen.has(p.id)).map(asPhoto));pageState(r);grid();}catch(e){toast(e.message||T('err2'))}finally{if(request===fnRequest){fnBusy=false;upd()}}}
+function mark(i){const e=$("grid").children[i];if(e){e.classList.toggle("sel",sel.has(i));e.classList.toggle("fv",fav.has(i));if(selMode)e.setAttribute("aria-pressed",String(sel.has(i)));else e.removeAttribute("aria-pressed")}}
 
 /* ============ camera ============ */
 let cameraRequest=0;
@@ -459,17 +472,17 @@ function scan(src){let cv=null;if(src&&src.tagName==="CANVAS"){cv=src;src=cv.toD
  setTimeout(()=>{l[2].className="ok"},3700); // DEMO timings, not real progress
  setTimeout(()=>{selfie=null;$("sImg").removeAttribute("src");/* TODO: connect API; selfie must never leave device unprocessed */
   photos=Array.from({length:DEMO_MATCHES},(_,i)=>{const p=mk(i);p.fn=(EVENT.fns&&EVENT.fns.length)?EVENT.fns[i%EVENT.fns.length]:"";return p});demoAll=photos.slice();sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti()},4200)}
-function pickFile(f){if(!f)return;if(!/^image\//.test(f.type)||f.size>15e6){toast(T("err"));return}const r=new FileReader();r.onload=()=>scan(r.result);r.readAsDataURL(f)}
+function pickFile(f){if(!f)return;if(!/^image\//.test(f.type)||f.size>15e6){toast(T("err"));return}const r=new FileReader();r.onload=()=>scan(r.result);r.onerror=()=>toast(T("err2"));r.readAsDataURL(f)}
 
 /* ============ downloads ============ */
-async function dl(ids){if(!ids.length||busy)return;busy=true;
- try{if(LIVE){await liveDl(ids)}else if(ids.length===1)save(new Blob([photos[ids[0]].svg],{type:"image/svg+xml"}),fn(ids[0]));
+async function dl(ids,all=false){if((!ids.length&&!downloadPlan)||busy||fnBusy)return;busy=true;upd();
+ try{if(LIVE){if(!await liveDl(ids,all))return;}else if(ids.length===1)save(new Blob([photos[ids[0]].svg],{type:"image/svg+xml"}),fn(ids[0]));
  else{const e=new TextEncoder(),fs=[];for(let k=0;k<ids.length;k++){fs.push({n:fn(ids[k]),d:e.encode(photos[ids[k]].svg)});pct=Math.round((k+1)/ids.length*100);upd();await new Promise(r=>setTimeout(r,60))}save(zip(fs),"PicCatchy_photos.zip")}
  downloaded=true;document.body.classList.add("dl");toast(T("saved"));setTimeout(()=>{if(!fbDone()&&!fbAsked){fbAsked=true;openFb()}},1500)}catch(er){toast(er.message||T("err2"))}finally{busy=false;pct=null;upd()}}
 
 /* ============ lightbox ============ */
 function openLb(i){cur=i;showLb();$("lb").classList.add("on");history.pushState({v:"lb",d:2},"")}
-function showLb(){$("lbImg").src=photos[cur].view||photos[cur].full||photos[cur].url;$("lbImg").alt=T("big")+" "+(cur+1);$("lbi").classList.remove("z");$("lbi").classList.toggle("wm",!!EVENT.watermark);$("lbi").dataset.wm=EVENT.watermark?wmLabel():"";upd()}
+function showLb(){const image=$("lbImg"),url=photos[cur].view||photos[cur].full||photos[cur].url;let retries=0;image.onerror=()=>{if(retries++<2)setTimeout(()=>{if($("lb").classList.contains("on")&&photos[cur]&&(photos[cur].view||photos[cur].full||photos[cur].url)===url)image.src=url+(url.includes("?")?"&":"?")+"_retry="+Date.now()},1200);else toast(T("imageRetry"))};image.src=url;$("lbImg").alt=T("big")+" "+(cur+1);$("lbi").classList.remove("z");$("lbi").classList.toggle("wm",!!EVENT.watermark&&!LIVE);$("lbi").dataset.wm=EVENT.watermark&&!LIVE?wmLabel():"";upd()}
 function step(d){cur=(cur+d+photos.length)%photos.length;showLb()}
 function closeLb(){if(history.state&&history.state.v==="lb")history.back();else $("lb").classList.remove("on")}
 
@@ -481,13 +494,14 @@ $("file").onchange=e=>{pickFile(e.target.files[0]);e.target.value=""};
 $("cb").onclick=()=>go("home");$("shut").onclick=capture;
 
 if($("openFbBtn"))$("openFbBtn").onclick=()=>openFb();
-$("selB").onclick=()=>{selMode=!selMode;$("s_res").classList.toggle("sm",selMode);if(!selMode){sel.clear();grid()}upd()};
-$("rst").onclick=()=>{clearInterval(liveT);DESC=null;photos=[];demoAll=[];fnSel="";FN_COUNTS={};FN_TOTAL=0;sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");$("grid").innerHTML="";go("home");upd()}; // keeps contact card once downloaded
+$("selB").onclick=()=>{selMode=!selMode;$("s_res").classList.toggle("sm",selMode);if(!selMode)sel.clear();grid();upd()};
+$("rst").onclick=()=>{if(busy)return;clearInterval(liveT);fnRequest++;fnBusy=false;DESC=null;TICKET="";downloadPlan=null;matchedTotal=0;nextOffset=null;photos=[];demoAll=[];fnSel="";FN_COUNTS={};FN_TOTAL=0;sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");$("grid").innerHTML="";go("home");upd()}; // keeps contact card once downloaded
 if($("fnbar"))$("fnbar").onclick=e=>{const b=e.target.closest("[data-fn]");if(!b)return;setFn(b.dataset.fn||"")};
 $("retry").onclick=()=>go("home");
-$("grid").onclick=e=>{const b=e.target.closest(".ph");if(!b)return;const i=+b.dataset.i;if(selMode){sel.has(i)?sel.delete(i):sel.add(i);mark(i);upd()}else openLb(i)};
+$("grid").onclick=e=>{const b=e.target.closest(".ph");if(!b)return;if(b.classList.contains("failed")){b._retry?.();return}const i=+b.dataset.i;if(selMode){sel.has(i)?sel.delete(i):sel.add(i);mark(i);upd()}else openLb(i)};
 $("dS").onclick=()=>dl([...sel].sort((a,b)=>a-b));
-$("dA").onclick=()=>dl(photos.map((_,i)=>i));
+$("dA").onclick=()=>dl(photos.map((_,i)=>i),true);
+$("guestMore").onclick=loadMore;$("guestBatchCancel").onclick=()=>{downloadPlan=null;upd()};
 $("lbX").onclick=closeLb;$("pv").onclick=()=>step(-1);$("nx").onclick=()=>step(1);
 $("lbD").onclick=()=>dl([cur]);
 $("lbF").onclick=()=>{fav.has(cur)?fav.delete(cur):fav.add(cur);mark(cur);upd()};
@@ -526,22 +540,24 @@ function loadFace(){if(window.faceapi&&faceapi.nets.tinyFaceDetector.isLoaded&&f
   const b=HEALTH.models?"/models":FACE_MODELS;await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(b),faceapi.nets.faceLandmark68Net.loadFromUri(b),faceapi.nets.faceRecognitionNet.loadFromUri(b)])})().catch(e=>{FP=null;throw e}))}
 const fe=(code,msg)=>Object.assign(new Error(msg||code),{code});
 const toCv=(src,mx)=>new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const c=document.createElement("canvas"),k=Math.min(1,mx/Math.max(img.width,img.height));c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);ok(c)};img.onerror=()=>no(fe("err2"));img.src=src});
-async function faceCode(c){const run=sz=>faceapi.detectAllFaces(c,new faceapi.TinyFaceDetectorOptions({inputSize:sz,scoreThreshold:sz>224?.4:.5})).withFaceLandmarks().withFaceDescriptors();
- let r=await run(224);if(!r.length)r=await run(416);if(!r.length)throw fe("noface");
+// Pixel-based fallback works even where CanvasRenderingContext2D.filter is unsupported.
+function liftLowLightPixels(data){let sum=0,n=0;for(let i=0;i<data.length;i+=64){sum+=data[i]*.299+data[i+1]*.587+data[i+2]*.114;n++;}const mean=n?sum/n:0,gamma=mean<55?.65:mean<100?.78:.92;const lut=Array.from({length:256},(_,i)=>Math.round(255*Math.pow(i/255,gamma)));for(let i=0;i<data.length;i+=4){data[i]=lut[data[i]];data[i+1]=lut[data[i+1]];data[i+2]=lut[data[i+2]];}return mean;}
+async function faceCode(c){const run=(input,sz)=>faceapi.detectAllFaces(input,new faceapi.TinyFaceDetectorOptions({inputSize:sz,scoreThreshold:sz>224?.4:.5})).withFaceLandmarks().withFaceDescriptors();
+ let r=await run(c,224);if(!r.length)r=await run(c,416);if(!r.length){const lit=document.createElement('canvas');lit.width=c.width;lit.height=c.height;const ctx=lit.getContext('2d');ctx.drawImage(c,0,0);const pixels=ctx.getImageData(0,0,lit.width,lit.height);liftLowLightPixels(pixels.data);ctx.putImageData(pixels,0,0);r=await run(lit,416);}if(!r.length)throw fe("noface");
  const ar=x=>x.detection.box.width*x.detection.box.height,a=r.map(ar).sort((x,y)=>y-x);if(a.length>1&&a[1]>a[0]*.6)throw fe("multi");
  return Array.from(r.reduce((m,x)=>ar(x)>ar(m)?x:m).descriptor,v=>+v.toFixed(5))}
 async function scanLive(src,cv){selfie=src;$("sImg").src=src;const l=[...$("sl").children];l.forEach(x=>x.className="");l[0].className="on";mesh();go("scan");holdFlame(1);
  try{const [c]=await Promise.all([cv||toCv(src,800),loadFace().catch(()=>{throw fe("model")})]);
   const d=await faceCode(c);DESC=d;l[0].className="ok";l[1].className="ok";l[2].className="on";
-  const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d});l[2].className="ok";
-  selfie=null;$("sImg").removeAttribute("src");lastRev=r.rev||0;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total||0;fnSel=r.fn||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||""}));sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti();clearInterval(liveT);liveT=setInterval(liveRefresh,10000+Math.floor(Math.random()*5000))}
+  const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d,pageSize:GUEST_PAGE});l[2].className="ok";
+  selfie=null;$("sImg").removeAttribute("src");lastRev=r.rev||0;TICKET=r.k||"";FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total||0;fnSel=r.fn||"";photos=(r.photos||[]).map(asPhoto);pageState(r);downloadPlan=null;$("guestConnection").hidden=true;sel.clear();fav.clear();selMode=false;$("s_res").classList.remove("sm");grid();upd();go("res");if(photos.length)confetti();clearInterval(liveT);liveT=setInterval(liveRefresh,10000+Math.floor(Math.random()*5000))}
  catch(er){selfie=null;$("sImg").removeAttribute("src");go("home");toast(er.code&&I.en[er.code]?T(er.code):er.status===429?T("slow"):er.message||T("err2"))}
  finally{holdFlame(-1)}}
-async function liveRefresh(){if(liveBusy||fnBusy||busy||$("lb").classList.contains("on")||document.hidden||document.body.dataset.s!=="res"||!DESC)return;liveBusy=true;const request=fnRequest,descriptor=DESC;
- try{const v=await gapi("GET","/api/e/"+TOKEN+"/rev",undefined,{silent:true});if(v.rev===lastRev||request!==fnRequest||descriptor!==DESC)return;const r=await gapi("POST","/api/e/"+TOKEN+"/match",{d:descriptor,fn:fnSel},{silent:true});if(request!==fnRequest||descriptor!==DESC||busy||$("lb").classList.contains("on")||document.body.dataset.s!=="res")return;lastRev=r.rev??v.rev;FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total??0;
+async function liveRefresh(){if(liveBusy||fnBusy||busy||downloadPlan||$("lb").classList.contains("on")||document.hidden||document.body.dataset.s!=="res"||!DESC)return;liveBusy=true;const request=fnRequest,descriptor=DESC,t=TOKEN;
+ try{const v=await gapi("GET","/api/e/"+t+"/rev",undefined,{silent:true});$("guestConnection").hidden=true;if(v.rev===lastRev||request!==fnRequest||descriptor!==DESC||t!==TOKEN)return;const r=await gapi("POST","/api/e/"+t+"/match",{d:descriptor,fn:fnSel,pageSize:Math.min(300,Math.max(GUEST_PAGE,photos.length))},{silent:true});let rows=r.photos||[],offset=r.nextOffset;while(offset!=null&&rows.length<photos.length&&request===fnRequest){const page=await gapi('POST','/api/e/'+t+'/page',{k:r.k,offset,pageSize:GUEST_PAGE},{silent:true});rows.push(...page.photos);offset=page.nextOffset;}if(request!==fnRequest||descriptor!==DESC||t!==TOKEN||busy||$("lb").classList.contains("on")||document.body.dataset.s!=="res")return;lastRev=r.rev??v.rev;FN_COUNTS=r.fnCounts||{};FN_TOTAL=r.total??0;
   const oldIds=new Set(photos.map(p=>p.id)),selectedIds=new Set([...sel].map(i=>photos[i]?.id)),favoriteIds=new Set([...fav].map(i=>photos[i]?.id));
-  TICKET=r.k||"";photos=(r.photos||[]).map(x=>({id:x.id,url:x.thumb,view:x.view,full:x.full,name:x.name,fn:x.fn||"",isNew:!oldIds.has(x.id)}));sel.clear();fav.clear();photos.forEach((p,i)=>{if(selectedIds.has(p.id))sel.add(i);if(favoriteIds.has(p.id))fav.add(i)});const added=photos.filter(p=>p.isNew).length;grid();upd();if(added){toast(T("newp",{n:added}));confetti()}}
- catch(e){/* try again next time */}finally{liveBusy=false}}
+  TICKET=r.k||"";photos=rows.map(x=>({...asPhoto(x),isNew:!oldIds.has(x.id)}));pageState({...r,nextOffset:offset});sel.clear();fav.clear();photos.forEach((p,i)=>{if(selectedIds.has(p.id))sel.add(i);if(favoriteIds.has(p.id))fav.add(i)});const added=photos.filter(p=>p.isNew).length;grid();upd();if(added){toast(T("newp",{n:added}));confetti()}}
+ catch(e){if(t===TOKEN&&descriptor===DESC){if([404,410].includes(e.status)){clearInterval(liveT);DESC=null;TICKET="";photos=[];matchedTotal=0;nextOffset=null;downloadPlan=null;go('home');bootLive();}else{$("guestConnection").textContent=T('reconnect');$("guestConnection").hidden=false;}}}finally{liveBusy=false}}
 async function stampWatermark(blob){
   try{
     const bm=await createImageBitmap(blob);
@@ -555,8 +571,15 @@ async function stampWatermark(blob){
     return await new Promise(ok=>cv.toBlob(b=>ok(b||blob),"image/jpeg",0.92));
   }catch(e){return blob}
 }
-async function liveDl(ids){if(ids.length===1){const p=photos[ids[0]],r=await fetch(p.full+"&dl=1");if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}throw new Error(T("err2"))}let b=await r.blob();if(EVENT.watermark)b=await stampWatermark(b);save(b,(EVENT.whiteLabel?(EVENT.studioName||"Photo").replace(/[^\w\-]/g,"_"): "PicCatchy")+"_"+(p.name||"photo"));return}
- const r=await fetch("/api/e/"+TOKEN+"/zip",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({k:TICKET,ids:ids.map(i=>photos[i].id)})});if(!r.ok){if(r.status===403){TICKET="";photos=[];go("home");throw new Error(T("exp"))}const problem=await r.json().catch(()=>null);throw new Error(problem?.error||T("err2"))}save(await r.blob(),(EVENT.whiteLabel?"Photos":"PicCatchy_photos")+".zip")}
+function downloadBatches(rows,marked){const out=[];let batch=[],bytes=0;for(const p of rows){const n=Math.max(1,p.size||25*1024*1024);if(batch.length&&(batch.length>=(marked?8:80)||bytes+n>48*1024*1024)){out.push(batch);batch=[];bytes=0;}batch.push(p);bytes+=n;}if(batch.length)out.push(batch);return out;}
+async function fetchDownload(url,options={},zipFile=false){let last;for(let i=0;i<3;i++){const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),90000);try{const r=await fetch(url,{...options,signal:ac.signal,cache:'no-store'});if(!r.ok){const problem=await r.json().catch(()=>null);throw Object.assign(new Error(problem?.error||T('err2')),{status:r.status,retryAfter:Number(r.headers.get('retry-after'))||0});}const blob=await r.blob();if(zipFile){const end=new Uint8Array(await blob.slice(-22).arrayBuffer());if(end.length!==22||end[0]!==0x50||end[1]!==0x4b||end[2]!==5||end[3]!==6)throw Error(T('incomplete'));}return blob;}catch(e){last=e;if(e.status&&![429,502,503,504].includes(e.status))throw e;}finally{clearTimeout(timer);}if(i<2)await new Promise(r=>setTimeout(r,Math.min(10,Math.max(2**i,last?.retryAfter||0))*1000));}throw last;}
+async function liveDl(ids,all){
+ if(!downloadPlan){const k=TICKET,t=TOKEN;let rows=ids.map(i=>photos[i]).filter(Boolean);if(all&&nextOffset!==null){let offset=nextOffset;while(offset!==null){const page=await gapi('POST','/api/e/'+t+'/page',{k,offset,pageSize:300});rows.push(...page.photos.map(asPhoto));offset=page.nextOffset;pct=Math.round(Math.min(.99,rows.length/Math.max(1,matchedTotal))*100);upd();}}downloadPlan={k,t,quality:EVENT.downloadQuality==="compressed"?"compressed":$("guestQuality").value,done:0,batches:downloadBatches([...new Map(rows.map(p=>[p.id,p])).values()],EVENT.watermark),all};pct=null;}
+ const job=downloadPlan;if(job.k!==TICKET||job.t!==TOKEN){downloadPlan=null;throw Error(T('exp'));}if(!job.batches.length){downloadPlan=null;return true;}
+ const prefix=EVENT.whiteLabel?(EVENT.studioName||'Photos').replace(/[^\w\-]/g,'_'):'PicCatchy';let batch=job.batches[0];
+ try{while(true){try{if(batch.length===1){const p=batch[0],blob=await fetchDownload(p.full+'&dl=1&quality='+encodeURIComponent(job.quality));const name=(EVENT.watermark||job.quality==='compressed')?String(p.name||'photo').replace(/\.[^.]+$/,'')+'.jpg':p.name||'photo';save(blob,prefix+'_'+name);}else{const blob=await fetchDownload('/api/e/'+job.t+'/zip',{method:'POST',headers:{...XH,'Content-Type':'application/json'},body:JSON.stringify({k:job.k,ids:batch.map(p=>p.id),quality:job.quality})},true);save(blob,prefix+'_photos_part_'+(job.done+1)+'.zip');}break;}catch(e){if(e.status===413&&batch.length>1){const cut=Math.ceil(batch.length/2);job.batches.splice(0,1,batch.slice(0,cut),batch.slice(cut));batch=job.batches[0];continue;}throw e;}}job.batches.shift();job.done++;if(job.batches.length){toast(T('nextReady'));return false;}downloadPlan=null;return true;}
+ catch(e){if([403,404,410].includes(e.status)){downloadPlan=null;TICKET='';DESC=null;clearInterval(liveT);photos=[];matchedTotal=0;nextOffset=null;go('home');throw Error(T('exp'));}throw e;}
+}
 const esc = s => String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function bootLive(){
   const forceDemo = new URLSearchParams(location.search).get("demo") === "1";
@@ -568,6 +591,7 @@ async function bootLive(){
     const initialToken=TOKEN;
     const initialEvent=initialToken?gapi("GET","/api/e/"+initialToken).then(value=>({value}),error=>({error})):null;
     const activeEvents=!initialToken&&STUDIO_ID?gapi("GET","/api/events/active?studio="+encodeURIComponent(STUDIO_ID)).catch(()=>({events:[]})):null;
+    $("selfie").disabled=true;$("ok").disabled=true;$("gal").disabled=true;document.body.classList.add("live");
     const hz = await gapi("GET","/api/health").catch(()=>null);
     if(!hz || hz.dbOk===false){
       document.body.classList.add("live");
@@ -576,9 +600,7 @@ async function bootLive(){
       $("closed").hidden = false;
       if(br){ br.hidden = false; br.onclick = bootLive; }
       const cl = $("closed").querySelector("p");
-      if(cl) cl.textContent = (hz && hz.dbError)
-        ? ("Database connection issue (" + hz.dbError + "). Please check DATABASE_URL on the server.")
-        : ("Unable to reach the PicCatchy server right now. Please try again shortly.");
+      if(cl) cl.textContent = "Photo service is temporarily unavailable. Please try again shortly.";
       $("selfie").disabled = true;
       $("ok").disabled = true;
       $("gal").disabled = true;
@@ -612,12 +634,11 @@ async function bootLive(){
       return;
     }
 
-    loadFace().catch(()=>{});
     const response = initialEvent ? await initialEvent : {value:await gapi("GET","/api/e/"+TOKEN)};
     if(response.error)throw response.error;
     const e=response.value;
-    LIVE = true;
-    Object.assign(EVENT,{name:e.name,date:e.date,watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||"",multi:!!e.multi,fns:Array.isArray(e.fns)?e.fns:[]});
+    LIVE = true;loadFace().catch(()=>{});
+    Object.assign(EVENT,{name:e.name,date:e.date,downloadQuality:e.downloadQuality==='compressed'?'compressed':'original',watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||"",multi:!!e.multi,fns:Array.isArray(e.fns)?e.fns:[]});
     Object.assign(CONTACT,e.contact||{});
     document.body.classList.add("live");
     $("closed").hidden = true;
@@ -630,13 +651,13 @@ async function bootLive(){
     if(window.ACTIVE_EVENTS && window.ACTIVE_EVENTS.length > 1){
       const opts = window.ACTIVE_EVENTS.map(x => `<option value="${x.token}" ${x.token===TOKEN?'selected':''}>${esc(x.name)}</option>`).join("");
       $("dt").innerHTML = `<select id="ev_picker" aria-label="Select live event">${opts}</select>`;
-      $("ev_picker").onchange = ev => { TOKEN = ev.target.value; bootLive(); };
+      $("ev_picker").onchange = ev => { clearInterval(liveT);fnRequest++;DESC=null;TICKET="";photos=[];matchedTotal=0;nextOffset=null;downloadPlan=null;LIVE=false;TOKEN = ev.target.value;go("home");bootLive(); };
     }
 
     apply();
   }
   catch(er){
-    console.error("bootLive error:", er);
+    LIVE=false;console.error("bootLive error:", er);
     $("closed").hidden=false;
     const expired=String(er.message||"").includes("retention has expired");
     if(expired){$("closed").querySelector("h3").textContent="Photo access expired";$("closed").querySelector("p").textContent="This event’s photo retention period has ended. Contact your photographer for their original photos.";}
@@ -699,7 +720,7 @@ $("fbtg").innerHTML=["fast","photos","easy","quality"].map((k,i)=>`<button class
 function fbTxt(){const x=$("fbc");if(!x)return;x.placeholder=T(fbR>=4?"fbp1":"fbp2");$("fbsub").textContent=T("fbs",{e:EVENT.name});$("rl").textContent=fbR?T("r"+fbR):""}
 function closeFbUI(){$("fbw").classList.remove("on")}
 function fbClose(){if(history.state&&history.state.v==="fb")history.back();else closeFbUI()}
-function openFb(){fbR=0;fbTags.clear();$("fbc").value="";document.querySelectorAll("#stars .st").forEach(b=>{b.classList.remove("on","pop");b.setAttribute("aria-checked","false")});document.querySelectorAll("#fbtg .tg").forEach(b=>b.classList.remove("on"));$("xt").classList.remove("on");$("fbsb").disabled=true;$("fb1").hidden=false;$("fb2").hidden=true;$("fbs").scrollTop=0;fbTxt();$("fbw").classList.add("on");setTimeout(()=>{try{$("stars").firstElementChild.focus({preventScroll:true})}catch(e){}},500)}
+function openFb(){fbR=0;fbTags.clear();$("fbc").value="";document.querySelectorAll("#stars .st").forEach(b=>{b.classList.remove("on","pop");b.setAttribute("aria-checked","false")});document.querySelectorAll("#fbtg .tg").forEach(b=>b.classList.remove("on"));$("xt").classList.remove("on");$("fbsb").disabled=true;$("fb1").hidden=false;$("fb2").hidden=true;$("fbs").scrollTop=0;fbTxt();$("fbw").classList.add("on");setTimeout(()=>{try{if($("fbw").classList.contains("on"))$("stars").firstElementChild.focus({preventScroll:true})}catch(e){}},500)}
 function setR(n){fbR=n;[...$("stars").children].forEach((b,i)=>{b.classList.remove("pop");b.classList.toggle("on",i<n);b.setAttribute("aria-checked",String(i===n-1));if(i<n){b.style.setProperty("--dl",i*55+"ms");void b.offsetWidth;b.classList.add("pop")}});$("xt").classList.add("on");$("fbsb").disabled=false;const l=$("rl");l.classList.remove("rp");void l.offsetWidth;l.classList.add("rp");fbTxt();if(n===5)confetti()}
 const igUser=x=>{x=(x||"").trim();const m=x.match(/instagram\.com\/([^/?#]+)/i);return(m?m[1]:x).replace(/^@/,"")};
 function fbContact(){const c=CONTACT,d=x=>(x||"").replace(/\D/g,""),ig=igUser(c.instagram),B=[],
@@ -727,7 +748,25 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("fbw").classList.
 /* keep the sheet above the keyboard, no gap at the bottom */
 if(window.visualViewport){const f=()=>{const v=visualViewport,r=document.documentElement.style;r.setProperty("--vh",v.height+"px");r.setProperty("--kb",(v.scale<=1.01?Math.max(0,innerHeight-v.height-v.offsetTop):0)+"px")};visualViewport.addEventListener("resize",f);visualViewport.addEventListener("scroll",f);f()}
 
-apply();bootLive();
+Object.assign(I.en,{connecting:"Connecting to event.",rate:"Rate",privacyLink:"Privacy Policy",termsLink:"Terms of Service",supportLink:"Support",cookieLink:"Cookies",capture:"Capture photo",qualityLabel:"Download image quality",previous:"Previous photo",next:"Next photo",commentLabel:"Optional comment"});
+Object.assign(I.ta,{connecting:"நிகழ்வுடன் இணைக்கிறது.",rate:"மதிப்பிடுங்கள்",privacyLink:"தனியுரிமைக் கொள்கை",termsLink:"சேவை விதிமுறைகள்",supportLink:"உதவி",cookieLink:"குக்கீகள்",capture:"புகைப்படம் எடுக்கவும்",qualityLabel:"பதிவிறக்க படத் தரம்",previous:"முந்தைய படம்",next:"அடுத்த படம்",commentLabel:"விருப்பக் கருத்து",wa:"WhatsApp",ig:"Instagram",igdm:"Instagram செய்தி",wam:"வணக்கம்! {e} நிகழ்வில் கலந்து கொண்டேன். படங்கள் மிகவும் பிடித்திருந்தன. உங்கள் சேவைகள் பற்றி மேலும் அறிய விரும்புகிறேன்."});
+let guestModal=null,guestReturnFocus=null,lastGuestScreen=document.body.dataset.s;
+function syncGuestAccessibility(){
+ const modal=$("fbw").classList.contains("on")?$("fbw"):$("lb").classList.contains("on")?$("lb"):null;
+ const screen=document.body.dataset.s||"home",changed=screen!==lastGuestScreen;
+ if(modal&&!guestModal)guestReturnFocus=document.activeElement;
+ for(const el of document.querySelectorAll(".scr")){const inactive=!!modal||el.id!=="s_"+screen;el.inert=inactive;el.setAttribute("aria-hidden",String(inactive))}
+ for(const el of [document.querySelector(".top"),$("bar")])if(el)el.inert=!!modal||(el.id==="bar"&&!el.classList.contains("on"));
+ for(const el of [$("lb"),$("fbw")]){el.inert=modal!==el;el.setAttribute("aria-hidden",String(modal!==el))}
+ if(modal&&guestModal!==modal){const target=modal===$("lb")?$("lbX"):$("stars").firstElementChild;target?.focus({preventScroll:true})}
+ else if(!modal&&guestModal){if(guestReturnFocus?.isConnected&&!guestReturnFocus.closest("[inert]"))guestReturnFocus.focus({preventScroll:true});else changedFocus(screen);guestReturnFocus=null;}
+ else if(!modal&&changed)changedFocus(screen);
+ guestModal=modal;lastGuestScreen=screen;
+}
+function changedFocus(screen){const el=$("s_"+screen)?.querySelector("h1,h2,h3")||$("s_"+screen);if(el){el.setAttribute("tabindex","-1");el.focus({preventScroll:true});}}
+document.addEventListener("keydown",e=>{if(e.key!=="Tab"||!guestModal)return;const items=[...guestModal.querySelectorAll("button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])")].filter(x=>x.getClientRects().length);if(!items.length)return;const first=items[0],last=items[items.length-1];if(!guestModal.contains(document.activeElement)||e.shiftKey&&document.activeElement===first||!e.shiftKey&&document.activeElement===last){e.preventDefault();(e.shiftKey?last:first).focus();}});
+const guestA11yObserver=new MutationObserver(syncGuestAccessibility);for(const el of [$("lb"),$("fbw"),$("bar")])guestA11yObserver.observe(el,{attributes:true,attributeFilter:["class"]});guestA11yObserver.observe(document.body,{attributes:true,attributeFilter:["data-s"]});syncGuestAccessibility();
+$("guestLang").value=L;$("guestLang").onchange=e=>{L=e.target.value==="ta"?"ta":"en";try{localStorage.setItem("pc_guest_lang",L)}catch{}if(LIVE||location.protocol==="file:"||new URLSearchParams(location.search).get("demo")==="1"){apply();grid()}else{document.documentElement.lang=L;document.querySelectorAll("[data-i]").forEach(el=>el.textContent=T(el.dataset.i));document.querySelectorAll("[data-aria-i]").forEach(el=>el.setAttribute("aria-label",T(el.dataset.ariaI)));}};apply();bootLive();
 
 function initFlame(MX){MX=MX||1;
  const cv=document.getElementById("flame");if(!cv)return;

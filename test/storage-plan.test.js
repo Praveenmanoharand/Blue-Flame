@@ -56,5 +56,21 @@ async function run(plan){
  const match=await (await req('POST','/api/e/'+ev.token+'/match',{d})).json();assert.equal(match.photos.length,2);
  const zip=await req('POST','/api/e/'+ev.token+'/zip',{k:match.k,ids:[photo.id,pre.photoId]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt16LE(archive.length-12),2);assert.ok(archive.includes(bytes)&&archive.includes(content));
  const realNow=Date.now;const active=(await (await req('GET','/api/events')).json()).events.find(x=>x.id===ev.id);let t=active.retention.expiresAt;Date.now=()=>t;try{const job=()=>f('http://app.test/api/jobs/retention',{headers:{authorization:'Bearer '+process.env.RETENTION_JOB_SECRET}});failDelete=true;let j=await job();assert.equal(j.status,200);assert.equal((await j.json()).failed,2);assert.ok(objects.has('/mock-bucket/'+photo.id));failDelete=false;t+=5*60000;j=await job();assert.equal(j.status,200);assert.equal((await j.json()).deleted,2);assert.equal(objects.has('/mock-bucket/'+photo.id),false);assert.equal(objects.has('/mock-bucket/'+pre.photoId),false);}finally{Date.now=realNow;failDelete=false;}
+ if(plan==='studio'){
+  const studioCookie=cookie,otherEvent=(await (await req('POST','/api/events',{name:'Staff direct upload'})).json()).event,upload='/api/events/'+otherEvent.id+'/photos';
+  const member=await req('POST','/api/auth/signup',{email:'staff@test.invalid',password:'staff-password-123',name:'Staff'});assert.equal(member.status,201);const uid=(await member.json()).uid,memberCookie=member.headers.get('set-cookie').split(';')[0];
+  const grant=async()=>{cookie=studioCookie;const r=await req('POST','/api/staff/invite',{eventId:otherEvent.id,memberId:uid,role:'uploader'});assert.equal(r.status,201);const g=(await r.json()).grant;cookie=memberCookie;assert.equal((await req('POST','/api/staff/'+g.id+'/accept',{})).status,200);return g;};
+  let g=await grant(),data=jpeg('staff-direct'),meta={size:data.length,hash:crypto.createHash('sha256').update(data).digest('hex'),mime:'image/jpeg',name:'staff.jpg'};
+  const presign=await req('POST',upload+'/presign',meta);assert.equal(presign.status,200);const pre=await presign.json();assert.equal(pre.direct,true);
+  await global.fetch(pre.uploadUrl,{method:'PUT',body:data});
+  const payload={...meta,photoId:pre.photoId,uploadTicket:pre.uploadTicket};
+  cookie=studioCookie;assert.equal((await req('POST',upload+'/complete',payload)).status,403,'staff ticket bound to actor');
+  assert.equal((await req('DELETE','/api/staff/'+g.id)).status,200);
+  cookie=memberCookie;assert.equal((await req('POST',upload+'/complete',payload)).status,403,'revoked member cannot finalize');
+  g=await grant();assert.equal((await req('POST',upload+'/complete',payload)).status,403,'old grant ticket cannot be reused after re-invite');const pre2=await (await req('POST',upload+'/presign',meta)).json();await global.fetch(pre2.uploadUrl,{method:'PUT',body:data});
+  const final=await req('POST',upload+'/complete',{...meta,photoId:pre2.photoId,uploadTicket:pre2.uploadTicket});assert.equal(final.status,201);const uploaded=(await final.json()).photo;
+  assert.equal((await req('GET','/api/photos/'+uploaded.id+'/file')).status,403);cookie=studioCookie;assert.deepEqual(Buffer.from(await (await req('GET','/api/photos/'+uploaded.id+'/file')).arrayBuffer()),data);
+  console.log('PASS staff direct object upload, actor-bound ticket, revocation before completion and owner-only download.');
+ }
 }
 (async()=>{await run('free');await run('pro');await run('studio');console.log('PASS free local-only storage; paid shared S3 storage; direct upload ticket, missing/corrupt object rejection, verified exact-byte retrieval.');process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});

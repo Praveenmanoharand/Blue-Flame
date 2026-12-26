@@ -1,0 +1,48 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {createTransport}=require('./offline-transport');
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'pc-team-'));
+Object.assign(process.env,{DATA_DIR:folder,ADMIN_EMAIL:'studio@test.invalid',ADMIN_PASSWORD:'studio-test-password-123',PHOTO_STORAGE:'auto'});
+for(const k of ['DATABASE_URL','VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
+fs.writeFileSync(path.join(folder,'db.json'),JSON.stringify({billing:{plan:'studio',status:'active',cycle:'monthly',currentEnd:Date.now()+86400000}}));
+let clock=Date.now();Date.now=()=>clock;
+let transport=createTransport(require('../server').handle),cookie='';
+const jpeg=tag=>Buffer.concat([Buffer.from([255,216,255,224]),Buffer.from('synthetic image fixture '+tag),Buffer.from([255,217])]);
+async function req(method,url,b,code=200,token){const r=await transport('http://test.invalid'+url,{method,headers:{cookie:token?'':cookie,'x-requested-with':'blueflame','content-type':Buffer.isBuffer(b)?'application/octet-stream':'application/json','x-filename':'fixture.jpg',...(token?{authorization:'Bearer '+token}:{})},body:b===undefined?undefined:Buffer.isBuffer(b)?b:JSON.stringify(b)});assert.equal(r.status,code,method+' '+url);if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return r.json();}
+(async()=>{
+ const owner=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});let oc=cookie;
+ assert.equal((await req('GET','/api/staff')).canInvite,true);
+ const {event}=await req('POST','/api/events',{name:'Owner private wedding'},201),p='/api/events/'+event.id;
+ const {event:e2}=await req('POST','/api/events',{name:'Not shared'},201);
+ const member=await req('POST','/api/auth/signup',{email:'member@test.invalid',name:'Member',password:'member-test-password-123'},201),mc=cookie;
+ await req('POST','/api/staff/invite',{eventId:event.id,memberId:owner.uid,role:'uploader'},403);
+ await req('POST',p+'/photos',jpeg('before'),403);
+ const other=await req('POST','/api/auth/signup',{email:'other@test.invalid',name:'Other',password:'other-test-password-123'},201),xc=cookie;
+ cookie=oc;let {grant}=await req('POST','/api/staff/invite',{eventId:event.id,memberId:member.uid,role:'observer'},201);
+ cookie=xc;await req('POST','/api/staff/'+grant.id+'/accept',{},404);assert.equal((await req('GET','/api/staff')).shared.length,0);
+ cookie=mc;assert.equal((await req('GET','/api/staff')).shared[0].active,false);await req('POST','/api/staff/'+grant.id+'/accept',{});
+ await req('POST',p+'/photos',jpeg('observer'),403);await req('GET',p+'/photos',undefined,403);
+ cookie=oc;await req('DELETE','/api/staff/'+grant.id);({grant}=await req('POST','/api/staff/invite',{eventId:event.id,memberId:member.uid,role:'uploader'},201));
+ cookie=mc;await req('POST','/api/staff/'+grant.id+'/accept',{});const {photo}=await req('POST',p+'/photos',jpeg('staff upload'),201);
+ await req('GET','/api/photos/'+photo.id+'/file',undefined,403);await req('POST','/api/photos/'+photo.id+'/faces',{faces:[]},403);await req('POST','/api/events/'+e2.id+'/photos',jpeg('wrong event'),403);
+ assert.equal((await req('GET','/api/events')).events.length,0);
+ const exp=await req('POST','/api/account/export',{});assert.equal(exp.account.id,member.uid);assert.equal(exp.events.length,0);assert.equal(exp.photos.length,0);assert.ok(!JSON.stringify(exp).includes('studio@test.invalid'));assert.ok(!JSON.stringify(exp).includes('member-test-password'));
+ await req('POST','/api/account/deletion-request',{confirm:'no'},400);const del=await req('POST','/api/account/deletion-request',{confirm:'DELETE MY ACCOUNT'},202);assert.equal(del.state,'review-required');const dup=await req('POST','/api/account/deletion-request',{confirm:'DELETE MY ACCOUNT'},202);assert.equal(dup.ticketId,del.ticketId);assert.equal((await req('GET','/api/auth/me')).uid,member.uid);
+ assert.equal((await req('GET','/api/account/deletion-request')).request.ticketId,del.ticketId);cookie=xc;await req('POST','/api/account/deletion-request/cancel',{ticketId:del.ticketId},404);assert.equal((await req('GET','/api/account/deletion-request')).request,null);cookie=mc;await req('POST','/api/account/deletion-request/cancel',{ticketId:del.ticketId});assert.equal((await req('GET','/api/account/deletion-request')).request.cancelled,true);await req('GET','/api/ingest/status?eventId='+event.id,undefined,404);cookie=oc;assert.equal((await req('GET','/api/ingest/status?eventId='+event.id)).total,1);assert.equal((await req('GET','/api/ingest/status?eventId='+e2.id)).total,0);assert.equal((await req('GET',p+'/photos')).photos.length,1);const ownerExp=await req('POST','/api/account/export',{});assert.equal(ownerExp.photos.length,1);assert.ok(!JSON.stringify(ownerExp).includes(event.token));assert.ok(!JSON.stringify(ownerExp).includes('studio-test-password'));
+ const {token}=await req('POST','/api/auth/tokens',{label:'Test uploader'},201);
+ await req('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:true,queued:2},403);
+ await req('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:true,queued:2},200,token);
+ assert.equal((await req('GET','/api/auth/tokens')).tokens[0].heartbeat.state,'online');
+ const old=oc;await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});const second=cookie;await req('POST','/api/auth/logout-all',{confirm:'wrong'},400);await req('POST','/api/auth/logout-all',{confirm:'SIGN OUT ALL DEVICES'});cookie=old;await req('GET','/api/events',undefined,401);cookie=second;await req('GET','/api/events',undefined,401);await req('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:true,queued:2},200,token);await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});oc=cookie;assert.equal((await req('GET','/api/auth/tokens')).tokens.length,1);
+ await req('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:false,queued:1},200,token);
+ assert.equal((await req('GET','/api/auth/tokens')).tokens[0].heartbeat.state,'folder-unavailable');
+ clock+=211000;assert.equal((await req('GET','/api/auth/tokens')).tokens[0].heartbeat.state,'unreachable');
+ await req('DELETE','/api/staff/'+grant.id);cookie=mc;await req('POST',p+'/photos',jpeg('revoked'),403);
+ // A restored local fixture simulates a plan downgrade, not a production operation.
+ cookie=oc;({grant}=await req('POST','/api/staff/invite',{eventId:event.id,memberId:member.uid,role:'uploader'},201));cookie=mc;await req('POST','/api/staff/'+grant.id+'/accept',{});
+ const disk=JSON.parse(fs.readFileSync(path.join(folder,'db.json'),'utf8'));const u=disk.users.find(u=>u.id===owner.uid);u.billing={plan:'free',status:'expired',currentEnd:0};delete u.planOverride;fs.writeFileSync(path.join(folder,'db.json'),JSON.stringify(disk));
+ delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);cookie=mc;
+ await req('POST',p+'/photos',jpeg('downgraded'),403);
+ console.log('PASS staff invite/accept/observer/uploader/revoke/downgrade and tenant isolation, own-data export, deletion request idempotency, uploader heartbeat online/missing/stale.');
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});

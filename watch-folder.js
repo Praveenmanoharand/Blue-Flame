@@ -119,6 +119,14 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
   if (!state.initialized && !opt.backfill) for (const f of folders.filter(f=>!f.replay)) for (const fp of walk(f.dir)) { try { state.baseline[keyOf(fp,fs.statSync(fp))]=1; } catch(e) {} }
   state.initialized=true; saveState();
   log(opt.backfill ? 'Backfill on: photos already in the folders will be uploaded too.' : 'Waiting for NEW photos...');
+  let heartbeatBusy=false;
+  async function heartbeat(){
+    if(heartbeatBusy)return;heartbeatBusy=true;
+    try{const foldersOk=folders.every(f=>{try{return fs.statSync(f.dir).isDirectory()&&(fs.accessSync(f.dir,fs.constants.R_OK),true)}catch{return false}});
+      await api('POST','/api/ingest/heartbeat',{eventId:ev.id,foldersOk,queued:Math.min(10000,queue.length+active)});
+    }catch(e){if(![404,405].includes(e.status))log('Uploader status unavailable: '+e.message);}finally{heartbeatBusy=false;}
+  }
+  heartbeat();setInterval(heartbeat,60000);
   setInterval(() => { scan().then(pump).catch(e => log('Scan error: ' + e.message)); }, 1000);
   setInterval(() => log(`Status: ${up} uploaded, ${dup} duplicates, ${fail} failed, ${queue.length + active} waiting`), 60000);
   const stop = () => { saveState(); log(`Stopped. ${up} uploaded.`); process.exit(0); };

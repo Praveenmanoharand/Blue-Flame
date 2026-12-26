@@ -183,10 +183,11 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     const upRes = await fetch(`${B}/api/events/${ev1.id}/photos`, {
       method: 'POST',
       headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': 'DSC001.jpg' }),
-      body: jpeg('p1')
+      body: await require('sharp')({create:{width:320,height:240,channels:3,background:'#dadada'}}).jpeg().toBuffer()
     });
     assert.equal(upRes.status, 201);
     const photo1 = (await upRes.json()).photo;
+    const source=Buffer.from(await (await fetch(B+'/api/photos/'+photo1.id+'/file',{headers:H()})).arrayBuffer());
     await fetch(`${B}/api/proof/${ev1.proofing.token}/select`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'vowlens' },
@@ -236,7 +237,7 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
 
 
     // Pro features now unlock, while Studio-only features remain gated!
-    assert.equal((await J('POST', '/api/events', { name: 'Pro Event 2' })).r.status, 201);
+    const large=await J('POST', '/api/events', { name: 'Pro Event 2' });assert.equal(large.r.status,201);
     assert.equal((await J('POST', '/api/auth/tokens', { label: 'Cam 2' })).r.status, 201);
     assert.equal((await J('POST', '/api/auth/tokens', { label: 'Cam 3' })).r.status, 403); // Max 2 on Pro
 
@@ -244,12 +245,48 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     const pubGuestPro = (await J('GET', `/api/e/${ev1.token}`)).j;
     assert.equal(pubGuestPro.watermark, true);
     assert.equal(pubGuestPro.whiteLabel, false);
+    const descriptor=Array.from({length:128},(_,i)=>Math.sin(i)*.25);
+    assert.equal((await J('POST','/api/photos/'+photo1.id+'/faces',{faces:[{d:descriptor}]})).r.status,200);
+    const match=(await J('POST','/api/e/'+ev1.token+'/match',{d:descriptor,pageSize:1})).j;
+    assert.equal(match.matchedTotal,1);
+    const direct=await fetch(B+match.photos[0].full+'&dl=1');
+    assert.equal(direct.status,200);const marked=Buffer.from(await direct.arrayBuffer());
+    assert.notDeepEqual(marked,source);assert.equal((await require('sharp')(marked).metadata()).width,320);
+    const z=await fetch(B+'/api/e/'+ev1.token+'/zip',{method:'POST',headers:H({'Content-Type':'application/json'}),body:JSON.stringify({k:match.k,ids:[photo1.id]})});
+    assert.equal(z.status,200);const zip=Buffer.from(await z.arrayBuffer()),start=30+zip.readUInt16LE(26)+zip.readUInt16LE(28),central=zip.readUInt32LE(zip.length-6);
+    assert.equal(zip.readUInt32LE(zip.length-22),0x06054b50);
+    assert.notDeepEqual(zip.subarray(start,start+zip.readUInt32LE(central+24)),source);
+    assert.equal((await require('sharp')(zip.subarray(start,start+zip.readUInt32LE(central+24))).metadata()).width,320);
+    const backup=await fetch(B+'/api/events/'+ev1.id+'/backup',{method:'POST',headers:H({'Content-Type':'application/json'}),body:JSON.stringify({ids:[photo1.id]})});
+    assert.equal(backup.status,200);const bz=Buffer.from(await backup.arrayBuffer());assert.deepEqual(bz.subarray(30+bz.readUInt16LE(26)+bz.readUInt16LE(28),30+bz.readUInt16LE(26)+bz.readUInt16LE(28)+source.length),source);
+    const usage=await J('GET','/api/storage/usage');assert.equal(usage.j.originalBytes,source.length);assert.equal(usage.j.photos,1);
+    cookie=other.r.headers.get('set-cookie').split(';')[0];assert.equal((await J('POST','/api/events/'+ev1.id+'/backup',{ids:[photo1.id]})).r.status,404);assert.equal((await J('GET','/api/storage/usage')).j.originalBytes,0);cookie=ownerCookie;
+    console.log('  ok  Required watermark baked into direct and ZIP JPEGs; original studio backup and cross-tenant denial');
     assert.equal(pubGuestPro.contact.whatsapp, '+919999988888');
 
     const proExp = await J('GET', `/api/events/${ev1.id}/proofing/export`);
     assert.equal(proExp.j.lightroomLocked, false);
     assert.match(proExp.j.lightroomQuery, /DSC001/);
     assert.equal((await J('GET', `/api/events/${ev1.id}/proofing/zip`)).r.status, 200);
+    // Use a paid fixture so the Free photo entitlement remains unchanged.
+    const largeId=large.j.event.id,largeToken=large.j.event.token;
+    await J('PATCH','/api/events/'+largeId,{status:'Live'});
+    const largeIds=[];
+    for(let i=0;i<305;i++){
+      const response=await fetch(B+'/api/events/'+largeId+'/photos',{method:'POST',headers:H({'Content-Type':'application/octet-stream','X-Filename':'pagination-'+i+'.jpg'}),body:jpeg('pagination-'+i)});
+      assert.equal(response.status,201);const {photo}=await response.json();largeIds.push(photo.id);
+      assert.equal((await J('POST','/api/photos/'+photo.id+'/faces',{faces:[{d:descriptor}]})).r.status,200);
+    }
+    const first=(await J('POST','/api/e/'+largeToken+'/match',{d:descriptor,pageSize:48})).j;
+    assert.equal(first.matchedTotal,305);assert.equal(first.photos.length,48);
+    const seen=first.photos.map(p=>p.id);let offset=first.nextOffset;
+    while(offset!==null){const result=await J('POST','/api/e/'+largeToken+'/page',{k:first.k,offset,pageSize:48});assert.equal(result.r.status,200);seen.push(...result.j.photos.map(p=>p.id));offset=result.j.nextOffset;}
+    assert.equal(new Set(seen).size,305);assert.deepEqual(new Set(seen),new Set(largeIds));
+    assert.equal((await J('POST','/api/e/'+ev1.token+'/page',{k:first.k,offset:0})).r.status,403);
+    await J('PATCH','/api/photos/'+largeIds[304],{priv:true});
+    const after=(await J('POST','/api/e/'+largeToken+'/page',{k:first.k,offset:300,pageSize:48})).j;
+    assert.ok(!after.photos.some(p=>p.id===largeIds[304]));
+    console.log('  ok  305 matching photos paginated with no truncation; wrong-event ticket and newly private photo rejected');
 
     // Studio gates must still reject on Pro!
     assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '5678' })).r.status, 403);

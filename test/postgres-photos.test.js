@@ -5,13 +5,14 @@ const folder=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-photos-'));
 Object.assign(process.env,{DATA_DIR:folder,DATABASE_URL:'postgres://mock.invalid/test',PHOTO_STORAGE:'postgres',ADMIN_EMAIL:'pgphoto@test.io',ADMIN_PASSWORD:'photo-password-123',SESSION_SECRET:'test-session-secret-for-pg-photos',RETENTION_JOB_SECRET:'pg-retention-test-secret'});
 for(const k of ['VERCEL','APP_MODE','S3_BUCKET'])delete process.env[k];
 // Test real pgkv logic with an isolated fake SQL backend, no production database.
-let warningBytes=null,rows=new Map(),ts=0,commits=0,presenceCalls=0,blobReads=0;const counts=new Map(),usage=new Map();
+let failBlobKey=null,blockDuringRead=null,warningBytes=null,rows=new Map(),ts=0,commits=0,presenceCalls=0,blobReads=0,ticketReadCalls=0;const counts=new Map(),usage=new Map();
 const authLimits=new Map();
 class Pool {
  on(){} async end(){}
  async query(sql,args=[]){return this.execute(rows,sql,args)}
  async execute(target,sql,args){
-  if(sql.startsWith('insert into vl_auth_limits')){const [k,at,win,max]=args,old=authLimits.get(k);const row=old&&old.expires>at?{hits:Math.min(old.hits+1,max+1),expires:old.expires}:{hits:1,expires:at+win};authLimits.set(k,row);return {rows:[row]};}
+  if(sql.startsWith('insert into vl_auth_limits')&&Array.isArray(args[0])){const [keys,ns,ats,max,win]=args;return {rows:keys.map((k,i)=>{const prev=authLimits.get(k),n=ns[i],at=ats[i];const row=prev&&prev.expires>at?{hits:Math.min(prev.hits+n,max+n),expires:prev.expires}:{hits:n,expires:at+win};authLimits.set(k,row);return {k,hits:row.hits,expires:row.expires};})};}
+    if(sql.startsWith('insert into vl_auth_limits')){const [k,at,win,max]=args,old=authLimits.get(k);const row=old&&old.expires>at?{hits:Math.min(old.hits+1,max+1),expires:old.expires}:{hits:1,expires:at+win};authLimits.set(k,row);return {rows:[row]};}
   if(sql.startsWith('delete from vl_auth_limits')){for(const [k,v] of authLimits)if(v.expires<=args[0])authLimits.delete(k);return {rows:[]};}
   if((sql.startsWith('create table')||sql.startsWith('create index')))return {rows:[]};
   if(sql.startsWith('insert into vl_guest_counts')){for(let i=0;i<args[0].length;i++){const [eid,searches,matches,single,zip]=args.map(a=>a[i]);const old=counts.get(eid)||{eid,searches:0,matches:0,single:0,zip:0};counts.set(eid,{eid,searches:old.searches+searches,matches:old.matches+matches,single:old.single+single,zip:old.zip+zip});}return {rows:[]};}
@@ -19,13 +20,15 @@ class Pool {
   if(sql.startsWith('select k, octet_length'))return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k,bytes:target.get('blob:'+k).v.length}))};
   if(sql.startsWith('insert into vl_uploader_usage')){usage.set(args[0],args[1]);return {rows:[]}};
   if(sql.startsWith('select tid,'))return {rows:args[0].filter(k=>usage.has(k)).map(tid=>({tid,used:usage.get(tid)}))};
-  if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
+  if(sql.includes("case when $3::boolean")&&sql.includes("where k in ('db','faces')")){return {rows:['db','faces'].map((k,i)=>{const row=target.get(k);if(!row)return null;const changed=args[2]||row.ts>args[i];return {k,ts:row.ts,v:changed?row.v:null};}).filter(Boolean)};}
+    if(sql.startsWith('select k, v from vl_kv')){ticketReadCalls++;return {rows:args[0].map(k=>{const row=target.get(k);return row?{k,v:row.v}:null;}).filter(Boolean)};}
+    if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>target.has(k)).map(k=>({k,ts:target.get(k).ts}))};
   if(sql.startsWith('select k from vl_blobs')){presenceCalls++;return {rows:args[0].filter(k=>target.has('blob:'+k)).map(k=>({k}))}};
   if(sql.startsWith('select v,'))return {rows:target.has(args[0])?[target.get(args[0])]:[]};
   if(sql.startsWith('select coalesce(sum'))return {rows:[{bytes:args[0]===''&&warningBytes!==null?warningBytes:[...target].filter(([k])=>k.startsWith('blob:')&&k!=='blob:'+args[0]).reduce((n,[,v])=>n+v.v.length,0)}]};
-  if(sql.startsWith('select v from')){if(sql.includes('vl_blobs'))blobReads++;const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
+  if(sql.startsWith('select v from')){if(sql.includes('vl_blobs')){blobReads++;if(blockDuringRead===args[0]){blockDuringRead=null;const d=JSON.parse(target.get('db').v.toString());d.photos.find(p=>p.id===args[0]).priv=true;target.set('db',{v:Buffer.from(JSON.stringify(d)),ts:++ts});}}const k=(sql.includes('vl_blobs')?'blob:':'')+args[0];return {rows:target.has(k)?[target.get(k)]:[]}}
   if(sql.startsWith('insert into vl_kv')&&Array.isArray(args[0])){args[0].forEach((k,i)=>target.set(k,{v:Buffer.from(args[1][i]),ts:++ts}));return {rows:[]};}
-  if(sql.startsWith('insert into')){const key=(sql.includes('vl_blobs')?'blob:':'')+args[0],row={v:Buffer.from(args[1]),ts:++ts};target.set(key,row);return {rows:[row]}}
+  if(sql.startsWith('insert into')){if(failBlobKey&&sql.includes('vl_blobs')){failBlobKey=null;throw Error('Injected blob write error');}const key=(sql.includes('vl_blobs')?'blob:':'')+args[0],row={v:Buffer.from(args[1]),ts:++ts};target.set(key,row);return {rows:[row]}}
   if(sql.startsWith('delete from')){target.delete((sql.includes('vl_blobs')?'blob:':'')+args[0]);return {rows:[]}}
   throw Error('Unexpected SQL: '+sql);
  }
@@ -61,6 +64,7 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  // New hosted guest instance cannot see any laptop directory or in-memory state.
  process.env.VERCEL='1';process.env.APP_MODE='guest';process.env.DATA_DIR=fs.mkdtempSync(path.join(os.tmpdir(),'bf-pg-guest-'));
  delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);cookie='';
+ assert.equal((await j('GET','/api/e/'+event.token)).downloadQuality,'original');
  const match=await j('POST',`/api/e/${event.token}/match`,{d});assert.equal(match.photos.length,1);
  for(const [url,tag] of [[match.photos[0].thumb,'thumb'],[match.photos[0].view,'preview'],[match.photos[0].full,'original']]){
   const r=await req('GET',url);assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),jpeg(tag));
@@ -68,12 +72,15 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  const before=commits,start=performance.now(),beforePresence=presenceCalls;
  const burst=await Promise.all(Array.from({length:100},()=>j('POST',`/api/e/${event.token}/match`,{d})));
  assert.ok(burst.every(m=>m.photos.length===1));assert.equal(new Set(burst.map(m=>m.k)).size,100);assert.equal(commits,before,'guest matches must not lock/rewrite the catalog');assert.equal(presenceCalls-beforePresence,1,'overlapping existence checks must batch');
- const beforeReads=blobReads;const thumbs=await Promise.all(burst.map(m=>req('GET',m.photos[0].thumb)));assert.ok(thumbs.every(r=>r.status===200));assert.equal(blobReads-beforeReads,1,'concurrent identical thumbnail reads must coalesce');
+ delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);const coldTickets=ticketReadCalls;
+ const beforeReads=blobReads;const thumbs=await Promise.all(burst.map(m=>req('GET',m.photos[0].thumb)));assert.ok(thumbs.every(r=>r.status===200));assert.equal(blobReads-beforeReads,1,'concurrent identical thumbnail reads must coalesce');assert.equal(ticketReadCalls-coldTickets,1,'cold instance must load distinct guest tickets in one batch');
  assert.equal((await shared.getGuestCounts([event.id])).get(event.id).searches,101);
  console.log('PASS 100 concurrent PostgreSQL-backed match requests on mock SQL in '+Math.round(performance.now()-start)+' ms, no catalog transactions.');
  const single=await req('GET',match.photos[0].full+'&dl=1');assert.equal(single.status,200);assert.equal((await shared.getGuestCounts([event.id])).get(event.id).single,1);
  const deny=await req('GET',`/api/e/${event.token}/p/${photo.id}?k=invalid&s=f`);assert.equal(deny.status,403);
  const zip=await req('POST',`/api/e/${event.token}/zip`,{k:match.k,ids:[photo.id]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(jpeg('original')));assert.equal((await shared.getGuestCounts([event.id])).get(event.id).zip,1);
+ blockDuringRead=photo.id;const racing=await req('GET',match.photos[0].full);assert.equal(racing.status,404,'private change during storage read must block delivery');
+ await shared.withLock(async()=>{const d=JSON.parse((await shared.get('db')).toString());d.photos.find(p=>p.id===photo.id).priv=false;await shared.set('db',Buffer.from(JSON.stringify(d)));});
  await shared.withLock(async()=>{await shared.delBlob(photo.id+'.t');});
  const fallback=await req('GET',match.photos[0].thumb);assert.equal(fallback.status,200);assert.deepEqual(Buffer.from(await fallback.arrayBuffer()),jpeg('original'));
  await shared.withLock(async()=>{await shared.delBlob(photo.id);});
@@ -94,6 +101,13 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  const tok=await j('POST','/api/auth/tokens',{label:'Camera'},201);const usedBefore=commits;
  const camera=await transport('http://test.invalid/api/events',{headers:{authorization:'Bearer '+tok.token}});assert.equal(camera.status,200);assert.equal(commits,usedBefore);assert.ok((await j('GET','/api/auth/tokens')).tokens[0].used>0);
  const list=await j('GET','/api/events');assert.deepEqual(list.events[0].stats,{searches:108,matches:106,single:4,zip:3});
+ // Compression policy must not silently return originals if a preview blob goes missing.
+ await shared.withLock(async()=>{await shared.putBlob(photo.id,jpeg('original'));await shared.delBlob(photo.id+'.w');});
+ assert.equal((await req('GET',match.photos[0].full+'&quality=compressed')).status,503);
+ assert.equal((await req('POST','/api/e/'+event.token+'/zip',{k:match.k,ids:[photo.id],quality:'compressed'})).status,503);
+ console.log('PASS compressed guest requests never fall back to original bytes on missing PostgreSQL variants.');
+ await shared.withLock(async()=>{const d=JSON.parse((await shared.get('db')).toString());d.events.find(e=>e.id===event.id).guest.downloadQuality='compressed';await shared.set('db',Buffer.from(JSON.stringify(d)));});
+ assert.equal((await j('GET','/api/e/'+event.token)).downloadQuality,'compressed');assert.equal((await req('GET',match.photos[0].full)).status,503);
  // Expiry closes an already-issued ticket; cleanup deletes all DB variants and faces, not camera backups.
  await shared.withLock(async()=>{const d=JSON.parse((await shared.get('db')).toString());const e=d.events.find(e=>e.id===event.id);e.retention.expiresAt=Date.now()-1;await shared.set('db',Buffer.from(JSON.stringify(d)));await shared.putBlob(photo.id,jpeg('original'));await shared.putBlob(photo.id+'.t',jpeg('thumb'));});
  assert.equal((await req('GET',match.photos[0].full)).status,410);
@@ -102,5 +116,16 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  assert.equal((await j('GET','/api/events')).events[0].retention.state,'purged');
  assert.equal((await j('GET','/api/stats')).faces,0);assert.equal(fs.existsSync(path.join(folder,'photos',photo.id)),true);
  console.log('PASS PostgreSQL retention purge and preserved migrated backup.');
- console.log('PASS PostgreSQL original, thumbnail, web and ZIP from separate guest server; no local file dependency; ticket checks; storage limit.');process.exit(0);
+ console.log('PASS PostgreSQL original, thumbnail, web and ZIP from separate guest server; no local file dependency; ticket checks; storage limit.');
+ // Batch camera bytes, admission backpressure, atomic quota and face writes.
+ const {event:nextEvent}=await j('POST','/api/events',{name:'Upload load fixture'},201),uploadPath='/api/events/'+nextEvent.id+'/photos';
+ const begin=performance.now(),commitBefore=commits;let todo=Array.from({length:100},(_,i)=>i),accepted=[],retries=0;
+ while(todo.length){const results=await Promise.all(todo.map(async i=>({i,response:await req('POST',uploadPath,jpeg('batch-'+i))})));todo=[];for(const {i,response} of results){if(response.status===503){todo.push(i);retries++;}else{assert.equal(response.status,201);accepted.push((await response.json()).photo);}}assert.ok(retries<1000,'bounded retry count');}
+ assert.equal(accepted.length,100);assert.equal(new Set(accepted.map(p=>p.id)).size,100);assert.ok(commits-commitBefore<30,'upload batches reduce catalog commits');console.log(JSON.stringify({verifiedUploads:accepted.length,retryResponses:retries,commits:commits-commitBefore,elapsedMs:Math.round(performance.now()-begin),fixtureBytes:'synthetic small JPEGs'}));
+ const faceBefore=commits;const faceResults=await Promise.all(accepted.map(p=>req('POST','/api/photos/'+p.id+'/faces',{faces:[{d}]})));assert.ok(faceResults.every(r=>r.status===200));assert.ok(commits-faceBefore<=5);assert.equal((await j('GET','/api/stats')).faces,100);
+ const beforeFault=commits;failBlobKey=true;const fault=await Promise.all([req('POST',uploadPath,jpeg('fault-a')),req('POST',uploadPath,jpeg('fault-b'))]);assert.ok(fault.every(r=>r.status===503));assert.equal(commits,beforeFault);assert.equal((await j('GET',uploadPath)).photos.length,100);
+ // Cache the quota total only inside a locked transaction; replacements and
+ // deletions must not overcount or bypass the cap.
+ const quotaBase=await shared.getBlobTotalBytes();await shared.withLock(async()=>{await shared.putBlobLimited('quota-a',Buffer.alloc(10),quotaBase+20);await shared.putBlobLimited('quota-b',Buffer.alloc(10),quotaBase+20);await assert.rejects(shared.putBlobLimited('quota-c',Buffer.alloc(1),quotaBase+20));await shared.putBlobLimited('quota-a',Buffer.alloc(5),quotaBase+20);await shared.putBlobLimited('quota-c',Buffer.alloc(5),quotaBase+20);await shared.delBlob('quota-b');await shared.putBlobLimited('quota-d',Buffer.alloc(10),quotaBase+20);});assert.equal(await shared.getBlobTotalBytes(),quotaBase+20);
+ console.log('PASS batched uploads, face writes, atomic rollback, quota replacements and retries.');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});

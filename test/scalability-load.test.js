@@ -6,8 +6,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
 const {performance}=require('node:perf_hooks');
 const {createTransport}=require('./offline-transport');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bf-scale-v2-'));
-const SECRET='isolated-scale-test-secret', STUDIOS=100, PHOTOS=100, GUESTS=1000;
-Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'postgres://mock.invalid/scale',PHOTO_STORAGE:'auto',VERCEL:'1',APP_MODE:'both',SESSION_SECRET:SECRET,ADMIN_EMAIL:'studio0@example.test',ADMIN_PASSWORD:'fixture-password-123',S3_BUCKET:'mock-scale',S3_ACCESS_KEY:'fixture',S3_SECRET_KEY:'fixture',S3_ENDPOINT:'https://scale.invalid',S3_REGION:'auto',PG_POOL_MAX:'8',R2_DIRECT_PREVIEWS:'0',GUEST_MATCH_IP_PER_MIN:'1500'});
+const positive=(name,fallback,min,max)=>Math.max(min,Math.min(max,Math.floor(Number(process.env[name])||fallback)));
+const SECRET='isolated-scale-test-secret',STUDIOS=positive('SCALE_STUDIOS',100,2,500),PHOTOS=positive('SCALE_PHOTOS',100,20,500),GUESTS=positive('SCALE_GUESTS',1000,2,3000);
+Object.assign(process.env,{DATA_DIR:dir,DATABASE_URL:'postgres://mock.invalid/scale',PHOTO_STORAGE:'auto',VERCEL:'1',APP_MODE:'both',SESSION_SECRET:SECRET,ADMIN_EMAIL:'studio0@example.test',ADMIN_PASSWORD:'fixture-password-123',S3_BUCKET:'mock-scale',S3_ACCESS_KEY:'fixture',S3_SECRET_KEY:'fixture',S3_ENDPOINT:'https://scale.invalid',S3_REGION:'auto',PG_POOL_MAX:'8',R2_DIRECT_PREVIEWS:'0',GUEST_MATCH_IP_PER_MIN:String(Math.min(3000,Math.max(1500,GUESTS+100))),CATALOG_BATCH_SIZE:'32',CATALOG_BATCH_WRITES:'1',GUEST_DISTRIBUTED_LIMITS:process.env.SCALE_DISTRIBUTED==='1'?'1':'0'});
 const hex=(n,len)=>n.toString(16).padStart(len,'0');
 const desc=Array.from({length:128},(_,i)=>Math.sin(i*.7)*.15);
 const catalog={secret:SECRET,users:[],events:[],photos:[],reports:[],tokens:[],connectSessions:{},settings:{},billingPerStudioV1:true};
@@ -18,7 +19,7 @@ for(let i=0;i<STUDIOS;i++){
   catalog.events.push({id:eid,ownerId:uid,name:`Wedding ${i}`,status:'Live',token,rev:1,guest:{name:`Wedding ${i}`,strictness:'balanced',contact:{}},stats:{searches:0,matches:0,single:0,zip:0},proofing:{token:'proof_'+eid}});
   for(let j=0;j<PHOTOS;j++){
     const id='p_'+hex(i*PHOTOS+j+1,16);
-    catalog.photos.push({id,eid,ownerId:uid,name:id+'.jpg',mime:'image/jpeg',size:2e6,storage:'s3',faces:2,t:j!==99,w:j!==99,priv:j===0,blocked:j===1,created:Date.now()});
+    catalog.photos.push({id,eid,ownerId:uid,name:id+'.jpg',mime:'image/jpeg',size:2e6,storage:'s3',faces:2,t:j!==PHOTOS-1,w:j!==PHOTOS-1,priv:j===0,blocked:j===1,created:Date.now()});
     for(let n=0;n<2;n++){
       faces.write(id,offset,32);faces.write(eid,offset+32,16);
       for(let k=0;k<128;k++)faces.writeFloatLE(j<10&&n===0?desc[k]:.7+desc[k],offset+48+k*4);
@@ -41,9 +42,12 @@ class Pool{
   async execute(sql,args=[],writes=null){
     queries++;await delay(3);
     const view=k=>writes?.get(k)||rows.get(k);
+    if(sql.startsWith('insert into vl_auth_limits')&&Array.isArray(args[0])){const [keys,ns,ats,max,win]=args;return {rows:keys.map((k,i)=>{const prev=authLimits.get(k),n=ns[i],at=ats[i];const row=prev&&prev.expires>at?{hits:Math.min(prev.hits+n,max+n),expires:prev.expires}:{hits:n,expires:at+win};authLimits.set(k,row);return {k,hits:row.hits,expires:row.expires};})};}
     if(sql.startsWith('insert into vl_auth_limits')){const [k,at,win,max]=args,old=authLimits.get(k);const row=old&&old.expires>at?{hits:Math.min(old.hits+1,max+1),expires:old.expires}:{hits:1,expires:at+win};authLimits.set(k,row);return {rows:[row]};}
   if(sql.startsWith('delete from vl_auth_limits')){for(const [k,v] of authLimits)if(v.expires<=args[0])authLimits.delete(k);return {rows:[]};}
   if((sql.startsWith('create table')||sql.startsWith('create index')))return {rows:[]};
+    if(sql.includes("case when $3::boolean")&&sql.includes("where k in ('db','faces')")){return {rows:['db','faces'].map((k,i)=>{const row=view(k);if(!row)return null;const changed=args[2]||row.ts>args[i];if(changed&&k==='db')catalogReads++;if(changed&&k==='faces')faceReads++;return {k,ts:row.ts,v:changed?row.v:null};}).filter(Boolean)};}
+    if(sql.startsWith('select k, v from vl_kv'))return {rows:args[0].map(k=>{const row=view(k);return row?{k,v:row.v}:null;}).filter(Boolean)};
     if(sql.startsWith('select k,'))return {rows:args[0].filter(k=>view(k)).map(k=>({k,ts:view(k).ts}))};
     if(sql.startsWith('select v,')){if(args[0]==='db')catalogReads++;if(args[0]==='faces')faceReads++;return {rows:view(args[0])?[view(args[0])]:[]};}
     if(sql.startsWith('select v from'))return {rows:view(args[0])?[view(args[0])]:[]};
@@ -78,21 +82,21 @@ async function timed(f,durations){const t=performance.now(),out=await f();durati
   assert.ok(matches.every(m=>m.photos.length===8));assert.equal(new Set(matches.map(m=>m.k)).size,GUESTS);
   admins.forEach((a,i)=>assert.deepEqual(a.events.map(e=>e.id),[catalog.events[i].id]));
   assert.equal(commits,0,'read/guest work must not lock the catalog');
-  report('1000 guest face searches, shared IP, mixed with 100 authenticated studio reads',start,guestTimes);report('100 authenticated studio dashboard reads during guest burst',start,adminTimes);
+  report(GUESTS+' guest face searches, shared IP, mixed with '+STUDIOS+' authenticated studio reads',start,guestTimes);report(STUDIOS+' authenticated studio dashboard reads during guest burst',start,adminTimes);
   start=performance.now();let d=[];
   await Promise.all(matches.map(m=>timed(async()=>{const r=await request('GET',m.photos[0].thumb);assert.equal(r.status,200);assert.equal((await r.arrayBuffer()).byteLength,thumb.length);},d)));
-  report('1000 authenticated-by-ticket thumbnail fetches (32 KiB each, mock R2)',start,d);assert.equal(objectReads,GUESTS);
-  const pending=await json('GET','/api/ingest/pending',undefined,0);assert.deepEqual(pending.photos.map(p=>p.id),[catalog.photos[99].id]);
+  report(GUESTS+' authenticated-by-ticket thumbnail fetches (32 KiB each, mock R2)',start,d);assert.equal(objectReads,GUESTS);
+  const pending=await json('GET','/api/ingest/pending',undefined,0);assert.deepEqual(pending.photos.map(p=>p.id),[catalog.photos[PHOTOS-1].id]);
   const cross=await request('GET','/api/events/'+catalog.events[1].id+'/photos',undefined,0);assert.equal(cross.status,403);
   const other=await request('GET',matches[1].photos[0].thumb.replace(/k=[a-f0-9]+/,'k='+matches[0].k));assert.equal(other.status,403);
   assert.equal([...counts.values()].reduce((n,c)=>n+c.searches,0),GUESTS);
   start=performance.now();d=[];
   await Promise.all(Array.from({length:STUDIOS},(_,i)=>timed(()=>json('PATCH','/api/events/'+catalog.events[i].id,{name:'Updated '+i},i),d)));
-  report('100 simultaneous photographer catalog writes (serialized legacy transactions)',start,d);
-  assert.equal(commits,STUDIOS);assert.equal(faceReads,1,'unchanged face catalog should not reload during writes');
+  report(STUDIOS+' simultaneous photographer catalog writes (transaction batching)',start,d);
+  assert.ok(commits<=Math.ceil(STUDIOS/32)+2,'catalog writes should use a bounded number of batched commits');console.log(JSON.stringify({catalogCommits:commits,studioWrites:STUDIOS}));assert.equal(faceReads,1,'unchanged face catalog should not reload during writes');
   const saved=JSON.parse(rows.get('db').v.toString());assert.ok(saved.events.every((e,i)=>e.name==='Updated '+i));
   process.env.R2_DIRECT_PREVIEWS='1';const direct=await request('GET',matches[0].photos[0].thumb);assert.equal(direct.status,302);const signed=new URL(direct.headers.get('location'));assert.equal(signed.origin,'https://scale.invalid');assert.equal(signed.searchParams.get('X-Amz-Expires'),'60');
   await json('PATCH','/api/photos/'+matches[0].photos[0].id,{priv:true},0);const hidden=await request('GET',matches[0].photos[0].thumb);assert.equal(hidden.status,404);
-  console.log('PASS all 100 studios and 1,000 guests; 10,000 photos / 20,000 synthetic descriptors; no cross-tenant or cross-ticket access; unchanged face catalog loaded once; '+catalogReads+' catalog reads. Simulated dependencies, not hosted capacity.');
+  console.log('PASS all '+STUDIOS+' studios and '+GUESTS+' guests; '+(STUDIOS*PHOTOS)+' photos / '+(STUDIOS*PHOTOS*2)+' synthetic descriptors; no cross-tenant or cross-ticket access; unchanged face catalog loaded once before writes; '+catalogReads+' catalog reads. Simulated dependencies, not hosted capacity.');
   process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
