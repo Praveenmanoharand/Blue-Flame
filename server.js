@@ -539,6 +539,11 @@ const jbody = async (req, max = 2e6) => {
   catch (e) { throw new HE(400, 'bad json'); }
 };
 const clean = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+// Attribute escaping alone cannot make javascript: or data: links safe.
+function contactWebsite(value){
+  const raw=clean(value,120);if(!raw)return '';
+  try{const candidate=/^[a-z][a-z0-9+.-]*:/i.test(raw)?raw:'https://'+raw;const url=new URL(candidate);if(!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password||url.href.length>160)return '';return url.href;}catch{return '';}
+}
 const ip = req => (process.env.TRUST_PROXY==='1' || IS_VERCEL) ? (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || '0.0.0.0') : ((req.socket && req.socket.remoteAddress) || '0.0.0.0');
 const GUEST_MATCH_IP_PER_MIN=Math.max(400,Math.min(3000,Math.floor(Number(process.env.GUEST_MATCH_IP_PER_MIN)||400)));
 const RL=new Map();let lastRlSweep=0;
@@ -1421,6 +1426,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     if (!ent.features.socialContactCard && (clean(ct.whatsapp, 120) || clean(ct.instagram, 120) || clean(ct.website, 120))) {
       throw planErr('WhatsApp, Instagram & website guest contact cards require the Pro or Studio plan.', 'pro', ent.plan);
     }
+    if(ct.website!==undefined&&clean(ct.website,120)&&!contactWebsite(ct.website))throw new HE(400,'Website must be a valid HTTP or HTTPS URL');
     const g = target.guest;
     if (ev.name !== undefined) g.name = clean(ev.name, 80);
     if (ev.date !== undefined) g.date = clean(ev.date, 30);
@@ -1428,7 +1434,7 @@ route('PUT', '/api/events/:id/guest', { auth: 1, adminOnly: 1 }, async c => {
     if (['strict', 'balanced', 'lenient'].includes(ev.strictness)) g.strictness = ev.strictness;
     if (ev.watermark !== undefined) g.watermark = !!ev.watermark;
     if (ev.whiteLabel !== undefined) g.whiteLabel = !!ev.whiteLabel;
-    for (const k of ['name', 'phone', 'whatsapp', 'email', 'instagram', 'website']) if (ct[k] !== undefined) g.contact[k] = clean(ct[k], 120);
+    for (const k of ['name', 'phone', 'whatsapp', 'email', 'instagram', 'website']) if (ct[k] !== undefined) g.contact[k] = k==='website'?contactWebsite(ct[k]):clean(ct[k], 120);
     return target;
   });
   send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
@@ -1901,14 +1907,38 @@ async function markedPhoto(p,key,label,maxDimension=0){
   if(activeWatermarks>=2)throw new HE(503,'Photo processing is busy; please retry shortly');activeWatermarks++;
   try{const input=await photoBytes(p,key);try{const buf=await photoWatermark.render(input,label,{maxDimension});if(cacheKey&&buf.length<=WM_CACHE_BYTES){while(wmPreviewCache.size&&(wmCachedBytes+buf.length>WM_CACHE_BYTES||wmPreviewCache.size>=96)){const k=wmPreviewCache.keys().next().value;wmCachedBytes-=wmPreviewCache.get(k).buf.length;wmPreviewCache.delete(k);}if(!wmPreviewCache.has(cacheKey)){wmPreviewCache.set(cacheKey,{buf,until:now()+30000});wmCachedBytes+=buf.length;}}return buf;}catch{throw new HE(422,'This photo could not be prepared with its required watermark');}}finally{activeWatermarks--;}
 }
+// A gallery preview must never silently send a multi-megabyte original.
+const previewFlight=singleFlight(128);let activePreviewRenders=0;
+async function guestPreviewBytes(p,k){
+  const key=p.id+':'+k;
+  return previewFlight(key,async()=>{
+    if(activePreviewRenders>=3)throw new HE(503,'Photo preview is busy; retry shortly');
+    activePreviewRenders++;
+    try{
+      const source=k==='thumb'&&p.w?p.id+'.w':p.id;
+      const input=await photoBytes(p,source);
+      try{return await require('sharp')(input,{limitInputPixels:65_000_000,failOn:'error'}).autoOrient().resize({width:k==='thumb'?480:1600,height:k==='thumb'?480:1600,fit:'inside',withoutEnlargement:true}).jpeg({quality:k==='thumb'?76:82}).toBuffer();}
+      catch{throw new HE(422,'Photo preview could not be prepared');}
+    }finally{activePreviewRenders--;}
+  });
+}
+async function sendGuestPreview(c,p,k,guard,remaining){
+  const buf=await guestPreviewBytes(p,k);
+  await guard();assertRetentionOpen(getEv(p.eid));
+  const latest=getPh(p.id);if(!latest||latest.eid!==p.eid||latest.priv||latest.blocked)throw new HE(404,'photo not available');
+  const expires=getEv(p.eid).retention?.expiresAt,ttl=Math.max(0,Math.min(60,remaining,expires?Math.floor((expires-now())/1000):60));
+  c.res.writeHead(200,{'Content-Type':'image/jpeg','Content-Length':buf.length,'Cache-Control':c.s?.scope==='all'?'private, no-store':'private, max-age='+ttl,...SEC});
+  return c.res.end(buf);
+}
 const jpegName=name=>String(name||'photo').replace(/\.[^.]+$/,'')+'.jpg';
-async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{}) {
+async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{},guestPreview=false) {
   if (!p) throw new HE(404, 'no such photo');
   const ev=getEv(p.eid);assertRetentionOpen(ev);
   const remaining=ev.retention?.expiresAt?Math.max(0,Math.floor((ev.retention.expiresAt-now())/1000)):300;
   let f = p.id, mt = p.mime;
   if (k === 'thumb' && p.t) { f += '.t'; mt = 'image/jpeg'; }
   else if ((k === 'web' || (k === 'file' && quality === 'compressed')) && p.w) { f += '.w'; mt = 'image/jpeg'; }
+  if(guestPreview&&!mark&&f===p.id)return sendGuestPreview(c,p,k,guard,remaining);
   if(quality==='compressed'&&k!=='file'&&f===p.id){if(p.w){f+='.w';mt='image/jpeg';}else if(p.t){f+='.t';mt='image/jpeg';}else if(!mark)throw new HE(503,'Compressed preview is still processing; retry shortly');}
   const fp = path.join(PH, f);
   if(mark){
@@ -1927,6 +1957,7 @@ async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{}) {
     fs.createReadStream(fp).pipe(c.res);
     return;
   }
+  if(guestPreview&&p.storage==='local'&&fs.existsSync(path.join(PH,p.id)))return sendGuestPreview(c,p,k,guard,remaining);
   if(p.storage==='local' && !PG_PHOTOS)throw new HE(404,'Photo is stored on the photographer’s laptop and unavailable on this server');
   if (s3Store && p.storage!=='postgres' && p.storage!=='local') {
     if (IS_VERCEL && remaining>=1 && (k === 'file' || dl || (p.storage==='s3' && process.env.R2_DIRECT_PREVIEWS==='1'))) {
@@ -1949,6 +1980,7 @@ async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{}) {
   }
   if (kvStore) {
     let buf = await kvStore.getBlob(f).catch(err => { if(PG_PHOTOS||p.storage==='postgres') throw new HE(503,'PostgreSQL photo storage is unavailable'); return null; });
+    if(!buf&&guestPreview)return sendGuestPreview(c,p,k,guard,remaining);
     if(!buf && f!==p.id && quality!=='compressed' && (PG_PHOTOS||p.storage==='postgres')) {buf=await kvStore.getBlob(p.id);h['Content-Type']=p.mime;}
     if (buf) {
       await guard();assertRetentionOpen(getEv(p.eid));
@@ -1958,6 +1990,7 @@ async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{}) {
       return;
     }
   }
+  if(guestPreview)return sendGuestPreview(c,p,k,guard,remaining);
   if(quality==='compressed')throw new HE(503,'Compressed photo bytes are not available; retry shortly');
   throw new HE(404, 'Photo bytes are unavailable. Ask the photographer to sync or re-upload this photo.');
 }
@@ -2634,7 +2667,7 @@ route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
   const e = guestEv(c);
   const ent = getPlanEnt(e.ownerId);
   const rawCt = (e.guest && e.guest.contact) || {};
-  const contact = ent.features.socialContactCard ? rawCt : { name: rawCt.name || '', phone: rawCt.phone || '', email: rawCt.email || '', whatsapp: '', instagram: '', website: '' };
+  const contact = ent.features.socialContactCard ? {...rawCt,website:contactWebsite(rawCt.website)} : { name: rawCt.name || '', phone: rawCt.phone || '', email: rawCt.email || '', whatsapp: '', instagram: '', website: '' };
   const ownerU = getUser((e.ownerId || ''));
   const ownerSettings = ownerU ? ownerU.settings : {};
   send(c.res, 200, {
@@ -2741,14 +2774,14 @@ route('GET', '/api/e/:t/p/:pid', { guestOnly: 1 }, async c => {
   const p = getPh(c.p.pid);
   if (!p || p.eid !== e.id || p.priv || p.blocked) throw new HE(404, 'photo not available');
   const sz = c.q.get('s'), full = sz === 'f', dl = full && c.q.get('dl') === '1', quality=e.guest.downloadQuality==='compressed'||c.q.get('quality')==='compressed'?'compressed':'original';
-  if(quality==='compressed'&&!(sz==='t'?(p.t||p.w):sz==='w'||!full?(p.t||p.w):p.w)&&!guestWatermark(e))throw new HE(503,'Compressed photo is still processing; retry shortly');
+  if(quality==='compressed'&&full&&!p.w&&!guestWatermark(e))throw new HE(503,'Compressed photo is still processing; retry shortly');
   if (dl) {
     await recordGuestCounts(c, { single: 1 });
     broadcastFlow({ type: 'downloaded', eid: e.id, kind: 'single', photo: p.name, message: `Guest downloaded ${p.name}` });
   }
   const mark=guestWatermark(e);
   const guard=async()=>{await refreshGuestPolicy();const current=guestEv(c),latest=getPh(p.id);if(current.id!==e.id||!latest||latest.eid!==e.id||latest.priv||latest.blocked)throw new HE(404,'Photo is no longer available');if(guestWatermark(current)!==mark||(current.guest.downloadQuality==='compressed'||c.q.get('quality')==='compressed'?'compressed':'original')!==quality)throw new HE(409,'Download settings changed; refresh and retry');};
-  await servePhoto(c, p, full ? 'file' : sz === 'w' ? 'web' : 'thumb', 'PicCatchy_' + p.name, dl, quality,mark,guard);
+  await servePhoto(c, p, full ? 'file' : sz === 'w' ? 'web' : 'thumb', 'PicCatchy_' + p.name, dl, quality,mark,guard,!full);
 });
 
 route('POST', '/api/e/:t/report', { guestOnly: 1 }, async c => {
@@ -3127,7 +3160,7 @@ function resolveStaticFile(pn) {
     return adminHtml;
   }
   if(p==='/super-admin'||p==='/super-admin/'||p==='/super-admin.html')return APP_MODE==='guest'?null:'super-admin.html';
-  if(/^\/super-admin\.(css|js)$/.test(p))return APP_MODE==='guest'?null:p.slice(1);
+  if(/^\/(?:super-admin\.(?:css|js)|super-admin-premium\.css|super-admin-fx\.js)$/.test(p))return APP_MODE==='guest'?null:p.slice(1);
   if (p === '/admin' || p === '/blueflame-admin' || p === '/blueflame-admin.html' || p === '/vowlens-admin' || p === '/vowlens-admin.html') {
     if (APP_MODE === 'guest') return null;
     return adminHtml;
@@ -3202,6 +3235,7 @@ function serveStatic(req, res, pn) {
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
   if (ext === '.html') h['Content-Security-Policy'] = CSP;
+  if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}
   if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
   const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')).digest('hex').slice(0,12) : '';
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
@@ -3230,7 +3264,7 @@ async function handle(req, res, overrideUrl) {
     u = new URL((__p.startsWith('/') ? __p : '/' + __p) + (qs ? '?' + qs : ''), 'http://x');
   }
   const pn = u.pathname;
-  if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
+  if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js|-premium\.css|-fx\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
   apiRequestPressure(now(),true);
   // Reject untrusted scheduler requests before opening a database connection.

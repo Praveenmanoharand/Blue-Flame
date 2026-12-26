@@ -5,12 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="Private PicCatchy owner control center">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#080a13">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#232827">
   <title>PicCatchy | Owner Control Center</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/super-admin.css">
   <link rel="stylesheet" href="/super-admin-premium.css">
   <script defer src="/super-admin.js"></script>
+  <script defer src="/super-admin-fx.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -28,7 +30,7 @@
         <p class="gate-intro">A private command center for the health and growth of PicCatchy.</p>
         <div class="gate-trust"><span><i aria-hidden="true">✓</i> Owner-only access</span><span><i aria-hidden="true">✓</i> Two-step protection</span></div>
         <p id="gate-status" role="status" aria-live="polite">Checking owner access configuration.</p>
-        <button id="google" class="primary google-button" disabled><span class="google-g" aria-hidden="true">G</span><span>Continue with Google</span><span class="button-arrow" aria-hidden="true">→</span></button>
+        <button id="google" class="primary google-button" disabled><span class="google-g" aria-hidden="true">G</span><span id="google-label">Continue with Google</span><span class="button-arrow" aria-hidden="true">→</span></button>
         <form id="mfa" hidden>
           <label for="code">Authenticator code</label>
           <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required placeholder="000000">
@@ -55,9 +57,9 @@
     </aside>
     <div class="scrim" id="scrim" hidden></div>
     <main id="main" class="workspace">
-      <header class="top"><div class="bread"><button id="menu" class="icon-btn mobile-only" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><span class="menu-glyph" aria-hidden="true"><i></i><i></i><i></i></span></button><span>Control Center</span><span class="slash">/</span><strong id="breadcrumb">Overview</strong></div><div class="top-actions"><span class="session" id="session-clock" aria-live="off">Session protected</span><button id="refresh" class="icon-btn refresh-btn" aria-label="Refresh dashboard"><span aria-hidden="true">↻</span></button><span class="avatar" aria-label="Owner">BF</span></div></header>
+      <header class="top"><div class="bread"><button id="menu" class="icon-btn mobile-only" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar"><span class="menu-glyph" aria-hidden="true"><i></i><i></i><i></i></span></button><span>Control Center</span><span class="slash">/</span><strong id="breadcrumb">Overview</strong></div><div class="top-actions"><span class="session" id="session-clock" aria-live="off">Session protected</span><button id="refresh" class="icon-btn refresh-btn" aria-label="Refresh dashboard"><span aria-hidden="true">↻</span></button><span class="avatar" aria-label="Owner">PC</span></div></header>
       <div id="notice" class="notice" role="status" hidden></div>
-      <div class="page-head"><div><p class="eyebrow" id="page-label">PLATFORM INTELLIGENCE</p><h1 id="page-title" tabindex="-1">Overview</h1><p id="page-desc" class="muted">Business activity and operational health, in one place.</p></div><div class="page-actions"><label class="visually-hidden" for="range">Date range</label><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span id="updated" class="updated">Not loaded</span></div></div>
+      <div class="page-head"><div><p class="eyebrow" id="page-label">PLATFORM INTELLIGENCE</p><h1 id="page-title" tabindex="-1">Overview</h1><p id="page-desc" class="muted">Business activity and operational health, in one place.</p></div><div class="page-actions"><label id="range-label" class="visually-hidden" for="range">Date range</label><select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select><span id="updated" class="updated">Not loaded</span></div></div>
       <section id="view" aria-live="polite"><div class="loading">Loading your control center.</div></section>
       <footer>PicCatchy Owner Console <span>·</span> Private aggregate reporting <span> · </span><a class="pc-credit-link" href="https://my-portfolio-nine-tau-72.vercel.app/" target="_blank" rel="noopener noreferrer">Built by Praveen</a></footer>
     </main>
