@@ -4,11 +4,11 @@ body{background:#c9cacc;padding:14px}.ambient{display:none}
 button{position:relative;overflow:hidden}.ripple{position:absolute;border-radius:50%;background:#9aa30055;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
 .brand-mark{background:var(--lime);box-shadow:none;border-radius:50%}.brand-mark svg{width:28px;fill:var(--ink)}.brand-mark circle{fill:var(--lime)}
 #app{background:var(--dark);border-radius:36px;padding:12px;box-shadow:0 30px 70px #0004;min-height:calc(100vh - 28px)}
-.sidebar{position:static;width:auto;flex-direction:row;align-items:center;gap:16px;background:none;border:0;padding:6px 8px 14px;overflow:visible;color:#fff}
-.sidebar .brand{padding:0;font-size:21px}.sidebar nav{display:flex;flex-wrap:wrap;gap:7px;flex:1;justify-content:center}.nav-group{display:none}
-.nav-btn{background:#dfded6;color:var(--ink);border-radius:99px;padding:9px 15px;min-height:42px;font-weight:600;transition:transform .2s,background .2s}
-.nav-btn:hover{background:#fff;color:var(--ink);transform:translateY(-2px)}.nav-btn.active{background:var(--lime);box-shadow:none;color:var(--ink)}
-.side-bottom{margin:0;padding:0}.secure-label{display:none}
+.sidebar{position:static;width:auto;flex-direction:column;align-items:stretch;gap:16px;background:none;border:0;padding:14px 12px 10px;overflow:auto;color:#fff}
+.sidebar .brand{padding:4px 6px 12px;font-size:21px;flex:none}.sidebar nav{display:grid;gap:5px;flex:0 0 auto;justify-content:stretch}.nav-group{display:block;color:#a9ada5;font-size:10px;letter-spacing:1.3px;padding:12px 12px 3px}
+.nav-btn{width:100%;background:transparent;color:#e3e4dd;border-radius:14px;padding:10px 12px;min-height:42px;font-weight:600;transition:transform .2s,background .2s}
+.nav-btn:hover{background:#3c423d;color:#fff;transform:translateX(2px)}.nav-btn.active{background:var(--lime);box-shadow:none;color:var(--ink)}
+.side-bottom{margin:auto 0 0;padding:12px 0 0;flex:none}.secure-label{display:none}
 .workspace{margin:0;max-width:none;background:var(--bg);border-radius:28px;padding:0 28px 14px}
 .top{border-color:var(--line)}.bread strong{font-size:16px}.slash{color:var(--muted)}
 .avatar{background:var(--dark);color:var(--lime);border:0}
@@ -43,7 +43,9 @@ footer{color:var(--muted)}
 .visual-core{width:90px;height:90px;border-radius:50%;background:var(--lime);display:grid;place-items:center;animation:float 4s ease-in-out infinite}.visual-core svg{width:54px;fill:var(--ink)}.visual-core circle{fill:var(--lime)}
 .visual-label,.visual-note{position:absolute;background:#fff;border-radius:99px;padding:10px 16px;display:flex;gap:10px;align-items:center;font-size:12px}.visual-label{top:18px}.visual-note{bottom:18px}.visual-note small{display:block}
 @keyframes rip{to{transform:scale(2.6);opacity:0}}@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes spinin{from{transform:rotate(-120deg) scale(.8);opacity:0}}
-@media(max-width:1100px){.sidebar{flex-wrap:wrap}.sidebar nav{order:3;flex-basis:100%}.side-bottom{margin-left:auto}}
+@media(min-width:761px){#app{display:grid;grid-template-columns:clamp(214px,19vw,258px) minmax(0,1fr);gap:12px;align-items:start}.sidebar{position:sticky;top:26px;height:calc(100dvh - 52px);min-height:0;scrollbar-width:thin;scrollbar-color:#72776e transparent}.workspace{min-width:0;min-height:calc(100dvh - 52px)}.sidebar .nav-btn:focus-visible,.sidebar #logout:focus-visible{outline:2px solid var(--lime)!important;outline-offset:2px}.sidebar .nav-btn.active:hover{background:var(--lime);color:var(--ink)}}
+@media(min-width:761px) and (max-width:1200px){.workspace{padding-inline:18px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1fr)}.value{font-size:clamp(28px,3.4vw,40px)}}
+@media(min-width:761px) and (max-width:950px){.equal{grid-template-columns:minmax(0,1fr)}.page-head{align-items:flex-start;flex-direction:column}.top{flex-wrap:wrap}}
 @media(max-width:760px){body{padding:6px}#app{border-radius:24px;padding:6px}.sidebar{position:fixed;flex-direction:column;flex-wrap:nowrap;align-items:stretch;background:var(--dark);padding:20px 14px;overflow:auto}.sidebar nav{display:grid;order:0;flex:none}.side-bottom{margin:auto 0 0}.workspace{padding:0 12px 12px;border-radius:19px}.page-head h1{font-size:34px}.value{font-size:30px}.gate-card{grid-template-columns:1fr;border-width:6px;padding:20px}.gate-visual{display:none}}
 
 /* Keep the new owner design responsive, readable and keyboard-accessible. */
