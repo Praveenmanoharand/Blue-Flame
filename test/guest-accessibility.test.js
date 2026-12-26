@@ -22,6 +22,14 @@ assert.match(html,/\$\("qualityRow"\)\.hidden=!LIVE;\$\("guestQuality"\)\.hidden
 assert.match(html,/--guest-dock-space",\(dock.offsetHeight\+28\)/);
 assert.match(html,/\.ph.ld:not\(\.failed\)\{min-height:0\}/);
 assert.doesNotMatch(html,/<select id="(?:guestLang|guestQuality)"[^>]*style=/);
+// Disabling Tamil heading animation must not leave the reveal at opacity zero.
+const tamilHeading=html.match(/html\[lang=ta\] h1\{([^}]*animation:none[^}]*)\}/)?.[1]||'';
+assert.match(tamilHeading,/opacity:1/);
+assert.match(tamilHeading,/transform:none/);
+assert.match(tamilHeading,/-webkit-text-fill-color:var\(--ink\)/);
+assert.match(html,/#dt:empty\{display:none\}/);
+assert.match(html,/\$\("dt"\)\.textContent=String\(EVENT.date\|\|""\)\.trim\(\)/);
+assert.ok(ctx.dict.ta.h1.trim());
 // Exercise the real accessibility controller with a small DOM model.
 let active,handler;const nodes=new Map();
 const node=(id,cls=[])=>{const classes=new Set(cls);return {id,inert:false,isConnected:true,attrs:{},classList:{contains:x=>classes.has(x),add:x=>classes.add(x),remove:x=>classes.delete(x)},setAttribute(k,v){this.attrs[k]=v},querySelector(){return null},querySelectorAll(){return this.items||[]},getClientRects(){return [1]},focus(){active=this},closest(){return this.inert?this:null},contains(x){return this.items?.includes(x)||x===this}}};

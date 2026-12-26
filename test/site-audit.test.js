@@ -15,6 +15,14 @@ const fetch=require('./offline-transport').createTransport(require('../server').
  for(const route of ['/e/private-token','/proof/private-token','/live/private-token']){const r=await fetch('http://localhost'+route);assert.match(await r.text(),/name="robots" content="noindex,nofollow"/)}
  const img=Buffer.from(await (await fetch('http://localhost/og-image.png')).arrayBuffer());assert.equal(img.readUInt32BE(16),1200);assert.equal(img.readUInt32BE(20),630);
  const catalog=await (await fetch('http://localhost/camera-compatibility')).text();assert.equal((catalog.match(/class="lg soft cam-card"/g)||[]).length,93);assert.match(catalog,/Alpha 7 V/);const zip=await fetch('http://localhost/blueflame-camera-uploader.zip');assert.equal(zip.status,200);assert.equal(zip.headers.get('content-type'),'application/zip');assert.equal(Buffer.from(await zip.arrayBuffer()).subarray(0,2).toString(),'PK');
+ const css=await (await fetch('http://localhost/site-common.css')).text();
+ assert.match(css,/\.nav\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1.25fr\)/);
+ assert.match(css,/\.nav>\.gb\{grid-column:2;grid-row:1/);
+ assert.match(css,/\.nav>\.links\{grid-column:1\/-1;grid-row:2/);
+ assert.doesNotMatch(css,/\.links a:not\(\.keep\)\{display:none/);
+ assert.match(css,/\.doc \.tbl\{table-layout:fixed;width:100%\}/);
+ const guestCookies=await (await fetch('http://localhost/guest/cookies')).text();
+ assert.match(guestCookies,/<h3>Your Selfie Is Private<\/h3>/);
  const pricing=await (await fetch('http://localhost/pricing')).text();assert.match(pricing,/14,388 billed annually/);assert.match(pricing,/38,388 billed annually/);assert.match(pricing,/mob-cta/);assert.match(pricing,/aria-invalid/);assert.match(pricing,/withBusy/);
  console.log('PASS: 13 page routes, unique metadata, absolute OG image, inline JS syntax, 404 HTTP status, private gallery noindex, pricing totals & form controls.');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
