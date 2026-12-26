@@ -699,6 +699,46 @@ body[data-r=app] .qrp-acts .gb{white-space:normal}
 @media(max-width:980px) and (max-height:460px){body[data-r=app] .ah.lg{position:relative;top:auto}body[data-r=app] .side{max-height:90dvh!important}}
 
 </style>
+<style id="nx-css">
+.nx-h{text-align:center;max-width:720px;margin:0 auto 48px}.nx-h h2{font-size:clamp(32px,5.5vw,54px);line-height:1.08;letter-spacing:-.02em}.nx-h p,.nx-c p{color:var(--ink2);line-height:1.55;margin-top:10px}
+.nx-h h2 span{display:inline-block}.nx-on .nx-h h2 span{opacity:0;transform:translateY(.7em) rotate(6deg);filter:blur(8px);transition:.8s var(--sp);transition-delay:calc(var(--i)*70ms)}.nx-on .nx-h.nxv h2 span{opacity:1;transform:none;filter:none}
+.nx-c{position:relative;background:var(--card);border-radius:28px;box-shadow:inset 0 1px 0 rgba(255,255,255,var(--hl)),0 14px 34px rgba(30,20,70,.1);color:var(--tx)}
+.nx-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:18px}.nx-grid .nx-c{grid-column:span 2;padding:24px;overflow:hidden;transform:perspective(900px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .25s,opacity .7s,translate .7s var(--sp)}
+.nx-grid .nx-face{grid-column:span 4;grid-row:span 2}.nx-grid .nx-dl{grid-column:span 6}
+.nx-c::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(260px at var(--mx,50%) var(--my,50%),rgba(138,123,230,.22),transparent 70%);opacity:0;transition:opacity .3s}.nx-c:hover::after{opacity:1}
+.nx-on .nx-grid .nx-c,.nx-on .nx-line li,.nx-on .nx-faq .nx-c,.nx-on .nx-ring,.nx-on .nx-cta{opacity:0;translate:0 46px}
+.nx-on .nx-ring,.nx-on .nx-cta,.nx-on .nx-line li,.nx-on .nx-faq .nx-c{transition:opacity .7s,translate .8s var(--sp)}
+.nx-on .nx-c.nxv,.nx-on li.nxv,.nx-on .nx-ring.nxv,.nx-on .nx-cta.nxv{opacity:1;translate:0 0}
+.nx h3{font-size:20px}.nx-v{height:130px;display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+.nx-wall{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:22px;overflow:hidden;border-radius:18px}
+.nx-wall img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;animation:nx-find 5s infinite}.nx-wall img:not(.hit){animation-name:nx-miss}
+.nx-wall::after{content:"";position:absolute;left:0;right:0;height:70px;top:-70px;background:linear-gradient(transparent,rgba(138,123,230,.55));border-bottom:2px solid var(--ac);animation:nx-scan 5s linear infinite}
+@keyframes nx-scan{60%,100%{top:100%}}@keyframes nx-find{0%,20%,95%,100%{box-shadow:0 0 0 0 transparent;scale:1}50%,85%{box-shadow:inset 0 0 0 3px var(--ac),0 0 22px var(--ac);scale:.94}}@keyframes nx-miss{0%,30%,95%,100%{opacity:1;filter:none}55%,85%{opacity:.3;filter:grayscale(1) blur(2px)}}
+.nx-beam{justify-content:space-between;position:relative;font-size:34px}.nx-beam::before{content:"";position:absolute;left:52px;right:52px;border-top:2px dashed var(--ac);opacity:.5}
+.nx-beam i{position:absolute;left:50px;width:28px;height:22px;border-radius:5px;background:var(--gd);animation:nx-fly 2.4s ease-in-out infinite;opacity:0}.nx-beam i:nth-of-type(2){animation-delay:.8s}.nx-beam i:nth-of-type(3){animation-delay:1.6s}
+@keyframes nx-fly{20%,80%{opacity:1}100%{left:calc(100% - 78px);rotate:360deg}}
+.nx-code{position:relative;display:grid;grid-template-columns:repeat(11,8px);grid-auto-rows:8px;padding:12px;border-radius:14px;background:#fff;animation:nx-bob 4s ease-in-out infinite}.nx-code b.on{background:#25241f;border-radius:2px}
+.nx-code::after{content:"";position:absolute;left:4px;right:4px;height:3px;background:#5b4dd0;box-shadow:0 0 14px 4px #8a7be6;animation:nx-laser 2.2s ease-in-out infinite alternate}@keyframes nx-laser{from{top:8px}to{top:calc(100% - 11px)}}@keyframes nx-bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+.nx-files{gap:14px;flex-wrap:wrap;height:auto;min-height:90px}.nx-files span{padding:14px 18px;border-radius:14px;background:var(--gd);color:#fff;font-size:14px;animation:nx-bob 3s ease-in-out infinite}.nx-files span:nth-child(2){animation-delay:.4s}.nx-files span:nth-child(3){animation-delay:.8s}
+.nx-line{list-style:none;position:relative;max-width:820px;margin:0 auto;padding:0}.nx-line::before,.nx-line::after{content:"";position:absolute;left:27px;top:0;bottom:0;width:3px;border-radius:3px;background:rgba(128,120,150,.25)}
+.nx-line::after{background:linear-gradient(var(--ac),#c9b8ff);box-shadow:0 0 16px var(--ac);transform-origin:top;transform:scaleY(var(--p,0))}
+.nx-line li{display:flex;gap:22px;align-items:center;margin-bottom:22px}.nx-line .nx-c{flex:1;padding:24px 28px}
+.nx-n{position:relative;z-index:1;flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;background:var(--bg);border:2px solid rgba(128,120,150,.35);transition:.4s var(--sp)}li.lit .nx-n{background:var(--gd);color:#fff;border-color:transparent;scale:1.12;box-shadow:0 0 0 8px rgba(138,123,230,.2)}
+@property --nxa{syntax:"<angle>";inherits:false;initial-value:0deg}
+.nx-ring{padding:2px;border-radius:32px;background:conic-gradient(from var(--nxa),transparent 20%,var(--ac),#c9b8ff,transparent 75%);animation:nx-spin 5s linear infinite}@keyframes nx-spin{to{--nxa:360deg}}
+.nx-prom{border-radius:30px;background:var(--bg);padding:34px clamp(20px,5vw,48px)}.nx-prom ul{list-style:none;padding:0;margin:18px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.nx-prom li{display:flex;gap:12px;line-height:1.5}.nx-prom li::before{content:"✓";flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--gd);color:#fff;transition:scale .5s var(--sp) .4s}.nx-on .nx-ring:not(.nxv) li::before{scale:0}
+.nx-occ{text-align:center;margin:64px 0 18px}.nx-mq{overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);mask:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+.nx-mq div{display:flex;width:max-content;animation:nx-run 30s linear infinite}.nx-mq.r div{animation-direction:reverse}.nx-mq span{margin-right:14px;padding:8px 0;font-size:clamp(28px,5vw,52px);font-weight:700;white-space:nowrap}.nx-mq span::after{content:"✦";color:var(--ac);font-size:.5em;margin-left:14px;vertical-align:middle}.nx-mq.r span{opacity:.4}@keyframes nx-run{to{transform:translateX(-50%)}}
+.nx-note{max-width:640px;margin:22px auto 56px;text-align:center;font-size:14px;line-height:1.6;color:var(--ink2)}.nx-faq{max-width:760px;margin:0 auto}.nx-faq .fq.open{box-shadow:0 0 0 2px var(--ac),0 14px 34px rgba(91,77,208,.22)}
+.nx-cta{position:relative;overflow:hidden;isolation:isolate;margin-top:64px;padding:84px 24px;border-radius:40px;text-align:center;color:#fff;background:#14131a}.nx-cta h2{font-size:clamp(32px,6vw,60px);line-height:1.1}.nx-cta em{background:linear-gradient(90deg,#c9b8ff,#fff,#8a7be6,#c9b8ff);background-size:300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:nx-shim 6s linear infinite}@keyframes nx-shim{to{background-position:300%}}
+.nx-cta p{opacity:.75;margin:16px 0 30px}.nx-cta a{display:inline-block;padding:19px 38px;border-radius:99px;background:#fff;color:#1f1e1a;font-weight:700;transition:translate .2s,box-shadow .3s}.nx-cta a:hover{box-shadow:0 0 0 10px rgba(255,255,255,.14),0 0 46px #8a7be6}
+.nx-cta::before,.nx-cta::after{content:"";position:absolute;z-index:-1;width:420px;height:420px;border-radius:50%;background:#5b4dd0;filter:blur(90px);top:-200px;left:-100px;animation:nx-drift 9s ease-in-out infinite alternate}.nx-cta::after{background:#8a7be6;top:auto;left:auto;bottom:-240px;right:-100px;animation-delay:-4s}@keyframes nx-drift{to{transform:translate(120px,70px) scale(1.25)}}
+.nx.off *,.nx.off *::before,.nx.off *::after{animation-play-state:paused!important}
+@media(max-width:760px){.nx-grid .nx-c{grid-column:span 6}.nx-line li{gap:14px}.nx-line .nx-c{padding:18px}}
+@media(prefers-reduced-motion:reduce){.nx *,.nx *::before,.nx *::after{animation:none!important;transition:none!important}}
+section.nx{padding-left:20px;padding-right:20px}.nx-line li{position:relative;z-index:1}
+</style>
 </head>
 <body data-r="home">
 <a class="skip-link" href="#mainContent">Skip to content</a>
@@ -738,19 +778,33 @@ body[data-r=app] .qrp-acts .gb{white-space:normal}
 <div class="col rv" style="--d:4"><figure style="--r:-5deg"><img class="sp" data-sd="vl-h1" data-w="480" data-h="640" alt=""></figure><figure class="mid" style="--r:0deg"><img class="sp" data-sd="vl-h2" data-w="560" data-h="740" alt=""><figcaption class="lg pill soft">Only your photos</figcaption></figure><figure style="--r:5deg"><img class="sp" data-sd="vl-h3" data-w="480" data-h="640" alt=""></figure></div>
 </section>
 
-<section class="s w" id="what"><div class="sh rv"><div class="chip">What we do</div><h2>Private photo delivery, built for events</h2><p>One platform for the photographer, and a calm, simple page for every guest.</p></div>
-<div class="bento" id="feat"></div></section>
+<section class="s w nx" id="what"><div class="nx-h"><h2>Private photo delivery, built for events</h2><p>One platform for the photographer, and a calm, simple page for every guest.</p></div>
+<div class="nx-grid">
+<article class="nx-c nx-face"><div class="nx-wall" aria-hidden="true" id="nxWall"></div><h3>Private face matching</h3><p>Guests find only the photos they appear in. No public gallery, ever.</p></article>
+<article class="nx-c nx-live"><div class="nx-v nx-beam" aria-hidden="true"><b>📷</b><i></i><i></i><i></i><b>☁️</b></div><h3>Live upload</h3><p>Built to bring photos in while the event is still on. Target: within minutes.</p></article>
+<article class="nx-c nx-qr"><div class="nx-v" aria-hidden="true"><div class="nx-code" id="nxQr"></div></div><h3>QR galleries</h3><p>One QR per event or per function. Revocable whenever you like.</p></article>
+<article class="nx-c nx-dl"><div class="nx-v nx-files" aria-hidden="true"><span>photo_001.jpg</span><span>photo_014.jpg</span><span>photo_027.jpg</span></div><h3>Easy downloads</h3><p>Single photos or one ZIP, in the quality you choose.</p></article>
+</div></section>
 
-<section class="s w" id="how"><div class="sh rv"><div class="chip">How we do it</div><h2>From camera to guest in four steps</h2><p>No galleries to browse, no passwords to share.</p></div>
-<div id="steps"></div></section>
+<section class="s w nx" id="how"><div class="nx-h"><h2>From camera to guest in four steps</h2><p>No galleries to browse, no passwords to share.</p></div>
+<ol class="nx-line" id="nxLine">
+<li><span class="nx-n">1</span><div class="nx-c"><h3>Create your event</h3><p>Name it, pick single or multiple function galleries, set download quality.</p></div></li>
+<li><span class="nx-n">2</span><div class="nx-c"><h3>Upload photos</h3><p>Bulk upload, or send live from a compatible camera via FTP or a watched folder.</p></div></li>
+<li><span class="nx-n">3</span><div class="nx-c"><h3>Share the QR</h3><p>Print it on a table tent or poster. Revoke it anytime.</p></div></li>
+<li><span class="nx-n">4</span><div class="nx-c"><h3>Guests find themselves</h3><p>One selfie, and each guest sees and downloads only their own photos.</p></div></li>
+</ol></section>
 
-<section class="s w" id="more"><div class="sh rv"><div class="chip">Other details</div><h2>Privacy first, honest by design</h2></div>
-<div class="two"><div class="pm rv"><div class="shield"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><i></i><i></i></div><h3>Our promise</h3><ul class="pml"><li style="--i:0">Guests see only photos they appear in, never the full gallery.</li><li style="--i:1">Selfies are used once to find matches, then discarded.</li><li style="--i:2">Face matching is probabilistic, and wrong matches can be reported.</li><li style="--i:3">Your camera originals are never deleted by PicCatchy.</li></ul></div>
-<div class="lg soft cd rv" style="--d:1;overflow:hidden"><h3 style="margin-top:0">Built for every occasion</h3><div class="mq" id="mq1"></div><div class="mq r" id="mq2"></div><p style="margin-top:20px">Live upload supports compatible JPEG folder transfer and camera FTP workflows. Check your model and connection settings in Connect Camera; physical camera compatibility varies.</p></div></div>
-<div class="fqs"><div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">Can guests browse the whole gallery?<span></span></button><div class="fqa"><div><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></div></div></div>
-<div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">Is face matching 100% accurate?<span></span></button><div class="fqa"><div><p>No. Matching is probabilistic. Guests can retry with another selfie or report a wrong match.</p></div></div></div>
-<div class="lg soft fq rv"><button type="button" class="fqb" aria-expanded="false">How does pricing work?<span></span></button><div class="fqa"><div><p>Start free with 1 live event, or upgrade anytime to Pro or Studio monthly/annual subscriptions on our Pricing page.</p></div></div></div></div>
-<div class="cta2 rv" id="cta2"><h2>Ready to deliver photos<br><em>the elegant way?</em></h2><p>Create your first event and get a private guest link in under a minute.</p><a class="shine" href="#/app/overview">Open Dashboard →</a></div></section>
+<section class="s w nx" id="more"><div class="nx-h"><h2>Privacy first, honest by design</h2></div>
+<div class="nx-ring"><div class="nx-prom"><h3>Our promise</h3><ul>
+<li>Guests see only photos they appear in, never the full gallery.</li><li>Selfies are used once to find matches, then discarded.</li><li>Face matching is probabilistic, and wrong matches can be reported.</li><li>Your camera originals are never deleted by PicCatchy.</li></ul></div></div>
+<h3 class="nx-occ">Built for every occasion</h3><div class="nx-mq" id="nxM1"></div><div class="nx-mq r" id="nxM2"></div>
+<p class="nx-note">Live upload supports compatible JPEG folder transfer and camera FTP workflows. Check your model and connection settings in Connect Camera; physical camera compatibility varies.</p>
+<div class="nx-faq">
+<div class="nx-c fq"><button type="button" class="fqb" aria-expanded="false">Can guests browse the whole gallery?<span></span></button><div class="fqa"><div><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></div></div></div>
+<div class="nx-c fq"><button type="button" class="fqb" aria-expanded="false">Is face matching 100% accurate?<span></span></button><div class="fqa"><div><p>No. Matching is probabilistic. Guests can retry with another selfie or report a wrong match.</p></div></div></div>
+<div class="nx-c fq"><button type="button" class="fqb" aria-expanded="false">How does pricing work?<span></span></button><div class="fqa"><div><p>Start free with 1 live event, or upgrade anytime to Pro or Studio monthly/annual subscriptions on our Pricing page.</p></div></div></div>
+</div>
+<div class="nx-cta" id="nxCta"><h2>Ready to deliver photos<br><em>the elegant way?</em></h2><p>Create your first event and get a private guest link in under a minute.</p><a href="#/app/overview">Open Dashboard →</a></div></section>
 
 <footer class="ftd"><div class="w"><div class="fg"><div><a class="brand" href="#/" style="padding:0;color:#f1efea"><span class="lgo"></span>PicCatchy</a><p>Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p></div>
 <div><h4>Explore</h4><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a href="#/pricing">Pricing</a><a href="/camera-compatibility">Camera compatibility</a><a href="#/" data-s="more">FAQ</a></div>
@@ -1077,17 +1131,31 @@ function createFlow(root,o){const id=++FID,app=!!o.app,RING=113.1;
  };return apiFlow}
 document.querySelectorAll("img.sp").forEach(i=>{i.src=S(i.dataset.sd,i.dataset.w,i.dataset.h);0});
 if($("heroFlow"))FL.push(createFlow($("heroFlow"),{}));
-const LM=[[34,50],[66,50],[50,68],[40,90],[60,90],[50,96],[24,66],[76,66]];
-const QRV=(()=>{let h="";for(let r=0;r<9;r++)for(let c=0;c<9;c++){const f=(r<3&&c<3)||(r<3&&c>5)||(r>5&&c<3),on=f||Math.random()>.5;h+=`<b class="${on?"":"off"}${on&&!f?" tw":""}" style="--d:${(Math.random()*2).toFixed(2)}s"></b>`}return h})();
-$("feat").innerHTML=`<div class="lg soft bc b1 rv"><div class="vz"><div class="fv"><div class="fo"><img alt="" src="${S("vl-b1",500,660)}"><i class="sw"></i></div><svg class="fr" viewBox="0 0 100 133" aria-hidden="true"><ellipse class="trk" cx="50" cy="66.5" rx="49" ry="65.5"/><ellipse class="arc" cx="50" cy="66.5" rx="49" ry="65.5" pathLength="100"/>${LM.map((q,i)=>`<circle class="lm" cx="${q[0]}" cy="${q[1]}" r="1.3" style="--d:${(i*.2).toFixed(1)}s"/>`).join("")}</svg></div></div><div><h3>Private face matching</h3><p>Guests find only the photos they appear in. No public gallery, ever.</p></div></div>
-<div class="lg soft bc b2 rv" style="--d:1"><div class="vz upv"><i></i><i></i><i></i></div><div><h3>Live upload</h3><p>Built to bring photos in while the event is still on. Target: within minutes.</p></div></div>
-<div class="lg soft bc b3 rv" style="--d:2"><div class="vz"><div class="qrv">${QRV}</div></div><div><h3>QR galleries</h3><p>One QR per event or per function. Revocable whenever you like.</p></div></div>
-<div class="lg soft bc b4 rv" style="--d:3"><div class="vz dlv"><div class="bar2"><i></i></div><div class="fl"><span style="--i:0">photo_001.jpg</span><span style="--i:1">photo_014.jpg</span><span style="--i:2">photo_027.jpg</span></div></div><div><h3>Easy downloads</h3><p>Single photos or one ZIP, in the quality you choose.</p></div></div>`;
-const ST4=[["Create your event","Name it, pick single or multiple function galleries, set download quality."],["Upload photos","Bulk upload, or send live from a compatible camera via FTP or a watched folder."],["Share the QR","Print it on a table tent or poster. Revoke it anytime."],["Guests find themselves","One selfie, and each guest sees and downloads only their own photos."]];
-$("steps").innerHTML=`<div class="tk"><div class="tkl"><i></i></div>${ST4.map((x,i)=>`<div class="tb" style="--i:${i}"><span class="num">${i+1}</span></div>`).join("")}</div><div class="how">${ST4.map((x,i)=>`<div class="lg soft st hov rv" style="--d:${i}"><span class="num n2">${i+1}</span><h3>${x[0]}</h3><p>${x[1]}</p></div>`).join("")}</div>`;
-const CH=["Wedding","Reception","Engagement","Birthday","College event","Corporate","Family function","Photoshoot"],chs=a=>a.map(c=>`<span>${c}</span>`).join("");
-$("mq1").innerHTML=`<div>${chs(CH)}${chs(CH)}</div>`;$("mq2").innerHTML=`<div>${chs([...CH].reverse())}${chs([...CH].reverse())}</div>`;
-for(let i=0;i<16;i++){const e=document.createElement("i");e.className="spk";e.style.cssText=`left:${Math.random()*100}%;animation-delay:${(Math.random()*6).toFixed(1)}s;animation-duration:${4+Math.random()*4}s`;$("cta2").appendChild(e)}
+(()=>{
+const secs=[...document.querySelectorAll(".nx")],calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+$("nxWall").innerHTML=Array.from({length:12},(_,i)=>`<img alt="" class="${[1,6,11].includes(i)?"hit":""}" src="${S(["vl-h1","vl-h2","vl-h3","vl-b1"][i%4],240,240)}">`).join("");
+$("nxQr").innerHTML=Array.from({length:121},(_,i)=>{const r=i/11|0,c=i%11,eye=(r<3&&(c<3||c>7))||(r>7&&c<3);return`<b class="${(eye?!(r%8==1&&(c==1||c==9)):(r*7+c*5+r*c)%3==0)?"on":""}"></b>`}).join("");
+const CH=["Wedding","Reception","Engagement","Birthday","College event","Corporate","Family function","Photoshoot"];
+[["nxM1",CH],["nxM2",[...CH].reverse()]].forEach(([id,a])=>{const h=a.map(c=>`<span>${c}</span>`).join("");$(id).innerHTML=`<div>${h}${h}</div>`});
+document.querySelectorAll(".nx-h h2").forEach(h=>{h.innerHTML=h.textContent.split(" ").map((w,i)=>`<span style="--i:${i}">${w}</span>`).join(" ")});
+if("IntersectionObserver" in window){
+ const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("nxv");io.unobserve(x.target)}}),{threshold:.12});
+ secs.forEach(s=>s.classList.add("nx-on"));
+ document.querySelectorAll(".nx-h,.nx-grid .nx-c,.nx-line li,.nx-ring,.nx-faq .nx-c,.nx-cta").forEach(e=>io.observe(e));
+ const po=new IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle("off",!x.isIntersecting)));secs.forEach(s=>po.observe(s));
+}
+const line=$("nxLine"),items=[...line.children];
+const prog=()=>{const r=line.getBoundingClientRect();if(!r.height)return;const y=innerHeight*.65;line.style.setProperty("--p",Math.max(0,Math.min(1,(y-r.top)/r.height)));items.forEach(li=>li.classList.toggle("lit",li.getBoundingClientRect().top+li.offsetHeight/2<y))};
+addEventListener("scroll",prog,{passive:true});addEventListener("resize",prog);addEventListener("hashchange",()=>setTimeout(prog,80));prog();
+if(!calm&&matchMedia("(hover:hover)").matches){
+ document.querySelectorAll(".nx-c").forEach(c=>{const tilt=c.parentElement.classList.contains("nx-grid");
+  c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty("--mx",x*100+"%");c.style.setProperty("--my",y*100+"%");if(tilt){c.style.setProperty("--rx",(.5-y)*5+"deg");c.style.setProperty("--ry",(x-.5)*5+"deg")}});
+  c.addEventListener("pointerleave",()=>{c.style.removeProperty("--rx");c.style.removeProperty("--ry")})});
+ const box=$("nxCta"),a=box.querySelector("a");
+ box.addEventListener("pointermove",e=>{const r=a.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,near=Math.hypot(dx,dy)<170;a.style.translate=near?`${dx*.18}px ${dy*.25}px`:""});
+ box.addEventListener("pointerleave",()=>a.style.translate="");
+}
+})();
 
 /* ===== CONNECT CAMERA WIZARD (#/app/connect) =====
    !! VERIFY BEFORE LAUNCH: every model's method list and every step below MUST be checked against the manufacturer's
