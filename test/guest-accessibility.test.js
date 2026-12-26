@@ -9,6 +9,19 @@ const start=html.indexOf('function liftLowLightPixels('),end=html.indexOf('async
 vm.runInContext(html.slice(start,end),ctx);
 const dark=new Uint8ClampedArray([18,20,22,255,0,0,0,128,255,255,255,64]);ctx.dark=dark;vm.runInContext('liftLowLightPixels(dark)',ctx);assert.ok(dark[0]>18&&dark[1]>20&&dark[2]>22);assert.equal(dark[3],255);assert.equal(dark[7],128);assert.equal(dark[8],255);
 assert.match(html,/aria-labelledby="lbN" aria-hidden="true" inert/);
+// Empty-state retry buttons must not inherit a 130px vertical flex basis.
+assert.match(html,/\.none \.cb\{flex-direction:row;align-items:center\}/);
+assert.match(html,/#retry,#bootRetry\{flex:0 1 auto;width:100%;max-width:220px;min-height:48px;padding:12px 20px\}/);
+// Download dock has independent rows, accessible native selects and safe spacing.
+assert.match(html,/<div class="bar" id="bar"><div class="quality-row" id="qualityRow" hidden><label for="guestQuality" data-i="qualityTitle"/);
+assert.match(html,/<div class="select-shell language-select"><select id="guestLang" aria-label="Language"/);
+assert.match(html,/\.bar\{[^}]*display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1.28fr\)/);
+assert.match(html,/\.quality-row\{grid-column:1\/-1;/);
+assert.match(html,/\.bar \.gb:disabled\{opacity:1;color:var\(--control-muted\)/);
+assert.match(html,/\$\("qualityRow"\)\.hidden=!LIVE;\$\("guestQuality"\)\.hidden=!LIVE/);
+assert.match(html,/--guest-dock-space",\(dock.offsetHeight\+28\)/);
+assert.match(html,/\.ph.ld:not\(\.failed\)\{min-height:0\}/);
+assert.doesNotMatch(html,/<select id="(?:guestLang|guestQuality)"[^>]*style=/);
 // Exercise the real accessibility controller with a small DOM model.
 let active,handler;const nodes=new Map();
 const node=(id,cls=[])=>{const classes=new Set(cls);return {id,inert:false,isConnected:true,attrs:{},classList:{contains:x=>classes.has(x),add:x=>classes.add(x),remove:x=>classes.delete(x)},setAttribute(k,v){this.attrs[k]=v},querySelector(){return null},querySelectorAll(){return this.items||[]},getClientRects(){return [1]},focus(){active=this},closest(){return this.inert?this:null},contains(x){return this.items?.includes(x)||x===this}}};
