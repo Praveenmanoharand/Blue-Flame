@@ -81,8 +81,19 @@ const j=async(method,url,b,status=200)=>{const r=await req(method,url,b);assert.
  const zip=await req('POST',`/api/e/${event.token}/zip`,{k:match.k,ids:[photo.id]});assert.equal(zip.status,200);const archive=Buffer.from(await zip.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(jpeg('original')));assert.equal((await shared.getGuestCounts([event.id])).get(event.id).zip,1);
  blockDuringRead=photo.id;const racing=await req('GET',match.photos[0].full);assert.equal(racing.status,404,'private change during storage read must block delivery');
  await shared.withLock(async()=>{const d=JSON.parse((await shared.get('db')).toString());d.photos.find(p=>p.id===photo.id).priv=false;await shared.set('db',Buffer.from(JSON.stringify(d)));});
- await shared.withLock(async()=>{await shared.delBlob(photo.id+'.t');});
- const fallback=await req('GET',match.photos[0].thumb);assert.equal(fallback.status,200);assert.deepEqual(Buffer.from(await fallback.arrayBuffer()),jpeg('original'));
+ // Simulate the missing-variant production case with a real synthetic large JPEG.
+ const sharp=require('sharp'),raw=require('crypto').randomBytes(1800*1200*3);
+ const original=await sharp(raw,{raw:{width:1800,height:1200,channels:3}}).jpeg({quality:90}).toBuffer();
+ await shared.withLock(async()=>{await shared.delBlob(photo.id+'.t');await shared.delBlob(photo.id+'.w');await shared.putBlob(photo.id,original);});
+ const coldPreviewStart=performance.now();const fallback=await req('GET',match.photos[0].thumb);assert.equal(fallback.status,200);const coldPreviewMs=performance.now()-coldPreviewStart;
+ const resized=Buffer.from(await fallback.arrayBuffer()),dims=await sharp(resized).metadata();
+ assert.ok(Math.max(dims.width,dims.height)<=480);assert.ok(resized.length<original.length/5);assert.equal(fallback.headers.get('content-type'),'image/jpeg');
+ const cachedReads=blobReads,warmPreviewStart=performance.now();const compressedPreview=await req('GET',match.photos[0].thumb+'&quality=compressed');assert.equal(compressedPreview.status,200);const warmPreviewMs=performance.now()-warmPreviewStart;console.log('Generated preview local timings (mock SQL): cold '+coldPreviewMs.toFixed(1)+' ms, warm '+warmPreviewMs.toFixed(1)+' ms');assert.equal(blobReads,cachedReads,'warm generated preview does not reread original bytes');assert.deepEqual(Buffer.from(await compressedPreview.arrayBuffer()),resized);assert.ok(match.previewExpiresAt>Date.now());
+ const originalResponse=await req('GET',match.photos[0].full);assert.equal(originalResponse.status,200);assert.deepEqual(Buffer.from(await originalResponse.arrayBuffer()),original);
+ blockDuringRead=photo.id;assert.equal((await req('GET',match.photos[0].view)).status,404,'policy recheck also applies to generated web previews');assert.equal((await req('GET',match.photos[0].thumb)).status,404,'cached thumbnails must still fail authorization after photo becomes private');
+ await shared.withLock(async()=>{const data=JSON.parse((await shared.get('db')).toString());data.photos.find(p=>p.id===photo.id).priv=false;await shared.set('db',Buffer.from(JSON.stringify(data)));});
+ console.log('PASS generated thumbnail fallback: '+original.length+' original bytes -> '+resized.length+' preview bytes; full resolution and privacy preserved.');
+
  await shared.withLock(async()=>{await shared.delBlob(photo.id);});
  const missing=await req('POST',`/api/e/${event.token}/match`,{d});assert.equal(missing.status,503);assert.match((await missing.json()).error,/sync the files/);
  const kv=await require('../pgkv').open(process.env.DATABASE_URL);await assert.rejects(kv.withLock(()=>kv.putBlobLimited('too-big',Buffer.alloc(100),10)),e=>e.code==='PHOTO_STORAGE_LIMIT');assert.equal(await kv.getBlob('too-big'),null);

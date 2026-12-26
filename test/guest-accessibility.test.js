@@ -30,6 +30,11 @@ assert.match(tamilHeading,/-webkit-text-fill-color:var\(--ink\)/);
 assert.match(html,/#dt:empty\{display:none\}/);
 assert.match(html,/\$\("dt"\)\.textContent=String\(EVENT.date\|\|""\)\.trim\(\)/);
 assert.ok(ctx.dict.ta.h1.trim());
+const urlStart=html.indexOf('function safeContactUrl('),urlEnd=html.indexOf('function contactHTML(',urlStart);
+const urlContext=vm.createContext({URL});vm.runInContext(html.slice(urlStart,urlEnd),urlContext);
+for(const bad of ['javascript:alert(1)','JaVaScRiPt:alert(1)','data:text/html,test','https://user:pass@example.com'])assert.equal(vm.runInContext('safeContactUrl('+JSON.stringify(bad)+')',urlContext),'');
+assert.equal(vm.runInContext('safeContactUrl("example.com")',urlContext),'https://example.com/');
+assert.match(html,/const GUEST_PAGE=24;/);
 // Exercise the real accessibility controller with a small DOM model.
 let active,handler;const nodes=new Map();
 const node=(id,cls=[])=>{const classes=new Set(cls);return {id,inert:false,isConnected:true,attrs:{},classList:{contains:x=>classes.has(x),add:x=>classes.add(x),remove:x=>classes.delete(x)},setAttribute(k,v){this.attrs[k]=v},querySelector(){return null},querySelectorAll(){return this.items||[]},getClientRects(){return [1]},focus(){active=this},closest(){return this.inert?this:null},contains(x){return this.items?.includes(x)||x===this}}};
@@ -42,3 +47,20 @@ const sync=()=>vm.runInContext('syncGuestAccessibility()',ui);sync();assert.equa
 nodes.get('lb').classList.add('on');sync();assert.equal(nodes.get('s_res').inert,true);assert.equal(active,nodes.get('lbX'));active=nodes.get('next');let prevented=false;handler({key:'Tab',preventDefault(){prevented=true}});assert.ok(prevented);assert.equal(active,nodes.get('lbX'));
 nodes.get('lb').classList.remove('on');sync();assert.equal(active,nodes.get('photo'));assert.equal(nodes.get('s_res').inert,false);
 console.log('PASS all guest dictionary control keys and placeholders, synthetic low-light luminance fallback, modal isolation, focus trap and restoration.');
+
+// Simulate image loading deterministically, including fast swipe, cached neighbor,
+// slow-network opt-out and expiry. No real guest photos or credentials are used.
+{
+ const timers=new Map(),requests=[],images=[],els=new Map();let activeImg,seq=0,now=10000,updates=0;
+ const cls=()=>{const c=new Set();return {add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x),toggle(x,v){v?c.add(x):c.delete(x)}}};
+ function el(id){return {id,hidden:false,textContent:'',dataset:{},classList:cls(),removeAttribute(k){delete this[k]},children:[]};}
+ class FakeImage{constructor(){this.classList=cls();this.hidden=false;this._src='';images.push(this)}set src(v){this._src=v;requests.push(v)}get src(){return this._src}removeAttribute(k){if(k==='src')this._src='';else delete this[k]}replaceWith(n){activeImg=n}}
+ for(const id of ['lb','lbi','lbPreviewStatus','lbPreviewMessage','lbPreviewRetry','grid'])els.set(id,el(id));activeImg=new FakeImage();activeImg.id='lbImg';
+ const photos=Array.from({length:5},(_,i)=>({id:String(i),url:'/thumb/'+i,view:'/view/'+i,full:'/original/'+i}));els.get('grid').children=photos.map(p=>({dataset:{url:p.url},firstElementChild:{complete:true,naturalWidth:480,naturalHeight:320,src:p.url}}));
+ const network={saveData:false,effectiveType:'4g'},document={hidden:false,addEventListener(){},createElement(){return {getContext:()=>({drawImage(){}}),toDataURL:()=> 'data:image/jpeg;base64,THUMB'}}};
+ const context=vm.createContext({I:{en:{},ta:{}},LIVE:true,EVENT:{watermark:true},previewExpiresAt:90000,photos,cur:0,fnBusy:false,T:k=>k,wmLabel:()=>'',upd:()=>updates++,$:id=>id==='lbImg'?activeImg:els.get(id),Image:FakeImage,Date:{now:()=>now},navigator:{connection:network},document,history:{state:null,pushState(s){this.state=s},back(){}},addEventListener(){},setTimeout(fn,ms){timers.set(++seq,{fn,ms});return seq},clearTimeout:id=>timers.delete(id)});
+ const start=html.indexOf('Object.assign(I.en,{previewLoading:'),end=html.indexOf('/* ============ events ============ */',start);vm.runInContext(html.slice(start,end),context);const run=x=>vm.runInContext(x,context);const pending=url=>images.findLast(i=>i.src===url&&i.onload);const flush=ms=>{for(const [id,t] of [...timers])if(t.ms===ms){timers.delete(id);t.fn()}};
+ run('openLb(0)');assert.equal(activeImg.src,'data:image/jpeg;base64,THUMB','display loaded thumbnail immediately');assert.ok(els.get('lbPreviewStatus').hidden===false);const first=pending('/view/0');assert.ok(first);first.onload();assert.equal(activeImg,first);assert.equal(els.get('lbPreviewStatus').hidden,true);flush(150);const next=pending('/view/1');assert.ok(next);assert.equal(next.fetchPriority,'low');next.onload();const before=requests.filter(x=>x.startsWith('/view/')).length;run('step(1)');assert.equal(activeImg,next,'next uses preloaded decoded image');assert.equal(requests.filter(x=>x.startsWith('/view/')).length,before,'no repeat request for preloaded navigation');run('step(-1)');assert.equal(activeImg,first,'previous reuses decoded image');run('step(1);step(1)');const old=pending('/view/2');assert.ok(old);const late=old.onload;run('step(1)');const current=pending('/view/3');late();assert.notEqual(activeImg,old,'late result must not replace the current image');current.onload();assert.equal(activeImg,current);assert.ok(run('lbPreviews.size')<=3);assert.ok(requests.every(x=>!x.startsWith('/original/')),'lightbox never requests full original');
+ network.saveData=true;run('releaseLightbox();openLb(0)');pending('/view/0').onload();const prefBefore=requests.length;flush(150);assert.equal(requests.length,prefBefore,'data saver avoids speculative image loads');run('releaseLightbox()');assert.equal(run('lbPreviews.size'),0);assert.equal(activeImg.src,'');now=100000;run('openLb(1)');assert.equal(activeImg.src,'');assert.equal(els.get('lbPreviewMessage').textContent,'previewExpired');assert.ok(updates>0);
+ console.log('PASS lightbox: instant thumbnail, preloaded next/previous with no repeat preview request, stale load isolation, bounded memory, data saver, expiry, no original fetch.');
+}

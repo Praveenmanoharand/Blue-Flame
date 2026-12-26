@@ -1910,23 +1910,30 @@ async function runIndexBatch({limit=2,prepare=require('./face-worker').prepare}=
   }finally{indexWorkerBusy=false;}
 }
 async function indexWorkerHeartbeat(result){await saveRetentionJobStatus('index-worker',{finishedAt:now(),done:result.done||0,failed:result.failed||0});}
+const markedPreviewFlight=singleFlight(128);
+function markedCacheHit(key){if(!key)return null;const c=wmPreviewCache.get(key);if(!c)return null;if(c.until<=now()){wmCachedBytes-=c.buf.length;wmPreviewCache.delete(key);return null;}wmPreviewCache.delete(key);wmPreviewCache.set(key,c);return c.buf;}
 async function markedPhoto(p,key,label,maxDimension=0){
-  const cacheKey=maxDimension===480?JSON.stringify([p.id,key,crypto.createHash('sha256').update(label).digest('hex'),p.t,p.w]):null;
-  if(cacheKey){const cached=wmPreviewCache.get(cacheKey);if(cached){if(cached.until>now())return cached.buf;wmCachedBytes-=cached.buf.length;wmPreviewCache.delete(cacheKey);}}
-  if(activeWatermarks>=2)throw new HE(503,'Photo processing is busy; please retry shortly');activeWatermarks++;
-  try{const input=await photoBytes(p,key);try{const buf=await photoWatermark.render(input,label,{maxDimension});if(cacheKey&&buf.length<=WM_CACHE_BYTES){while(wmPreviewCache.size&&(wmCachedBytes+buf.length>WM_CACHE_BYTES||wmPreviewCache.size>=96)){const k=wmPreviewCache.keys().next().value;wmCachedBytes-=wmPreviewCache.get(k).buf.length;wmPreviewCache.delete(k);}if(!wmPreviewCache.has(cacheKey)){wmPreviewCache.set(cacheKey,{buf,until:now()+30000});wmCachedBytes+=buf.length;}}return buf;}catch{throw new HE(422,'This photo could not be prepared with its required watermark');}}finally{activeWatermarks--;}
+  const cacheKey=(maxDimension===480||maxDimension===1600)?JSON.stringify([p.id,key,crypto.createHash('sha256').update(label).digest('hex'),p.t,p.w]):null;
+  const hit=markedCacheHit(cacheKey);if(hit)return hit;
+  const prepare=async()=>{const cached=markedCacheHit(cacheKey);if(cached)return cached;if(activeWatermarks>=2)throw new HE(503,'Photo processing is busy; please retry shortly');activeWatermarks++;
+    try{const input=await photoBytes(p,key);try{const buf=await photoWatermark.render(input,label,{maxDimension});if(cacheKey&&buf.length<=WM_CACHE_BYTES){while(wmPreviewCache.size&&(wmCachedBytes+buf.length>WM_CACHE_BYTES||wmPreviewCache.size>=96)){const k=wmPreviewCache.keys().next().value;wmCachedBytes-=wmPreviewCache.get(k).buf.length;wmPreviewCache.delete(k);}if(!wmPreviewCache.has(cacheKey)){wmPreviewCache.set(cacheKey,{buf,until:now()+30000});wmCachedBytes+=buf.length;}}return buf;}catch{throw new HE(422,'This photo could not be prepared with its required watermark');}}finally{activeWatermarks--;}
+  };return cacheKey?markedPreviewFlight(cacheKey,prepare):prepare();
 }
 // A gallery preview must never silently send a multi-megabyte original.
 const previewFlight=singleFlight(128);let activePreviewRenders=0;
+const generatedPreviewCache=new Map(),GENERATED_PREVIEW_CACHE_BYTES=16*1024*1024;let generatedPreviewBytes=0;
+function generatedPreviewHit(key){const hit=generatedPreviewCache.get(key);if(!hit)return null;if(hit.until<=now()){generatedPreviewCache.delete(key);generatedPreviewBytes-=hit.buf.length;return null;}generatedPreviewCache.delete(key);generatedPreviewCache.set(key,hit);return hit.buf;}
+function rememberGeneratedPreview(key,buf){if(buf.length>GENERATED_PREVIEW_CACHE_BYTES)return;while(generatedPreviewCache.size&&(generatedPreviewBytes+buf.length>GENERATED_PREVIEW_CACHE_BYTES||generatedPreviewCache.size>=96)){const k=generatedPreviewCache.keys().next().value;generatedPreviewBytes-=generatedPreviewCache.get(k).buf.length;generatedPreviewCache.delete(k);}if(!generatedPreviewCache.has(key)){generatedPreviewCache.set(key,{buf,until:now()+30000});generatedPreviewBytes+=buf.length;}}
+const generatedPreviewKey=(p,k)=>p.id+':'+k+':'+Number(!!p.w)+':'+Number(!!p.t);
 async function guestPreviewBytes(p,k){
-  const key=p.id+':'+k;
-  return previewFlight(key,async()=>{
+  const key=generatedPreviewKey(p,k);const hit=generatedPreviewHit(key);if(hit)return hit;
+  return previewFlight(key,async()=>{const cached=generatedPreviewHit(key);if(cached)return cached;
     if(activePreviewRenders>=3)throw new HE(503,'Photo preview is busy; retry shortly');
     activePreviewRenders++;
     try{
       const source=k==='thumb'&&p.w?p.id+'.w':p.id;
       const input=await photoBytes(p,source);
-      try{return await require('sharp')(input,{limitInputPixels:65_000_000,failOn:'error'}).autoOrient().resize({width:k==='thumb'?480:1600,height:k==='thumb'?480:1600,fit:'inside',withoutEnlargement:true}).jpeg({quality:k==='thumb'?76:82}).toBuffer();}
+      try{const buf=await require('sharp')(input,{limitInputPixels:65_000_000,failOn:'error'}).autoOrient().resize({width:k==='thumb'?480:1600,height:k==='thumb'?480:1600,fit:'inside',withoutEnlargement:true}).jpeg({quality:k==='thumb'?76:82}).toBuffer();rememberGeneratedPreview(key,buf);return buf;}
       catch{throw new HE(422,'Photo preview could not be prepared');}
     }finally{activePreviewRenders--;}
   });
@@ -1947,7 +1954,7 @@ async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{},guestP
   let f = p.id, mt = p.mime;
   if (k === 'thumb' && p.t) { f += '.t'; mt = 'image/jpeg'; }
   else if ((k === 'web' || (k === 'file' && quality === 'compressed')) && p.w) { f += '.w'; mt = 'image/jpeg'; }
-  if(guestPreview&&!mark&&f===p.id)return sendGuestPreview(c,p,k,guard,remaining);
+  if(guestPreview&&!mark&&(f===p.id||generatedPreviewHit(generatedPreviewKey(p,k))))return sendGuestPreview(c,p,k,guard,remaining);
   if(quality==='compressed'&&k!=='file'&&f===p.id){if(p.w){f+='.w';mt='image/jpeg';}else if(p.t){f+='.t';mt='image/jpeg';}else if(!mark)throw new HE(503,'Compressed preview is still processing; retry shortly');}
   const fp = path.join(PH, f);
   if(mark){
@@ -2710,7 +2717,7 @@ route('GET', '/api/e/:t/rev', { guestOnly: 1 }, c => {
 function matchPage(e,ticket,k,offset=0,limit=300){
   const ids=[...ticket.ids], safeOffset=Math.min(ids.length,Math.max(0,Math.floor(Number(offset)||0))), pageSize=Math.max(1,Math.min(300,Math.floor(Number(limit)||300)));
   const photos=ids.slice(safeOffset,safeOffset+pageSize).map(getPh).filter(p=>p&&p.eid===e.id&&!p.priv&&!p.blocked).map(p=>({id:p.id,name:p.name,fn:p.fn||'',size:p.size,thumb:`/api/e/${e.token}/p/${p.id}?k=${k}&s=t`,view:`/api/e/${e.token}/p/${p.id}?k=${k}&s=w`,full:`/api/e/${e.token}/p/${p.id}?k=${k}&s=f`}));
-  return {photos,offset:safeOffset,pageSize,matchedTotal:ids.length,nextOffset:safeOffset+pageSize<ids.length?safeOffset+pageSize:null};
+  return {photos,previewExpiresAt:ticket.exp,offset:safeOffset,pageSize,matchedTotal:ids.length,nextOffset:safeOffset+pageSize<ids.length?safeOffset+pageSize:null};
 }
 route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   const e0 = guestEv(c), matchedRev=e0.rev||0;
