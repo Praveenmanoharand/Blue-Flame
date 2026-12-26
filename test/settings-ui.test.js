@@ -17,12 +17,12 @@ const ctx=vm.createContext({$,setInterval:()=>0,BACK:true,authed:true,CURRENT_UI
 const run=code=>vm.runInContext(code,ctx);run('const studioContext=()=>({epoch:sessionEpoch,owner:CURRENT_UID});const assertStudio=c=>{if(!authed||c.epoch!==sessionEpoch||c.owner!==CURRENT_UID)throw Error("Account session changed")};');
 const a=html.indexOf('async function bTokens(){'),b=html.indexOf('/* moderation, downloads, settings */',a);
 run(html.slice(a,b));
-const sa=html.indexOf('function resetSettingsPrivate(){'),sb=html.indexOf('function applyBackUI(){',sa);run(html.slice(sa,sb));
+const sa=html.indexOf('let accountProfile={}'),sb=html.indexOf('function applyBackUI(){',sa);run(html.slice(sa,sb));
 const start=html.indexOf('let qsel=0;const base='),end=html.indexOf('\n',start);run(html.slice(start,end));
 (async()=>{
  run('applySettingsResponse({settings:{name:"Studio A",base:"https://saved.test",warn:true},guestBaseUrl:"https://saved.test",guestBaseLocked:false});bLoadSet()');
  await new Promise(r=>setImmediate(r));
- assert.equal($('s_name').value,'Studio A');assert.equal($('s_base').value,'https://saved.test');assert.equal($('s_warn').checked,true);assert.equal($('s_det').value,608);
+ assert.equal($('profile_initial').textContent,'S');assert.equal(run('profileInitial("","praveen@example.test")'),'P');assert.equal(run('profileInitial("தமிழ்","")'),'த');assert.equal($('s_name').value,'Studio A');assert.equal($('s_base').value,'https://saved.test');assert.equal($('s_warn').checked,true);assert.equal($('s_det').value,608);
  $('s_name').value='Changed name';$('s_det').value='416';$('s_base').value='https://changed.test/e/';$('s_warn').checked=false;
  await run('bSaveSet()');assert.equal(calls.at(-1).b.name,'Changed name');assert.equal(calls.at(-1).b.base,'https://changed.test');assert.equal(calls.at(-1).b.warn,false);assert.equal(local.get('vl_det'),416);assert.equal(run('base()'),'https://changed.test/e/');assert.equal(updated,1);
  $('s_det').value='512';fail=true;await run('bSaveSet()');assert.equal(local.get('vl_det'),416,'failed save must not change indexing');fail=false;
@@ -32,7 +32,9 @@ const start=html.indexOf('let qsel=0;const base='),end=html.indexOf('\n',start);
  // Same event name, explicit selected ID and its own function.
  $('tk_event').value='e_b';$('tk_event').onchange();assert.match($('tk_fn').innerHTML,/Reception/);assert.doesNotMatch($('tk_fn').innerHTML,/Ceremony/);
  $('tk_fn').value='Reception';await $('tk_new').onclick();assert.match($('tk_out').innerHTML,/--event "e_b"/);assert.match($('tk_out').innerHTML,/--function "Reception"/);
- $('p_o').value='secret';$('p_n').value='new-secret';run('resetSettingsPrivate()');assert.equal($('tk_out').innerHTML,'');assert.equal($('p_o').value,'');assert.equal($('p_n').value,'');
+ $('p_o').value='secret';$('p_n').value='new-secret';run('resetSettingsPrivate()');assert.equal($('tk_out').innerHTML,'');assert.equal($('p_o').value,'');assert.equal($('p_n').value,'');assert.equal($('profile_initial').textContent,'?');assert.equal($('profile_email').textContent,'');assert.equal($('profile_image').hidden,true);
+ // A stale avatar save cannot repaint another account even when returning to the same UID.
+ let finishPhoto;ctx.api=()=>new Promise(r=>{finishPhoto=r});run('CURRENT_UID="uA";authed=true;settingsReady=true;accountProfile={name:"First",email:"first@test.invalid",avatar:"data:image/jpeg;base64,AAAA"};paintProfile()');assert.equal($('profile_image').hidden,false);const photoSave=run('updateProfilePhoto(null)');run('resetSettingsPrivate();CURRENT_UID="uB";authed=true;settingsReady=true;accountProfile={name:"Second",email:"second@test.invalid",avatar:""};paintProfile()');finishPhoto({profile:{name:'First',email:'first@test.invalid',avatar:'data:image/jpeg;base64,AAAA'}});await photoSave;assert.equal($('profile_initial').textContent,'S');assert.equal($('profile_email').textContent,'second@test.invalid');assert.equal($('profile_image').hidden,true);
  // Old token/settings results must be ignored even when switching back to the same account.
  let resolveOld;ctx.api=()=>new Promise(r=>{resolveOld=r});
  run('CURRENT_UID="uA";authed=true');const oldTokenList=run('bTokens()');

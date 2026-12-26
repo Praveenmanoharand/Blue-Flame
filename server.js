@@ -1160,7 +1160,7 @@ route('POST','/api/account/export',{auth:1,adminOnly:1},async c=>{
  if(!await authLimit('account-export:'+c.s.uid,3,3600000))throw new HE(429,'Export limit reached');
  const uid=c.s.uid,u=getUser(uid);if(!u)throw new HE(404,'Account not found');
  const evs=db.events.filter(e=>e.ownerId===uid),ids=new Set(evs.map(e=>e.id)),ent=getPlanEnt(uid),settings=getUserSettings(uid);
- const data={format:'piccatchy-account-v1',exportedAt:now(),account:{id:uid,email:u.email,name:u.name,createdAt:u.created,signIn:u.socialOnly?'social':'password',plan:ent.plan},settings:{name:settings.name,warn:settings.warn,base:settings.base},events:evs.map(e=>({id:e.id,name:e.name,date:e.date,status:e.status,retention:retention.view(e,now())})),photos:db.photos.filter(p=>ids.has(p.eid)).map(p=>({id:p.id,eventId:p.eid,name:p.name,size:p.size,createdAt:p.created,storage:p.storage})),support:(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===uid).map(supportTicketView)};
+ const data={format:'piccatchy-account-v1',exportedAt:now(),account:{id:uid,email:u.email,name:u.name,createdAt:u.created,signIn:u.socialOnly?'social':'password',plan:ent.plan},settings:{name:settings.name,warn:settings.warn,base:settings.base},profile:profileView(uid),events:evs.map(e=>({id:e.id,name:e.name,date:e.date,status:e.status,retention:retention.view(e,now())})),photos:db.photos.filter(p=>ids.has(p.eid)).map(p=>({id:p.id,eventId:p.eid,name:p.name,size:p.size,createdAt:p.created,storage:p.storage})),support:(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===uid).map(supportTicketView)};
  send(c.res,200,data,{'Cache-Control':'no-store','Content-Disposition':'attachment; filename="piccatchy-account.json"'});
 });
 route('GET','/api/account/deletion-request',{auth:1,adminOnly:1},c=>{const t=(db.ownerControl?.supportTickets||[]).find(t=>t.ownerId===c.s.uid&&t.accountDeletion===true);send(c.res,200,{request:t?{ticketId:t.id,status:t.status,cancelled:!!t.accountDeletionCancelled,canWithdraw:t.status==="open"&&!t.messages.some(m=>m.from==="owner"),updatedAt:t.updatedAt}:null},{'Cache-Control':'no-store'});});
@@ -2063,7 +2063,16 @@ route('POST', '/api/reports/:id/resolve', { auth: 1, adminOnly: 1 }, async c => 
   send(c.res, 200, { report: r });
 });
 const SKEYS = ['base', 'name', 'orig', 'ref', 'zip', 'warn', 'whiteLabel', 's3'];
-route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), guestBaseUrl:getBaseUrl(c.req,c.s.uid),guestBaseLocked:!!normalizeGuestBase(GUEST_BASE) }));
+const profileView=uid=>{const u=getUser(uid);if(!u)throw new HE(404,'Account not found');return {name:getUserSettings(uid).name||u.name||'',email:u.email,avatar:typeof u.avatar==='string'?u.avatar:''};};
+route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), profile:profileView(c.s.uid), guestBaseUrl:getBaseUrl(c.req,c.s.uid),guestBaseLocked:!!normalizeGuestBase(GUEST_BASE) },{'Cache-Control':'no-store'}));
+route('PUT','/api/profile/avatar',{auth:1,adminOnly:1},async c=>{
+  const uid=c.s.uid;if(!await authLimit('profile-avatar:'+uid,12,3600000))throw new HE(429,'Too many profile updates; try again later');
+  const b=await jbody(c.req,50000);if(!b||typeof b.avatar!=='string'||b.avatar.length>46000)throw new HE(400,'Invalid profile image');
+  let avatar='';if(b.avatar){const m=/^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(b.avatar);if(!m)throw new HE(400,'Use a JPEG profile image');
+    try{const bytes=Buffer.from(m[1],'base64');if(bytes.length>34000||mimeOf(bytes)!=='image/jpeg')throw Error('Invalid JPEG');const result=await require('sharp')(bytes,{limitInputPixels:1000000,failOn:'error'}).resize(128,128,{fit:'cover'}).jpeg({quality:76}).toBuffer();if(result.length>24000)throw Error('Image too large');avatar='data:image/jpeg;base64,'+result.toString('base64');}catch{throw new HE(400,'Invalid profile image; choose another photo');}}
+  await mutateDb(()=>{const u=getUser(uid);if(!u)throw new HE(404,'Account not found');if(avatar)u.avatar=avatar;else delete u.avatar;},{durable:true});
+  send(c.res,200,{profile:profileView(uid)},{'Cache-Control':'no-store'});
+});
 route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
   const uid = c.s.uid || '';
@@ -2083,7 +2092,7 @@ route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
       if (b[k] !== undefined && !(k==='base'&&normalizeGuestBase(GUEST_BASE))) u.settings[k] = k==='base'?base:(k === 'warn' || k === 'whiteLabel') ? !!b[k] : clean(b[k], 200);
     }
   },{durable:true});
-  send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), guestBaseUrl:getBaseUrl(c.req,uid), guestBaseLocked:!!normalizeGuestBase(GUEST_BASE) });
+  send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), profile:profileView(uid), guestBaseUrl:getBaseUrl(c.req,uid), guestBaseLocked:!!normalizeGuestBase(GUEST_BASE) },{'Cache-Control':'no-store'});
 });
 
 /* ---------- live workflow event stream ---------- */
