@@ -1027,7 +1027,7 @@ route('GET', '/api/health', {}, c => {
     features: ent.features,
     razorpay: !!(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET),
     razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
-    contactEmail: process.env.CONTACT_EMAIL || 'praveenmanoharan.dev@gmail.com'
+    contactEmail: process.env.CONTACT_EMAIL || 'piccatchy@gmail.com'
   });
 });
 
@@ -2468,7 +2468,7 @@ route('POST', '/api/analytics', {}, async c => {
   const allowedEvents = new Set(['pageview','plan_free','open_plan_modal','plan_submit','plan_success','cta_click','guest_view','guest_match','guest_download']);
   const evName=allowedEvents.has(b.event)?b.event:'other';
   const rawPath=String(b.path||'/').split(/[?#]/)[0].replace(/\/+$/, '')||'/';
-  const publicPaths=new Set(['/','/admin','/pricing','/privacy','/terms','/cookies','/support','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/live','/guest','/proof','/guest-event','/proof-event']);
+  const publicPaths=new Set(['/','/admin','/pricing','/privacy','/terms','/cookies','/support','/contact','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/live','/guest','/proof','/guest-event','/proof-event']);
   const pth=publicPaths.has(rawPath)?rawPath:/^\/(e|live)\//.test(rawPath)?'/guest-event':/^\/(proof|select)\//.test(rawPath)?'/proof-event':'/other';
   const day = new Date().toISOString().slice(0, 10);
   await mutateDb(() => {
@@ -3203,6 +3203,7 @@ function resolveStaticFile(pn) {
   if (p === '/privacy' || p === '/privacy.html') return 'privacy.html';
   if (p === '/terms' || p === '/terms.html') return 'terms.html';
   if (p === '/support' || p === '/support.html') return 'support.html';
+  if (p === '/contact' || p === '/contact.html') return 'contact.html';
   if (p === '/cookies' || p === '/cookies.html') return 'cookies.html';
   /* Guest-only legal pages (no admin links) */
   if (p === '/guest/privacy' || p === '/guest/privacy.html') return 'guest-privacy.html';
@@ -3245,7 +3246,7 @@ function htmlMetadata(raw, file, req) {
   }
   if(!origin)return raw;
   let html=raw.toString('utf8').replace(/(property="og:image" content=")\/og-image\.png"/g,'$1'+origin+'/og-image.png"');
-  const routes={'blueflame-admin.html':'/admin','camera-compatibility.html':'/camera-compatibility','pricing.html':'/pricing','privacy.html':'/privacy','terms.html':'/terms','cookies.html':'/cookies','support.html':'/support','guest-privacy.html':'/guest/privacy','guest-terms.html':'/guest/terms','guest-cookies.html':'/guest/cookies','guest-support.html':'/guest/support'};
+  const routes={'blueflame-admin.html':'/admin','camera-compatibility.html':'/camera-compatibility','pricing.html':'/pricing','privacy.html':'/privacy','terms.html':'/terms','cookies.html':'/cookies','support.html':'/support','contact.html':'/contact','guest-privacy.html':'/guest/privacy','guest-terms.html':'/guest/terms','guest-cookies.html':'/guest/cookies','guest-support.html':'/guest/support'};
   if(routes[file]&&!/name="robots"[^>]*noindex/.test(html)&&!html.includes('rel="canonical"'))html=html.replace('</head>','<link rel="canonical" href="'+origin+routes[file]+'">\n</head>');
   return Buffer.from(html);
 }

@@ -5,7 +5,7 @@ for(const k of ['DATABASE_URL','VERCEL','S3_BUCKET'])delete process.env[k];
 const fetch=require('./offline-transport').createTransport(require('../server').handle);
 (async()=>{
  const titles=new Set();
- for(const route of ['/admin','/live','/pricing','/privacy','/terms','/cookies','/support','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/proof','/camera-compatibility']){
+ for(const route of ['/admin','/live','/pricing','/privacy','/terms','/cookies','/support','/contact','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/proof','/camera-compatibility']){
   const r=await fetch('http://localhost'+route),s=await r.text();assert.equal(r.status,200,route);
   const title=s.match(/<title>([^<]+)<\/title>/i)?.[1];assert.ok(title&&!titles.has(title),route+' unique title');titles.add(title);
   assert.match(s,/name="description"/i,route);assert.match(s,/name="viewport"/i,route);assert.match(s,/property="og:image" content="https:\/\/blueflame\.example\/og-image\.png"/i,route);
@@ -21,8 +21,9 @@ const fetch=require('./offline-transport').createTransport(require('../server').
  assert.match(css,/\.nav>\.links\{grid-column:1\/-1;grid-row:2/);
  assert.doesNotMatch(css,/\.links a:not\(\.keep\)\{display:none/);
  assert.match(css,/\.doc \.tbl\{table-layout:fixed;width:100%\}/);
+ const contact=await (await fetch('http://localhost/contact')).text();assert.match(contact,/piccatchy@gmail\.com/);assert.match(contact,/id="pcContactForm"/);assert.match(contact,/href="\/admin#\/app\/help"/);
  const guestCookies=await (await fetch('http://localhost/guest/cookies')).text();
  assert.match(guestCookies,/<h3>Your Selfie Is Private<\/h3>/);
  const pricing=await (await fetch('http://localhost/pricing')).text();assert.match(pricing,/14,388 billed annually/);assert.match(pricing,/38,388 billed annually/);assert.match(pricing,/mob-cta/);assert.match(pricing,/aria-invalid/);assert.match(pricing,/withBusy/);
- console.log('PASS: 13 page routes, unique metadata, absolute OG image, inline JS syntax, 404 HTTP status, private gallery noindex, pricing totals & form controls.');process.exit(0);
+ console.log('PASS: 14 page routes, unique metadata, absolute OG image, inline JS syntax, 404 HTTP status, private gallery noindex, pricing totals & form controls.');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
