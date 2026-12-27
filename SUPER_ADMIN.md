@@ -28,3 +28,25 @@ To enable the optional latest production deployment check, set `VERCEL_ACCESS_TO
 
 ## Recommended origin separation
 For stronger browser-level isolation, configure a dedicated HTTPS alias/hostname on the same deployment and set `SUPER_ADMIN_EXCLUSIVE_HOST` to the exact hostname (without scheme or slash). Authorize that hostname in Firebase Authentication. With this option active, owner pages/APIs are served only on that hostname and all photographer/guest paths are denied there; the regular PicCatchy hostname cannot reach owner endpoints. Do not set this to your existing public hostname or it will intentionally block normal PicCatchy pages there. This optional infrastructure setup has not been activated or verified against Vercel. Without it, the owner portal shares the public site's browser origin: keep owner sessions short and do not use the photographer portal in the same browser session. The aggregate revenue CSV export is audited and excludes payment identifiers and customer information.
+## Cost monitoring
+
+The Storage and Revenue sections show the R2 Standard original-photo monthly
+run-rate estimate and the hypothetical estimate if existing PostgreSQL originals
+move to R2. The Photographers table shows both estimates per studio, including
+cost share against its current plan's monthly list-price equivalent (annual
+plans are divided by 12; Free and plan overrides have no paid benchmark).
+An alert flags object-store estimates at or above 50% of that benchmark, or
+unpriced accounts with object-store originals. Optional server configuration:
+`OWNER_R2_USD_PER_GB_MONTH` (default 0.0185), `OWNER_COST_INR_PER_USD` (default 90),
+and `OWNER_R2_MONTHLY_BUDGET_INR` (no default threshold). These are assumptions,
+not live rates or invoices; changing them does not change subscriptions.
+
+Estimates use current original catalog bytes, including expired originals still
+awaiting physical cleanup. Local and unknown-provider originals are excluded
+from the cloud forecast. Any S3-compatible object-store originals are modeled
+at R2 rates, not billed-provider rates. Variants, orphan objects, temporary ZIPs,
+request charges, free allowances, taxes, actual PostgreSQL charges and all
+other operating expenses are not measured. Historical daily storage, actual
+invoices and net profit are not available. Existing captured charge reporting
+is independent. No storage provider is activated, no payment is initiated,
+and no customer photo or credentials are returned by this monitoring feature.
