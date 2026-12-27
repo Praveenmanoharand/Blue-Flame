@@ -25,12 +25,12 @@ async function assets(){
 }
 async function worker(){
  const handlers={},stored=new Map(),deleted=[],network=[];let claimed=0,skipped=0,offline=false;const cache={addAll:async reqs=>{for(const r of reqs){assert.equal(r.credentials,'omit');assert.equal(r.cache,'reload');stored.set(new URL(r.url).pathname,new Response('static '+new URL(r.url).pathname));}},match:async p=>stored.get(p)?.clone()};
- const keys=['unrelated-cache','piccatchy-studio-offline-v0','piccatchy-studio-offline-v1'];
+ const keys=['unrelated-cache','piccatchy-studio-offline-v0','piccatchy-studio-offline-v1','piccatchy-studio-offline-v2'];
  const context=vm.createContext({URL,Request,Response,self:{location:{origin},addEventListener:(n,f)=>handlers[n]=f,clients:{claim:async()=>{claimed++}},skipWaiting:async()=>{skipped++}},caches:{open:async()=>cache,keys:async()=>keys,delete:async k=>{deleted.push(k)}},fetch:async req=>{network.push(req.url);if(offline)throw Error('offline');return new Response('network live');}});
  vm.runInContext(read('piccatchy-sw.js'),context);
  const call=async(name,params={})=>{let task;handlers[name]({...params,waitUntil:p=>{task=p}});await task;};
  await call('install');assert.deepEqual([...stored.keys()],['/piccatchy-offline.html','/piccatchy-app-192.png']);assert.equal(skipped,0);
- await call('activate');assert.deepEqual(deleted,['piccatchy-studio-offline-v0']);assert.equal(claimed,1);
+ await call('activate');assert.deepEqual(deleted,['piccatchy-studio-offline-v0','piccatchy-studio-offline-v1']);assert.equal(claimed,1);
  const request=(url,extra={})=>({url:origin+url,method:'GET',mode:'navigate',destination:'document',...extra});
  async function intercept(r){let p;handlers.fetch({request:r,respondWith:v=>{p=v}});return p?await p:null;}
  assert.equal(await (await intercept(request('/admin'))).text(),'network live');

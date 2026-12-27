@@ -34,7 +34,7 @@ assert.match(html,/function route\(\)\{const mobileMenuWasOpen=closeMobileMenu\(
 console.log('PASS mobile admin: 12 routes, five navigation items, active state, modal focus, Escape, backdrop, close, desktop resize and account-page guard.');
 
 // The public landing page and all studio views share one SPA document.
-// Hide both the WebGL flame and its CSS fallback, without changing other effects.
+// The owner-provided admin design explicitly disables the decorative flame everywhere.
 assert.match(html,/body\[data-r=app\] #flame\{visibility:hidden\}/);
 assert.match(html,/body\[data-r=app\] \.aur\{display:none\}/);
 assert.match(html,/\.aur\{[^}]*animation:sway 22s/);
@@ -44,15 +44,12 @@ let draws=0,frame;
 const canvas={style:{},clientWidth:1280,clientHeight:400,getContext:()=>gl};
 const gl=new Proxy({getShaderParameter:()=>true,drawArrays(){draws++}},{get:(target,key)=>key in target?target[key]:(()=>({}))});
 const flameDocument={body:{dataset:{r:'home'},classList:classList()},hidden:false,getElementById:id=>id==='flame'?canvas:null};
-vm.runInNewContext(flameCode,{document:flameDocument,window:{flameHold:0},matchMedia:()=>({matches:false}),performance:{now:()=>0},addEventListener(){},requestAnimationFrame:cb=>{frame=cb},innerWidth:1280,innerHeight:800,scrollY:0});
-assert.equal(draws,1);
-frame(50);assert.equal(draws,2);assert.equal(canvas.style.opacity,1);
-flameDocument.body.dataset.r='app';
-for(const view of [...sidebar.matchAll(/data-v="(\w+)"/g)].map(m=>m[1])){
-  flameDocument.body.dataset.v=view;
-  frame(100+draws*50);
-  assert.equal(draws,2,view+' must not render the flame');
-  assert.equal(canvas.style.opacity,0);
+const flameContext=vm.createContext({document:flameDocument,window:{flameHold:0},matchMedia:()=>({matches:false}),performance:{now:()=>0},addEventListener(){},requestAnimationFrame:cb=>{frame=cb},innerWidth:1280,innerHeight:800,scrollY:0});
+assert.match(html,/\.orb,\.aur,\.grain,#flame,\.spk\{display:none!important\}/);
+for(const route of ['home','login','signup','pricing','app']){
+  flameDocument.body.dataset.r=route;
+  vm.runInContext(flameCode,flameContext);
+  assert.equal(draws,0,route+' must not render the decorative flame');
+  assert.equal(frame,undefined,route+' must not schedule decorative frames');
 }
-flameDocument.body.dataset.r='home';frame(500);assert.equal(draws,3);assert.equal(canvas.style.opacity,1);
-console.log('PASS flame: dashboard WebGL and fallback hidden, no dashboard redraws, landing animation resumes, liquid lettering retained.');
+console.log('PASS flame: owner-provided static admin design preserved, no decorative WebGL draws or frame scheduling.');

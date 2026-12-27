@@ -22,7 +22,7 @@
  }
  function manual(message){
   msg.textContent=message;
-  const guide=$('guide');guide.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  const guide=$('guide');guide.scrollIntoView({behavior:'instant'});
   tabs.find(t=>t.dataset.k===current)?.focus({preventScroll:true});
  }
  function ready(){
@@ -66,16 +66,5 @@
  if(mobile)msg.textContent='Guests can use PicCatchy directly in a browser. Install the desktop app from a Windows or Mac computer.';
  else if(!secure)msg.textContent='Desktop installation requires HTTPS or localhost.';
  else if(!window.pcDownloadPrompt&&!installed)msg.textContent='If your browser does not show an install prompt, use the Windows or Mac guide below.';
- // Preserve the supplied laptop and card animation without hiding useful content.
- if('IntersectionObserver' in window){
-  document.documentElement.classList.add('js');
-  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('on');observer.unobserve(entry.target)}}),{threshold:.15});
-  document.querySelectorAll('.rv').forEach(el=>observer.observe(el));
- }
- const stage=$('stage'),lap=$('lap');
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&matchMedia('(pointer: fine)').matches){
-  stage.addEventListener('pointermove',e=>{const r=stage.getBoundingClientRect();lap.style.setProperty('--ry',((e.clientX-r.left)/r.width-.5)*18+'deg');lap.style.setProperty('--rx',8+(.5-(e.clientY-r.top)/r.height)*12+'deg')});
-  stage.addEventListener('pointerleave',()=>{lap.style.removeProperty('--rx');lap.style.removeProperty('--ry')});
-  document.querySelectorAll('.card').forEach(el=>el.addEventListener('pointermove',e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',e.clientX-r.left+'px');el.style.setProperty('--my',e.clientY-r.top+'px')}));
- }
+
 })();

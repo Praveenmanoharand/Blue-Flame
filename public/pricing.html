@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#e7e4df">
+<meta name="theme-color" content="#F8F6F3">
 <title>Pricing &amp; Subscription Plans | PicCatchy</title>
 <meta name="description" content="Flexible subscription plans for wedding and event photographers. Start free on PicCatchy or upgrade to Pro and Studio for live camera tethering, R2 storage, and custom domains.">
 <meta property="og:type" content="website">
@@ -18,14 +18,14 @@
 <meta name="twitter:description" content="Transparent monthly &amp; annual plans for photographers delivering private AI-matched event galleries.">
 <meta name="twitter:image" content="/og-image.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap">
-<link rel="stylesheet" href="/site-common.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@300;400;500;600&family=Manrope:wght@200;300;400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/site-common.css?v=5d835a676549">
 <style>
-  .bill-tog{display:inline-flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:var(--card);box-shadow:inset 1px 1px 1px rgba(255,255,255,var(--hl)),0 0 0 1px var(--bd);margin:8px auto 0}
-  .bill-tog button{border:0;background:transparent;padding:9px 18px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink2);transition:background .2s,color .2s}
-  .bill-tog button.on{background:var(--gd);color:#fff;box-shadow:0 6px 16px rgba(42,36,110,.25)}
+  .bill-tog{display:inline-flex;align-items:center;gap:4px;padding:5px;border-radius:999px;background:var(--card);box-shadow:none;margin:8px auto 0}
+  .bill-tog button{border:0;background:transparent;padding:9px 18px;border-radius:999px;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink2);transition:none}
+  .bill-tog button.on{background:var(--gd);color:#fff;box-shadow:none}
   .save-b{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(46,160,90,.2);color:#1e8a4c;margin-left:4px}
-  @media(prefers-color-scheme:dark){.save-b{color:#5fe39a}}
+
   .pl{padding:30px;display:flex;flex-direction:column}
   .pl.ft{outline:2px solid var(--ac);outline-offset:-2px}
   .pl h2{font-size:24px;margin-top:12px}
@@ -43,31 +43,40 @@
   .fq{overflow:hidden}
   .fqb{width:100%;border:0;background:none;padding:20px 24px;text-align:left;font-weight:600;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:14px;cursor:pointer}
   .fqb span{width:18px;height:18px;position:relative;flex:none}
-  .fqb span::before,.fqb span::after{content:"";position:absolute;inset:0;margin:auto;background:var(--ac);border-radius:2px;transition:transform .25s ease,opacity .25s ease}
+  .fqb span::before,.fqb span::after{content:"";position:absolute;inset:0;margin:auto;background:var(--ac);border-radius:2px;transition:none}
   .fqb span::before{width:14px;height:2px}.fqb span::after{width:2px;height:14px}
   .fq.open .fqb span::after{transform:rotate(90deg);opacity:0}
-  .fqa{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s ease}
+  .fqa{display:grid;grid-template-rows:0fr;transition:none}
   .fq.open .fqa{grid-template-rows:1fr}
   .fqa>div{overflow:hidden}
   .fqa p{margin:0;padding:0 24px 20px;color:var(--ink2);font-size:14px;line-height:1.6}
 </style>
 <!-- piccatchy-brand-v1 -->
-<link id="pcFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2035%2046%22%20fill%3D%22%236553B7%22%3E%3Cpath%20d%3D%22M2%202H17C24%202%2030%206%2033%2013H23C21%208%2018%207%2014%208L2%2020ZM2%2025C7%2016%2012%2013%2016%2012C18%2019%2023%2020%2027%2016H33C30%2028%2023%2032%2013%2032H11V44H2Z%22%2F%3E%3C%2Fsvg%3E">
+<link id="pcFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2035%2046%22%20fill%3D%22%232D2A26%22%3E%3Cpath%20d%3D%22M2%202H17C24%202%2030%206%2033%2013H23C21%208%2018%207%2014%208L2%2020ZM2%2025C7%2016%2012%2013%2016%2012C18%2019%2023%2020%2027%2016H33C30%2028%2023%2032%2013%2032H11V44H2Z%22%2F%3E%3C%2Fsvg%3E">
 <style id="piccatchy-brand-v1">
 .pc-word{display:inline-flex;align-items:baseline;font-family:Inter,system-ui,sans-serif;letter-spacing:-.055em;white-space:nowrap;line-height:1;text-transform:none;font-size:inherit;font-weight:400}
 .pc-word strong{font-weight:800}.pc-word>span{font-weight:400}
 a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
-.pc-logo-svg{display:block;width:100%;height:100%;fill:#6553B7;flex:none}
-.brand .lgo,.brand .brand-mark,.brand .logo-icon,.pc-guest-mark,.pc-admin-mark{background:none!important;box-shadow:none!important;border:0!important;border-radius:0!important;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:25px!important;height:31px!important;padding:0!important;overflow:visible}
+.pc-logo-svg{display:block;width:100%;height:100%;fill:#2D2A26;flex:none}
+.brand .lgo,.brand .brand-mark,.brand .logo-icon,.pc-guest-mark,.pc-admin-mark{background:none!important;box-shadow:none;border:0!important;border-radius:0!important;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:25px!important;height:31px!important;padding:0!important;overflow:visible}
 .brand .brand-mark{width:27px!important;height:34px!important}
-.brand .brand-mark svg{width:100%;height:100%;fill:#6553B7}
+.brand .brand-mark svg{width:100%;height:100%;fill:#2D2A26}
 .pc-guest-mark{width:20px!important;height:25px!important}
 .pc-admin-mark{width:20px!important;height:25px!important}
 .pc-admin-title{display:flex;align-items:center;gap:8px;min-width:0}
 .pc-guest-mark[hidden],.pc-proof-mark[hidden]{display:none!important}
 .sidebar .brand .pc-logo-svg,.ftd .brand .pc-logo-svg,footer .brand .pc-logo-svg,.brand .pc-proof-mark .pc-logo-svg{fill:#fff}
-@media(prefers-color-scheme:dark){.brand .lgo .pc-logo-svg,.pc-guest-mark .pc-logo-svg,.pc-admin-mark .pc-logo-svg{fill:#fff}}
+
 @media(max-width:420px){a.brand:has(.pc-word){gap:6px}.brand .lgo{width:19px!important;height:25px!important}.pc-guest-mark{width:17px!important;height:23px!important}}
+</style>
+<style id="piccatchy-light-theme">
+/* Critical theme remains available even before the shared CSS loads. */
+:root{color-scheme:light;--ink:#2D2A26;--ink2:#5C5751;--tx:#2D2A26;--ac:#2D2A26;--bg:#F8F6F3;--card:#FFFDFB;--in:#FFFDFB;--gd:#2D2A26;--bd:rgba(44,42,38,.08);--tint:transparent}
+html,body{background:#F8F6F3!important;color:#2D2A26;font-family:'Crimson Pro',Georgia,serif}
+h1,h2,h3,h4{font-family:Manrope,sans-serif!important;font-weight:300!important}
+h1{font-weight:200!important}
+.aur,.orb,.grain{display:none!important}
+.pc-logo-svg{fill:#2D2A26!important}
 </style>
 </head>
 <body class="has-mob-cta">
@@ -144,7 +153,7 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
           <li>Up to 20 multi-photographer camera uploader tokens</li>
           <li>PIN-protected client album proofing &amp; ZIP</li>
           <li>White-label portal (hide PicCatchy branding)</li>
-          
+
         </ul>
         <button type="button" class="gb" data-plan="studio">Subscribe to Studio →</button>
       </article>
@@ -193,7 +202,7 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
   <div class="w">
     <div class="fg">
       <div>
-        <a class="brand" href="/admin" style="color:#fff"><span class="lgo" aria-hidden="true"><svg class="pc-logo-svg" aria-hidden="true" viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></span><span class="pc-word"><strong>Pic</strong><span>Catchy</span></span></a>
+        <a class="brand" href="/admin" style="color:#2D2A26"><span class="lgo" aria-hidden="true"><svg class="pc-logo-svg" aria-hidden="true" viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></span><span class="pc-word"><strong>Pic</strong><span>Catchy</span></span></a>
         <p style="font-size:14px;color:#b2aec0;margin:10px 0 0;max-width:320px">Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p>
       </div>
       <div>
@@ -218,7 +227,7 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
 </footer>
 
 <div class="mob-cta" aria-label="Quick actions">
-  <a class="gb sm" href="#plans" style="background:rgba(255,255,255,.14);color:#fff;box-shadow:none">View Plans</a>
+  <a class="gb sm" href="#plans" style="background:transparent;color:#2D2A26;box-shadow:none">View Plans</a>
   <a class="gb sm pr" href="/admin#/app/overview">Start Free →</a>
 </div>
 
@@ -229,7 +238,7 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
       <button type="button" class="gb sm" id="sub_close" aria-label="Close modal">✕</button>
     </div>
     <p id="sub_desc" style="margin:0;color:var(--ink2);font-size:14px">Sign in to your Studio account to subscribe. If checkout is unavailable, submit an enquiry instead.</p>
-    <div id="sub_auth_box" hidden style="padding:12px 14px;border-radius:14px;background:rgba(91,77,208,.12);border:1px solid rgba(91,77,208,.28);font-size:13px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <div id="sub_auth_box" hidden style="padding:12px 14px;border-radius:14px;background:rgba(44,42,38,.12);border:1px solid rgba(44,42,38,.28);font-size:13px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
       <span>Already own this studio? Sign in to pay directly via Razorpay.</span>
       <a class="gb sm pr" href="/admin#/app/billing">Admin Sign In &amp; Pay →</a>
     </div>

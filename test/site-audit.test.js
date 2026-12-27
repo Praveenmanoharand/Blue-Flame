@@ -15,6 +15,25 @@ const fetch=require('./offline-transport').createTransport(require('../server').
  for(const route of ['/e/private-token','/proof/private-token','/live/private-token']){const r=await fetch('http://localhost'+route);assert.match(await r.text(),/name="robots" content="noindex,nofollow"/)}
  const img=Buffer.from(await (await fetch('http://localhost/og-image.png')).arrayBuffer());assert.equal(img.readUInt32BE(16),1200);assert.equal(img.readUInt32BE(20),630);
  const catalog=await (await fetch('http://localhost/camera-compatibility')).text();assert.equal((catalog.match(/class="lg soft cam-card"/g)||[]).length,93);assert.match(catalog,/Alpha 7 V/);const zip=await fetch('http://localhost/blueflame-camera-uploader.zip');assert.equal(zip.status,200);assert.equal(zip.headers.get('content-type'),'application/zip');assert.equal(Buffer.from(await zip.arrayBuffer()).subarray(0,2).toString(),'PK');
+ // Public HTML must invalidate the one-day stylesheet cache when the theme changes.
+ const crypto=require('node:crypto');
+ const cssBytes=fs.readFileSync(path.join(__dirname,'../public/site-common.css'));
+ const themeVersion=crypto.createHash('sha256').update(cssBytes).digest('hex').slice(0,12);
+ for(const route of ['/pricing','/privacy','/terms','/cookies','/support','/contact','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/camera-compatibility','/404']){
+  const r=await fetch('http://localhost'+route),html=await r.text();
+  assert.equal(r.status,route==='/404'?404:200,route);
+  assert.ok(html.includes('/site-common.css?v='+themeVersion),route+' must request the fresh CSS');
+  assert.match(html,/<style id="piccatchy-light-theme">[\s\S]*?background:#F8F6F3!important/,route);
+ }
+ const versioned=await fetch('http://localhost/site-common.css?v='+themeVersion);
+ assert.equal(versioned.status,200);
+ assert.equal(await versioned.text(),cssBytes.toString('utf8'));
+ for(const route of ['/proof','/admin/download','/piccatchy-offline.html','/live']){
+  const r=await fetch('http://localhost'+route),html=await r.text();
+  assert.equal(r.status,200,route);
+  assert.match(html,/<meta name="theme-color" content="#F8F6F3"/i,route);
+  assert.match(html,/id="piccatchy-light-theme"/,route);
+ }
  const css=await (await fetch('http://localhost/site-common.css')).text();
  assert.match(css,/\.nav\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1.25fr\)/);
  assert.match(css,/\.nav>\.gb\{grid-column:2;grid-row:1/);
