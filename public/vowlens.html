@@ -790,7 +790,7 @@ async function bootLive(){setPcGuestBrand(location.protocol==="file:"||new URLSe
     const response = initialEvent ? await initialEvent : {value:await gapi("GET","/api/e/"+TOKEN)};
     if(response.error)throw response.error;
     const e=response.value;
-    LIVE = true;loadFace().catch(()=>{});
+    LIVE = true;trackEventVisit();loadFace().catch(()=>{});
     Object.assign(EVENT,{name:e.name,date:e.date,downloadQuality:e.downloadQuality==='compressed'?'compressed':'original',watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||"",multi:!!e.multi,fns:Array.isArray(e.fns)?e.fns:[]});
     Object.assign(CONTACT,e.contact||{});
     document.body.classList.add("live");
@@ -829,7 +829,14 @@ async function bootLive(){setPcGuestBrand(location.protocol==="file:"||new URLSe
 /* ===== cookie consent + analytics ===== */
 const CONSENT_KEY="bf_cookie_consent_v1";
 const getConsent=()=>{try{return JSON.parse(localStorage.getItem(CONSENT_KEY)||"null")}catch(e){return null}};
+const visitedEvents=new Set();
+function trackEventVisit(){
+ if(!LIVE||!TOKEN||getConsent()?.level!=="all"||visitedEvents.has(TOKEN))return;
+ const token=TOKEN;visitedEvents.add(token);
+ gapi("POST","/api/e/"+token+"/visit",{consent:true},{silent:true}).catch(()=>visitedEvents.delete(token));
+}
 function gTrack(evName){
+ if(evName==="guest_view")trackEventVisit();
  const c=getConsent();if(!c||c.level!=="all")return;
  fetch("/api/analytics",{method:"POST",headers:{...XH,"Content-Type":"application/json"},body:JSON.stringify({event:evName,path:/^\/(e|live)\//.test(location.pathname)?"/guest-event":location.pathname}),keepalive:true}).catch(()=>{});
 }
@@ -848,7 +855,7 @@ showGuestConsent(false);
 
 /* ===== history navigation: back button / swipe goes one step at a time ===== */
 let progBack=false,fbAsked=false,fbR=0;const fbTags=new Set();
-const fbDone=()=>{try{return localStorage.getItem("vl_fbd")==="1"}catch(e){return false}};
+const fbDone=()=>{try{return localStorage.getItem("vl_fbd_"+(TOKEN||"demo"))==="1"}catch(e){return false}};
 try{history.scrollRestoration="manual"}catch(e){}
 history.replaceState({v:"home",d:0},"");
 function go(s){const st=history.state||{v:"home",d:0},v=st.v,d=st.d||0;
@@ -882,12 +889,21 @@ function fbContact(){const c=CONTACT,d=x=>(x||"").replace(/\D/g,""),ig=igUser(c.
  if(ig)B.push(`<a class="gb" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(ig)}">${ic.ig}${T("igdm")}</a>`);
  if(d(c.phone))B.push(`<a class="gb" href="tel:${d(c.phone)}">${ic.ph}${T("call")}</a>`);
  return `${c.name?`<div class="nm">${esc(c.name)}</div>`:""}<p>${T("fbcp")}</p><div class="cb">${B.join("")}</div>`}
-function fbSend(){
+let fbSending=false,fbRequestId=null,fbRequestToken="";
+async function fbSend(){
+ if(fbSending||!fbR)return;
+ fbSending=true;const token=TOKEN; $("fbsb").disabled=true;
  const tagMap = { fast: "Fast matching", photos: "Great photos", easy: "Super easy", quality: "High quality" };
  const selectedTags = [...fbTags].map(k => tagMap[k] || k);
  const o={rating:fbR,comment:$("fbc").value.trim().slice(0,300),tags:selectedTags,event:EVENT.name,t:Date.now()};
- try{const a=JSON.parse(localStorage.getItem("blueflame_feedback")||"[]");a.push(o);localStorage.setItem("blueflame_feedback",JSON.stringify(a.slice(-200)));localStorage.setItem("vl_fbd","1")}catch(e){}
- if(LIVE&&TOKEN)gapi("POST","/api/e/"+TOKEN+"/feedback",{rating:o.rating,comment:o.comment,tags:o.tags}).catch(er=>console.error("fb err:", er));
+ try{
+ if(LIVE&&token){if(!fbRequestId||fbRequestToken!==token){fbRequestId=crypto.randomUUID();fbRequestToken=token;}const result=await gapi("POST","/api/e/"+token+"/feedback",{rating:o.rating,comment:o.comment,tags:o.tags,requestId:fbRequestId});if(!result?.ok)throw Error("Feedback not saved");}
+ if(token!==TOKEN)return;
+ try{localStorage.setItem("vl_fbd_"+(token||"demo"),"1")}catch(e){}
+ fbRequestId=null;
+ }catch(err){if(token===TOKEN)toast("Feedback could not be saved. Please retry.");return;}
+ finally{fbSending=false;$("fbsb").disabled=!fbR;}
+
  $("tyt").textContent=T(fbR>=4?"ty1":"ty2",{e:EVENT.name});$("fbct").innerHTML=fbContact();$("fb1").hidden=true;$("fb2").hidden=false;$("fbs").scrollTop=0;if(fbR>=4)confetti()}
 $("stars").onclick=e=>{const b=e.target.closest(".st");if(b)setR(+b.dataset.n)};
 $("fbtg").onclick=e=>{const b=e.target.closest(".tg");if(!b)return;const k=b.dataset.k;fbTags.has(k)?fbTags.delete(k):fbTags.add(k);b.classList.toggle("on")};

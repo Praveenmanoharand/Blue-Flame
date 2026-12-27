@@ -1,0 +1,33 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const mail=require('../contact-mail');
+const data={name:'Test Studio',email:'studio@example.test',category:'Account & billing',message:'Please help with my test account.',website:''};
+const env={CONTACT_SMTP_ENABLED:'1',CONTACT_SMTP_HOST:'smtp.gmail.com',CONTACT_SMTP_PORT:'465',CONTACT_SMTP_USER:'piccatchy@gmail.com',CONTACT_SMTP_PASS:'test-placeholder'};
+let calls=0,opts,last;
+const fakeTransport=options=>{opts=options;return {sendMail:async message=>{last=message;calls++;return {accepted:['piccatchy@gmail.com']}}}};
+(async()=>{
+ assert.equal(mail.config({}),null);assert.equal(mail.config({...env,CONTACT_SMTP_PORT:'25'}),null);assert.equal(mail.config({...env,CONTACT_SMTP_PASS:''}),null);
+ assert.equal(mail.validateContact({...data,email:'x@example.test\r\nBcc:a@evil.test'}),null);assert.equal(mail.validateContact({...data,name:'Bad\nName'}),null);assert.equal(mail.validateContact({...data,website:'bot'}),null);assert.equal(mail.validateContact({...data,category:'Invalid'}),null);assert.equal(mail.validateContact({...data,message:'a'.repeat(1501)}),null);assert.equal(mail.validateContact({...data,email:['invalid']}),null);
+ const send=mail.createContactMailer(env,fakeTransport);await send({...data,to:'attacker@example.test',from:'attacker@example.test'});assert.equal(opts.secure,true);assert.equal(opts.tls.rejectUnauthorized,true);assert.equal(last.to,mail.RECIPIENT);assert.equal(last.from.address,env.CONTACT_SMTP_USER);assert.equal(last.replyTo.address,data.email);assert.match(last.text,/Please help/);assert.ok(last.signal instanceof AbortSignal);
+ await mail.createContactMailer({...env,CONTACT_SMTP_PORT:'587'},fakeTransport)(data);assert.equal(opts.requireTLS,true);assert.equal(opts.secure,false);
+ await assert.rejects(()=>mail.createContactMailer(env,()=>({sendMail:async()=>({accepted:[]})}))(data),/recipient not accepted/);
+ const realFactory=mail.createContactMailer;
+ let mode='success',routeCalls=0;
+ mail.createContactMailer=()=>async msg=>{routeCalls++;assert.equal(msg.email,data.email);if(mode==='failure')throw Error('secret test failure');return true;};
+ Object.assign(process.env,{DATA_DIR:fs.mkdtempSync(path.join(os.tmpdir(),'pc-contact-test-')),APP_MODE:'both',PUBLIC_SITE_URL:'http://localhost',ADMIN_EMAIL:'contact-test@example.test',ADMIN_PASSWORD:'test-password-123'});
+ for(const key of ['DATABASE_URL','VERCEL','S3_BUCKET'])delete process.env[key];
+ Object.assign(process.env,env);
+ const fetch=require('./offline-transport').createTransport(require('../server').handle);
+ const sendRequest=(payload,headers={})=>fetch('http://localhost/api/contact',{method:'POST',headers:{'content-type':'application/json','x-requested-with':'blueflame',origin:'http://localhost',...headers},body:JSON.stringify(payload)});
+ assert.equal((await sendRequest(data,{origin:'https://wrong-site.test'})).status,403);
+ assert.equal((await sendRequest(data,{'content-type':'text/plain'})).status,415);
+ assert.equal((await sendRequest({...data,email:'bad'})).status,400);
+ process.env.CONTACT_SMTP_ENABLED='0';assert.equal((await sendRequest(data)).status,503);
+ process.env.CONTACT_SMTP_ENABLED='1';let r=await sendRequest(data);assert.equal(r.status,201);assert.equal((await r.json()).ok,true);
+ mode='failure';r=await sendRequest(data);assert.equal(r.status,503);assert.doesNotMatch(await r.text(),/secret test failure/);
+ // Rate-limits protect the global destination even when SMTP fails.
+ r=await sendRequest(data);assert.equal(r.status,503);r=await sendRequest(data);assert.equal(r.status,429);
+ assert.equal(routeCalls,3);mail.createContactMailer=realFactory;
+ console.log('PASS SMTP config, TLS, fixed recipient, reply-to, validation, honeypot, origin, content type, disabled/failure states and rate limiting; no email sent.');
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});

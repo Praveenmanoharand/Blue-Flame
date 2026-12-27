@@ -19,7 +19,7 @@
     "test:camera:offline": "node test/camera-offline.test.js",
     "test:camera:all": "node test/camera-offline.test.js && node test/camera-ftp.test.js && node test/camera-pipeline.test.js && npm run test:ftp-security",
     "test:camera:wire": "node test/camera-wire.test.js",
-    "test:offline": "npm run test:camera:all && node test/api.test.js --offline && node test/postgres-recovery.test.js && node test/postgres-photos.test.js && node test/storage.test.js --offline && node test/storage-plan.test.js && node test/vercel.test.js --offline && node test/billing.test.js --offline && node test/catalog-load.test.js && node test/site-audit.test.js && node test/camera-wizard-ui.test.js && npm run test:retention && npm run test:settings && npm run test:social && npm run test:security && npm run test:mobile && npm run test:owner && npm run test:index-worker && npm run test:catalog-backup && npm run test:team-privacy-camera && npm run test:guest-accessibility && node test/scalability-queue.test.js",
+    "test:offline": "npm run test:camera:all && node test/api.test.js --offline && node test/postgres-recovery.test.js && node test/postgres-photos.test.js && node test/storage.test.js --offline && node test/storage-plan.test.js && node test/vercel.test.js --offline && node test/billing.test.js --offline && node test/catalog-load.test.js && node test/site-audit.test.js && node test/camera-wizard-ui.test.js && npm run test:retention && npm run test:settings && npm run test:social && npm run test:security && npm run test:mobile && npm run test:owner && npm run test:index-worker && npm run test:catalog-backup && npm run test:team-privacy-camera && npm run test:guest-accessibility && node test/scalability-queue.test.js && npm run test:contact && npm run test:delivery-features",
     "storage:check": "node --env-file=.env scripts/check-storage.js",
     "test:retention": "node test/retention.test.js",
     "retention:status": "node scripts/check-retention-job.js",
@@ -36,7 +36,9 @@
     "backup:file": "node scripts/backup-file.js",
     "test:team-privacy-camera": "node test/team-privacy-camera.test.js",
     "test:guest-accessibility": "node test/guest-accessibility.test.js",
-    "test:scale:queue": "node test/scalability-queue.test.js"
+    "test:contact": "node test/contact-mail.test.js",
+    "test:scale:queue": "node test/scalability-queue.test.js",
+    "test:delivery-features": "node test/delivery-features.test.js && node test/camera-reconnect.test.js"
   },
   "engines": {
     "node": ">=20.9.0"
@@ -46,6 +48,7 @@
     "bunyan": "^1.8.12",
     "lodash": "^4.17.15",
     "moment": "^2.22.1",
+    "nodemailer": "11.3.0",
     "pg": "^8.13.0",
     "sharp": "^0.35.6"
   },

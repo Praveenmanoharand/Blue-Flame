@@ -7,3 +7,5 @@ camera-uploader-package/
 public/blueflame-admin-*.html
 public/vowlens-*.html
 start-guest-tunnel.ps1
+.vowlens-watch-start-*.json*
+.vowlens-watch-state-*.json*

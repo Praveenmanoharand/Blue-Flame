@@ -19,3 +19,5 @@ camera-uploader-package/
 # Local HTML snapshots (never publish outdated admin or guest clients).
 public/blueflame-admin-*.html
 public/vowlens-*.html
+
+.vowlens-watch-start-*.json*

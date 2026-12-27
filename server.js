@@ -8,6 +8,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const billing = require('./billing');
 const retention = require('./retention');
 const ownerControl = require('./owner-control');
+const contactMail = require('./contact-mail');
 const {singleFlight,catalogIndex,mapLimit,batchResults}=require('./scalability');
 const IS_VERCEL = !!process.env.VERCEL;
 if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.env'))) {
@@ -770,6 +771,7 @@ const evPub = (e, baseUrl, counts) => {
     guest: e.guest,
     created: e.created,
     stats: guestStats(e, counts),
+    analytics: {visits:Number(e.stats?.visits)||0},
     proofing: getProofing(e),
     guest_url: baseUrl ? `${baseUrl}/e/${e.token}` : `/e/${e.token}`,
     feedback_count: fb.count,
@@ -958,7 +960,7 @@ function ownerDays(c){const n=Number(c.q.get('days'));return [7,30,90].includes(
 route('GET','/api/super-admin/overview',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const {users,...result}=await ownerSnapshot(ownerDays(c));send(c.res,200,result);});
 route('GET','/api/super-admin/users',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const {users}=await ownerSnapshot(7);const q=clean(c.q.get('q'),100).toLowerCase(),plan=c.q.get('plan'),status=c.q.get('status'),page=Math.max(1,Math.min(100000,parseInt(c.q.get('page'))||1));const selected=users.filter(u=>(!q||[u.name,u.email,u.id].some(v=>v.toLowerCase().includes(q)))&&(!['free','pro','studio'].includes(plan)||u.plan===plan)&&(!['active','suspended'].includes(status)||u.status===status)).sort((a,b)=>b.created-a.created||a.id.localeCompare(b.id));send(c.res,200,{users:selected.slice((page-1)*25,page*25),total:selected.length,page,pageSize:25});});
 route('POST','/api/super-admin/users/:id/status',{adminOnly:1},async c=>{const ss=requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,4000);if(!['suspend','restore'].includes(b.action)||!['security','abuse','support','resolved'].includes(b.reason))throw new HE(400,'Choose an action and reason');await mutateDb(()=>{const st=ownerControl.state(db);if(!ownerSession(c.req)||!st.sessions[ss.sid])throw new HE(401,'Owner sign-in required');const u=db.users.find(x=>x.id===c.p.id);if(!u)throw new HE(404,'Account not found');if(u.firebaseAuth?.uid===ownerConfig.uid||u.email===ENV_ADMIN_EMAIL)throw new HE(403,'Protected owner account');ownerReauth(st,b.code);u.ownerSuspended=b.action==='suspend';u.sv=(u.sv||1)+1;ownerControl.audit(st,'account.'+b.action,now(),{target:u.id,reason:b.reason});},{durable:true});send(c.res,200,{ok:true});});
-route('GET','/api/super-admin/health',{adminOnly:1},async c=>{requireOwner(c);const started=now();const hosted=await readRetentionJobStatus('hosted').catch(()=>null),local=await readRetentionJobStatus('local').catch(()=>null),vercelDeployment=await latestVercelDeployment();const view=x=>x?{state:!x.ok?'failed':now()-x.finishedAt>900000?'stale':x.failed>0?'degraded':'healthy',lastRun:x.finishedAt,deleted:numberSafe(x.deleted),failed:numberSafe(x.failed),pendingEvents:numberSafe(x.pendingEvents),ticketCleanup:x.ticketCleanup||null}:{state:'never-run',lastRun:null};const scheduler={hosted:view(hosted),local:view(local)},requests=apiRequestPressure(now()),alerts=[];if(hosted?.ticketCleanup?.ok===false)alerts.push({level:'warning',title:'Guest ticket cleanup failed',detail:'The next retention run will retry expired guest session cleanup.'});const globalErrors=kvStore?await kvStore.serviceErrorTotals(now()).catch(()=>null):null;if(globalErrors?.lastHour>0)alerts.push({level:globalErrors.lastHour>=10?'critical':'warning',title:'Shared API error counter',detail:globalErrors.lastHour+' recorded unexpected errors across shared database instances in the past hour.'});const indexed=indexingSummary(),workerBeat=await readRetentionJobStatus('index-worker').catch(()=>null),indexing={...indexed,worker:{state:workerBeat?(now()-workerBeat.finishedAt<120000?'recent':'stale'):'never-run',lastRun:workerBeat?.finishedAt||null}};if(indexing.failed||((indexing.pending||indexing.retrying)&&indexing.worker.state!=='recent'))alerts.push({level:'warning',title:'Photo indexing needs attention',detail:indexing.failed+' failed jobs; worker '+indexing.worker.state+'.'});if(c.kvErr)alerts.push({level:'critical',title:'Database connection failed',detail:'The protected health request could not refresh shared database state.'});if(scheduler.hosted.state==='failed'||scheduler.hosted.state==='stale'||scheduler.hosted.state==='degraded')alerts.push({level:scheduler.hosted.state==='failed'?'critical':'warning',title:'Hosted retention scheduler '+scheduler.hosted.state,detail:'Check the authorized scheduled job and its latest execution.'});else if(scheduler.hosted.state==='never-run')alerts.push({level:'warning',title:'Hosted retention scheduler has not run',detail:'Expiry cleanup and scheduled reminders need a recent worker run.'});if(vercelDeployment.state==='failed')alerts.push({level:'critical',title:'Latest production deployment failed',detail:'Check the Vercel deployment details before relying on this release.'});else if(vercelDeployment.state==='unavailable'&&process.env.VERCEL_ACCESS_TOKEN)alerts.push({level:'warning',title:'Vercel deployment check unavailable',detail:'Check the server-side token, project scope and Vercel API access.'});if(activeUploads>=Math.max(1,Math.ceil(UPLOAD_LIMIT*.8)))alerts.push({level:'warning',title:'Photo upload queue is near capacity',detail:activeUploads+' upload requests are active on this instance.'});if(activeVerifications>=Math.max(1,Math.ceil(VERIFY_LIMIT*.75)))alerts.push({level:'warning',title:'Photo verification queue is near capacity',detail:activeVerifications+' verification requests are active on this instance.'});if(ownerInstanceErrors>0)alerts.push({level:ownerInstanceErrors>=5?'critical':'warning',title:'Unhandled API errors observed',detail:ownerInstanceErrors+' unexpected API errors since this instance started.'});if(requests.count>=requests.threshold)alerts.push({level:'warning',title:'High API request volume on this instance',detail:requests.count+' requests in the approximate last minute; threshold is '+requests.threshold+'. This is a traffic signal, not proof of abuse.'});send(c.res,200,{database:c.kvErr?'unavailable':kvStore?'connected':IS_VERCEL?'unavailable':'local',storage:PG_PHOTOS?'postgres':s3Store?'object-store':'local',objectStore:s3Store?'configured':'not configured',firebase:socialConfig?'configured':'not configured',razorpay:rzpClient().configured?'configured':'not configured',paymentMode:!rzpClient().configured?'not-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_live_')?'live-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_test_')?'test-configured':'unknown',hosting:IS_VERCEL?'vercel-runtime':'local-runtime',vercelDeployment,scheduler,indexing,globalErrors,alerts,databaseQueue:kvStore?.diagnostics()||null,catalogWrites:{enabled:!!kvStore&&catalogBatchEnabled,distributedGuestLimits:!!kvStore&&process.env.GUEST_DISTRIBUTED_LIMITS==='1',...catalogMetrics,upload:{...pgUploadMetrics}},instance:{activeUploads,uploadLimit:UPLOAD_LIMIT,activeVerifications,apiErrors:ownerInstanceErrors,requestsLastMinute:requests.count,requestAlertThreshold:requests.threshold,startedAt:ownerInstanceStartedAt},sampleMs:now()-started,at:now()});});
+route('GET','/api/super-admin/health',{adminOnly:1},async c=>{requireOwner(c);const started=now();const hosted=await readRetentionJobStatus('hosted').catch(()=>null),local=await readRetentionJobStatus('local').catch(()=>null),vercelDeployment=await latestVercelDeployment();const view=x=>x?{state:!x.ok?'failed':now()-x.finishedAt>900000?'stale':x.failed>0?'degraded':'healthy',lastRun:x.finishedAt,deleted:numberSafe(x.deleted),failed:numberSafe(x.failed),pendingEvents:numberSafe(x.pendingEvents),ticketCleanup:x.ticketCleanup||null}:{state:'never-run',lastRun:null};const scheduler={hosted:view(hosted),local:view(local)},requests=apiRequestPressure(now()),alerts=[];if(hosted?.ticketCleanup?.ok===false)alerts.push({level:'warning',title:'Guest ticket cleanup failed',detail:'The next retention run will retry expired guest session cleanup.'});const globalErrors=kvStore?await kvStore.serviceErrorTotals(now()).catch(()=>null):null;if(globalErrors?.lastHour>0)alerts.push({level:globalErrors.lastHour>=10?'critical':'warning',title:'Shared API error counter',detail:globalErrors.lastHour+' recorded unexpected errors across shared database instances in the past hour.'});const storageStatus=await storageHealthProbe(c);if(storageStatus.state==='failed')alerts.push({level:'critical',title:'Photo storage unavailable',detail:'A read-only storage health check failed.'});const indexed=indexingSummary(),workerBeat=await readRetentionJobStatus('index-worker').catch(()=>null),indexing={...indexed,worker:{state:workerBeat?(now()-workerBeat.finishedAt<120000?'recent':'stale'):'never-run',lastRun:workerBeat?.finishedAt||null}};if(indexing.failed||((indexing.pending||indexing.retrying)&&indexing.worker.state!=='recent'))alerts.push({level:'warning',title:'Photo indexing needs attention',detail:indexing.failed+' failed jobs; worker '+indexing.worker.state+'.'});if(c.kvErr)alerts.push({level:'critical',title:'Database connection failed',detail:'The protected health request could not refresh shared database state.'});if(scheduler.hosted.state==='failed'||scheduler.hosted.state==='stale'||scheduler.hosted.state==='degraded')alerts.push({level:scheduler.hosted.state==='failed'?'critical':'warning',title:'Hosted retention scheduler '+scheduler.hosted.state,detail:'Check the authorized scheduled job and its latest execution.'});else if(scheduler.hosted.state==='never-run')alerts.push({level:'warning',title:'Hosted retention scheduler has not run',detail:'Expiry cleanup and scheduled reminders need a recent worker run.'});if(vercelDeployment.state==='failed')alerts.push({level:'critical',title:'Latest production deployment failed',detail:'Check the Vercel deployment details before relying on this release.'});else if(vercelDeployment.state==='unavailable'&&process.env.VERCEL_ACCESS_TOKEN)alerts.push({level:'warning',title:'Vercel deployment check unavailable',detail:'Check the server-side token, project scope and Vercel API access.'});if(activeUploads>=Math.max(1,Math.ceil(UPLOAD_LIMIT*.8)))alerts.push({level:'warning',title:'Photo upload queue is near capacity',detail:activeUploads+' upload requests are active on this instance.'});if(activeVerifications>=Math.max(1,Math.ceil(VERIFY_LIMIT*.75)))alerts.push({level:'warning',title:'Photo verification queue is near capacity',detail:activeVerifications+' verification requests are active on this instance.'});if(ownerInstanceErrors>0)alerts.push({level:ownerInstanceErrors>=5?'critical':'warning',title:'Unhandled API errors observed',detail:ownerInstanceErrors+' unexpected API errors since this instance started.'});if(requests.count>=requests.threshold)alerts.push({level:'warning',title:'High API request volume on this instance',detail:requests.count+' requests in the approximate last minute; threshold is '+requests.threshold+'. This is a traffic signal, not proof of abuse.'});send(c.res,200,{database:c.kvErr?'unavailable':kvStore?'connected':IS_VERCEL?'unavailable':'local',storage:PG_PHOTOS?'postgres':s3Store?'object-store':'local',objectStore:s3Store?'configured':'not configured',firebase:socialConfig?'configured':'not configured',razorpay:rzpClient().configured?'configured':'not configured',paymentMode:!rzpClient().configured?'not-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_live_')?'live-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_test_')?'test-configured':'unknown',hosting:IS_VERCEL?'vercel-runtime':'local-runtime',storageStatus,vercelDeployment,scheduler,indexing,globalErrors,alerts,databaseQueue:kvStore?.diagnostics()||null,catalogWrites:{enabled:!!kvStore&&catalogBatchEnabled,distributedGuestLimits:!!kvStore&&process.env.GUEST_DISTRIBUTED_LIMITS==='1',...catalogMetrics,upload:{...pgUploadMetrics}},instance:{activeUploads,uploadLimit:UPLOAD_LIMIT,activeVerifications,apiErrors:ownerInstanceErrors,requestsLastMinute:requests.count,requestAlertThreshold:requests.threshold,startedAt:ownerInstanceStartedAt},sampleMs:now()-started,at:now()});});
 let vercelHealthCache=null;
 async function latestVercelDeployment(){const token=process.env.VERCEL_ACCESS_TOKEN,project=process.env.VERCEL_PROJECT_ID;if(!token||!project)return {state:'not-configured',createdAt:null};if(vercelHealthCache&&now()-vercelHealthCache.at<60000)return vercelHealthCache.value;const url=new URL('https://api.vercel.com/v7/deployments');url.searchParams.set('projectId',project);url.searchParams.set('target','production');url.searchParams.set('limit','5');if(process.env.VERCEL_TEAM_ID)url.searchParams.set('teamId',process.env.VERCEL_TEAM_ID);try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);let response;try{response=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:controller.signal});}finally{clearTimeout(timer)}if(!response.ok){const value={state:'unavailable',createdAt:null};vercelHealthCache={at:now(),value};return value;}const body=await response.json(),deployments=(Array.isArray(body.deployments)?body.deployments:[]).filter(x=>x.target==='production');const latest=deployments[0];const status=String(latest?.readyState||latest?.state||'unknown').toUpperCase(),state=status==='READY'?'healthy':['BUILDING','QUEUED','INITIALIZING'].includes(status)?'building':['ERROR','CANCELED'].includes(status)?'failed':'unknown',value={state,createdAt:Number(latest?.createdAt)||null};vercelHealthCache={at:now(),value};return value;}catch{const value={state:'unavailable',createdAt:null};vercelHealthCache={at:now(),value};return value;}}
 function numberSafe(n){return Math.max(0,Number(n)||0);}
@@ -969,6 +971,20 @@ route('POST','/api/super-admin/reports/export',{adminOnly:1},async c=>{requireOw
 route('GET','/api/super-admin/audit',{adminOnly:1},c=>{requireOwner(c);send(c.res,200,{entries:(db.ownerControl?.audit||[]).slice(0,100)});});
 const cleanSupportText=(v,n)=>String(v==null?'':v).replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').trim().slice(0,n);
 function supportTicketView(t){return {id:t.id,subject:t.subject,category:t.category,status:t.status,createdAt:t.createdAt,updatedAt:t.updatedAt,messages:(t.messages||[]).map(m=>({from:m.from,body:m.body,at:m.at}))};}
+// Public contact inbox. No customer-supplied recipient, no auto-reply, no arbitrary headers.
+route('POST','/api/contact',{},async c=>{
+ const req=c.req;
+ let same=false;try{const origin=new URL(String(req.headers.origin||''));same=['http:','https:'].includes(origin.protocol)&&origin.host.toLowerCase()===String(req.headers.host||'').toLowerCase()&&(!IS_VERCEL||origin.protocol==='https:');}catch{}
+ if(!same||req.headers['sec-fetch-site']&&req.headers['sec-fetch-site']!=='same-origin')throw new HE(403,'Cross-origin contact request denied');
+ if(!/^application\/json(?:\s*;|$)/i.test(String(req.headers['content-type']||'')))throw new HE(415,'Use the contact form');
+ const raw=await jbody(req,10000),data=contactMail.validateContact(raw);
+ if(!data)throw new HE(400,'Please enter a valid name, email, category and message.');
+ if(!contactMail.config(process.env))throw new HE(503,'Email service is temporarily unavailable. Please email piccatchy@gmail.com directly.');
+ if(!await authLimit('contact:ip:'+ip(req),3,600000)||!await authLimit('contact:email:'+data.email.toLowerCase(),3,600000)||!await authLimit('contact:global',25,3600000))throw new HE(429,'Too many enquiries. Please try again later.');
+ try{const deliver=contactMail.createContactMailer(process.env);if(!deliver)throw Error('SMTP unavailable');await deliver(data);}
+ catch{throw new HE(503,'Unable to confirm delivery right now. Please email piccatchy@gmail.com directly or try again later.');}
+ send(c.res,201,{ok:true});
+});
 route('GET','/api/support/tickets',{auth:1,adminOnly:1},async c=>{if(!await authLimit('support-read:'+c.s.uid,60,60000))throw new HE(429,'Too many requests');const items=(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===c.s.uid).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,50);send(c.res,200,{tickets:items.map(supportTicketView)});});
 route('POST','/api/support/tickets',{auth:1,adminOnly:1},async c=>{if(!await authLimit('support-create:'+c.s.uid,5,3600000))throw new HE(429,'Support request limit reached. Try again later.');const b=await jbody(c.req,12000),subject=clean(b.subject,100),message=cleanSupportText(b.message,2000),category=['account','billing','upload','guest','other'].includes(b.category)?b.category:'other';if(subject.length<4||message.length<10)throw new HE(400,'Add a subject and at least 10 characters of detail.');const ticket=await mutateDb(()=>{const st=ownerControl.state(db);const open=st.supportTickets.filter(t=>t.ownerId===c.s.uid&&t.status!=='closed').length;if(open>=10)throw new HE(409,'Close or update an existing request before opening another.');if(st.supportTickets.length>=10000)throw new HE(503,'Support inbox is full. Try again later.');const at=now(),row={id:'sup_'+rid(8),ownerId:c.s.uid,subject,category,status:'open',createdAt:at,updatedAt:at,studioReadAt:at,messages:[{from:'studio',body:message,at}]};st.supportTickets.unshift(row);ownerControl.audit(st,'support.ticket.created',at,{target:row.id,reason:category});return row;},{durable:true});send(c.res,201,{ticket:supportTicketView(ticket)});});
 route('GET','/api/super-admin/tickets',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const tickets=(db.ownerControl?.supportTickets||[]).slice().sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,100).map(t=>{const u=db.users.find(x=>x.id===t.ownerId);const email=String(u?.email||''),at=email.indexOf('@');return {...supportTicketView(t),studio:String(u?.settings?.name||u?.name||'Studio').slice(0,100),email:at>0?email.slice(0,1)+'***@'+email.slice(at+1):'Unavailable'};});send(c.res,200,{tickets});});
@@ -2019,6 +2035,19 @@ for (const k of ['thumb', 'web', 'file']) route('GET', '/api/photos/:pid/' + k, 
 });
 
 /* stats, moderation, settings */
+let storageProbeCache=null;
+async function storageHealthProbe(c){
+  if(c.kvErr)return {state:'failed',checkedAt:now()};
+  if(storageProbeCache&&now()-storageProbeCache.checkedAt<30000)return storageProbeCache;
+  let state='healthy';
+  try{
+    if(PG_PHOTOS){if(!kvStore)throw Error('unavailable');await kvStore.getBlobTotalBytes();}
+    else if(s3Store){state='configured';} // No billable object-store request from routine monitoring.
+    else if(IS_VERCEL)state='failed';
+    else await fs.promises.access(PH,fs.constants.R_OK|fs.constants.W_OK);
+  }catch{state='failed';}
+  return storageProbeCache={state,checkedAt:now()};
+}
 let storageWarningCache=null;
 const storageWarningFlight=singleFlight(1);
 async function sharedStorageWarning(){
@@ -2030,10 +2059,12 @@ async function sharedStorageWarning(){
 }
 route('GET','/api/storage/usage',{auth:1,adminOnly:1},async c=>{
   const uid=c.s.uid,photos=db.photos.filter(p=>getEv(p.eid)?.ownerId===uid);
-  const requested=c.q.get('eventId');let eventUsage=null;if(requested){const e=getEv(requested);if(!e||e.ownerId!==uid)throw new HE(404,'Event not found');const list=eventPhotosFor(e.id),counts=await getGuestCounts([e]),stats=guestStats(e,counts);eventUsage={photoCount:list.length,originalBytes:list.reduce((n,p)=>n+Math.max(0,Number(p.size)||0),0),singleDownloads:stats.single,zipDownloads:stats.zip};}
+  const requested=c.q.get('eventId');let eventUsage=null;if(requested){const e=getEv(requested);if(!e||e.ownerId!==uid)throw new HE(404,'Event not found');const list=eventPhotosFor(e.id),counts=await getGuestCounts([e]),stats=guestStats(e,counts);eventUsage={photoCount:list.length,originalBytes:list.reduce((n,p)=>n+Math.max(0,Number(p.size)||0),0),singleDownloads:stats.single,zipDownloads:stats.zip,visits:Number(e.stats?.visits)||0,searches:stats.searches,matches:stats.matches};}
   if(PG_PHOTOS&&kvStore)await sharedStorageWarning();
   const recent=storageWarningCache&&now()-storageWarningCache.at<30000;
-  send(c.res,200,{eventUsage,originalBytes:photos.reduce((n,p)=>n+(Number(p.size)||0),0),photos:photos.length,mode:PG_PHOTOS?'postgres':s3Store?'object':'local',sharedTemporary:PG_PHOTOS?{capacityBytes:PG_TOTAL_CAP,usedPercent:recent?Math.min(100,Math.round(storageWarningCache.used/PG_TOTAL_CAP*100)):null}:null});
+  const limit=getPlanEnt(uid).features.maxPhotosPerEvent;
+  const eventAlerts=getUserSettings(uid).warn!==false&&limit!==null?eventIndex.group(uid).map(e=>({eventId:e.id,eventName:e.name,count:eventPhotosFor(e.id).length,limit})).filter(e=>e.count>=Math.ceil(limit*.8)):[];
+  send(c.res,200,{eventUsage,eventAlerts,originalBytes:photos.reduce((n,p)=>n+(Number(p.size)||0),0),photos:photos.length,mode:PG_PHOTOS?'postgres':s3Store?'object':'local',sharedTemporary:PG_PHOTOS?{capacityBytes:PG_TOTAL_CAP,usedPercent:recent?Math.min(100,Math.round(storageWarningCache.used/PG_TOTAL_CAP*100)):null}:null});
 });
 route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '';
@@ -2707,6 +2738,14 @@ route('GET', '/api/e/:t', { guestOnly: 1 }, c => {
     studioName: rawCt.name || (ownerSettings && ownerSettings.name) || ''
   });
 });
+// Consent-only page views; no identifiers or selfies are retained.
+route('POST','/api/e/:t/visit',{guestOnly:1},async c=>{
+  const e=guestEv(c),b=await jbody(c.req,1000);
+  if(b.consent!==true)throw new HE(400,'Analytics consent required');
+  if(!await authLimit('event-visit:'+e.id+':'+ip(c.req),600,60000,true))throw new HE(429,'Too many requests');
+  await mutateDb(()=>{const ev=guestEv(c);ev.stats ||= {};ev.stats.visits=(Number(ev.stats.visits)||0)+1;},{durable:true});
+  send(c.res,200,{ok:true});
+});
 route('GET', '/api/e/:t/rev', { guestOnly: 1 }, c => {
   const e = guestEv(c);
   if (!rl('v:' + ip(c.req), 6000, 60e3)) throw new HE(429, 'slow down');
@@ -2859,19 +2898,25 @@ route('POST', '/api/e/:t/feedback', { guestOnly: 1 }, async c => {
   const e0 = uniqueGuestEvent(c.p.t);
   if (!e0) throw new HE(404, 'event not found');
   if (e0.status === 'Draft') throw new HE(404, 'event is not published');
-  if (!rl('fb:' + ip(c.req) + e0.id, 20, 300e3)) throw new HE(429, 'slow down');
+  if (!await authLimit('fb:' + ip(c.req) + e0.id, 60, 300e3)) throw new HE(429, 'slow down');
   const b = await jbody(c.req, 2e4);
-  const rating = parseInt(b.rating, 10);
-  if (!rating || rating < 1 || rating > 5) throw new HE(400, 'rating must be between 1 and 5');
+  const rating = Number(b.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HE(400, 'rating must be between 1 and 5');
   const comment = clean(b.comment, 400);
   const tags = Array.isArray(b.tags) ? b.tags.slice(0, 10).map(t => clean(t, 40)).filter(Boolean) : [];
-  const item = { id: 'fb_' + rid(5), rating, comment, tags, created: now() };
-  await mutateDb(() => {
+  const requestId=typeof b.requestId==='string'&&/^[a-f0-9-]{36}$/i.test(b.requestId)?b.requestId:null;
+  const result=await mutateDb(() => {
     const e = uniqueGuestEvent(c.p.t);
-    if (!e) throw new HE(404, 'event not found');
+    if (!e || e.status==='Draft') throw new HE(404, 'event not found');
     e.feedback = e.feedback || [];
-    e.feedback.unshift(item);
-  });
+    const existing=requestId&&e.feedback.find(f=>f.requestId===requestId);
+    if(existing)return {item:existing,duplicate:true};
+    if(e.feedback.length>=5000)throw new HE(429,'Review limit reached');
+    const item={id:'fb_'+rid(8),rating,comment,tags,created:now(),...(requestId&&{requestId})};
+    e.feedback.unshift(item);return {item,duplicate:false};
+  },{durable:true});
+  const {item,duplicate}=result;
+  if(duplicate)return send(c.res,200,{ok:true,feedback:item});
   broadcastFlow({ type: 'feedback', eid: e0.id, rating, comment, message: `⭐ New guest review: ${rating}★${comment ? ' - "' + comment + '"' : ''}` });
   send(c.res, 201, { ok: true, feedback: item });
 });

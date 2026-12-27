@@ -241,6 +241,7 @@ Sony FTP-compatible camera settings
     if (args.session) wargs.push('--session', String(args.session));
     if (args.function) wargs.push('--function', String(args.function));
     if (args.backfill) wargs.push('--backfill');
+    if (args.compress) wargs.push('--compress');
     if (!args.root) wargs.push('--replay-folder',root); // recover only this event's dedicated FTP inbox
     if (args.watch.length && !args.backfill) console.log('[watch] Combined mode replays its FTP inbox but skips existing external tether files on first run.');
     console.log('  [watch] starting watch-folder.js ...');

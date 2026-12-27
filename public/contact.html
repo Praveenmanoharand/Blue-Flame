@@ -61,6 +61,7 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
 @media(max-width:760px){.pc-contact-layout{grid-template-columns:1fr;gap:14px}.pc-contact-page .hero{padding-top:32px}.pc-contact-panel{padding:22px}.pc-contact-page .w{padding-inline:14px}}
 @media(max-width:440px){.pc-contact-fields{grid-template-columns:1fr}.pc-contact-panel{padding:18px}}
 </style>
+<style>.pc-contact-error{color:#b42318!important}@media(prefers-color-scheme:dark){.pc-contact-error{color:#ff9f91!important}}.pc-contact-form .gb:disabled{opacity:.68}</style>
 </head>
 <body class="pc-contact-page">
 <a class="skip-link" href="#main">Skip to contact</a>
@@ -86,13 +87,13 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
 <div class="pc-contact-method"><b>Already using PicCatchy?</b><a href="/admin#/app/help">Open your support dashboard</a><span>Submit a private ticket and track the team's replies. Sign-in required.</span></div>
 <div class="pc-contact-method"><b>Event guest?</b><a href="/guest/support">Guest photo help</a><span>For a missing event or photo, contact your photographer first.</span></div>
 </section>
-<section class="lg soft pc-contact-panel" aria-labelledby="formTitle"><h2 id="formTitle">Send us a message</h2><p>Complete the details to prepare your email.</p>
-<form id="pcContactForm" class="pc-contact-form">
+<section class="lg soft pc-contact-panel" aria-labelledby="formTitle"><h2 id="formTitle">Send us a message</h2><p>Send your enquiry directly to our support inbox.</p>
+<form id="pcContactForm" class="pc-contact-form"><div hidden aria-hidden="true"><label for="pcWebsite">Website</label><input name="website" id="pcWebsite" tabindex="-1" autocomplete="off"></div>
 <div class="pc-contact-fields"><label class="f" for="pcName">Name<input class="in" id="pcName" name="name" autocomplete="name" required maxlength="100"></label><label class="f" for="pcEmail">Email<input class="in" type="email" id="pcEmail" name="email" autocomplete="email" required maxlength="200"></label></div>
 <label class="f" for="pcCategory">Enquiry type<select class="in" id="pcCategory" name="category" required><option value="">Select a topic</option><option>Sales &amp; partnership</option><option>Account &amp; billing</option><option>Camera setup &amp; upload</option><option>Guest photo delivery</option><option>Privacy &amp; data</option><option>Other</option></select></label>
 <label class="f" for="pcMessage">Message<textarea class="in" id="pcMessage" name="message" minlength="10" maxlength="1500" rows="6" required placeholder="Tell us how we can help."></textarea></label>
-<p class="pc-contact-note">Do not include passwords, verification codes, private photo links or sensitive information. Your email app will open with a prepared draft; nothing is sent automatically.</p>
-<button class="gb" type="submit">Open email draft</button><div id="pcContactStatus" class="pc-contact-status" role="status" aria-live="polite"></div>
+<p class="pc-contact-note">Do not include passwords, verification codes, private photo links or sensitive information. By sending, you agree that these details may be used to respond to your enquiry. See our <a href="/privacy">Privacy Policy</a>.</p>
+<button class="gb" type="submit" id="pcContactSubmit">Send message</button><div id="pcContactStatus" class="pc-contact-status" role="status" aria-live="polite"></div>
 </form><noscript><p>JavaScript is unavailable. Email <a href="mailto:piccatchy@gmail.com">piccatchy@gmail.com</a> directly.</p></noscript></section>
 </div></main><footer class="ftd">
   <div class="w">
@@ -105,4 +106,21 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
   </div>
 </footer>
 
-<script src="/site-common.js"></script><script>document.getElementById("pcContactForm").addEventListener("submit",function(e){e.preventDefault();if(!this.reportValidity())return;const f=new FormData(this),subject="PicCatchy enquiry: "+f.get("category"),body=["Name: "+f.get("name"),"Email: "+f.get("email"),"Topic: "+f.get("category"),"",String(f.get("message"))].join("\n");document.getElementById("pcContactStatus").textContent="Your email app should open with the draft. If it does not, email piccatchy@gmail.com directly.";window.location.href="mailto:piccatchy@gmail.com?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);});</script></body></html>
+<script src="/site-common.js"></script><!-- piccatchy-contact-smtp-v1 --><script>
+(function(){
+ const form=document.getElementById('pcContactForm'),button=document.getElementById('pcContactSubmit'),status=document.getElementById('pcContactStatus');
+ let busy=false;
+ form.addEventListener('submit',async function(e){
+  e.preventDefault();if(busy||!form.reportValidity())return;
+  const f=new FormData(form),data={name:f.get('name'),email:f.get('email'),category:f.get('category'),message:f.get('message'),website:f.get('website')||''};
+  busy=true;button.disabled=true;button.textContent='Sending…';status.textContent='Sending your message…';
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),23000);
+  try{
+   const res=await fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'blueflame'},body:JSON.stringify(data),signal:controller.signal});
+   const body=await res.json().catch(()=>({}));if(!res.ok||body.ok!==true)throw new Error(body.error||'Unable to confirm delivery. Please try again later.');
+   form.reset();status.textContent='Message accepted for delivery. Thank you! We will reply to the email you provided.';status.classList.remove('pc-contact-error');
+  }catch(error){status.classList.add('pc-contact-error');status.textContent=error.name==='AbortError'?'Delivery could not be confirmed. Please wait before retrying or email piccatchy@gmail.com directly.':error.message||'Unable to send. Please email piccatchy@gmail.com directly.';}
+  finally{clearTimeout(timer);busy=false;button.disabled=false;button.textContent='Send message';}
+ });
+})();
+</script></body></html>
