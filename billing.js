@@ -139,6 +139,7 @@ function publicBillingSummary(db, nowMs = Date.now()) {
   const effectivePlan = getEffectiveTier(db, nowMs);
   return {
     plan: effectivePlan,
+    coupon: effectivePlan!=='free'?b.coupon||null:null,
     storedPlan: b.plan || 'free',
     cycle: b.cycle === 'annual' ? 'annual' : 'monthly',
     status: effectivePlan === 'free' && ['active', 'authenticated'].includes(b.status) ? 'free' : (b.status || 'free'),
@@ -232,11 +233,13 @@ function createRazorpayClient({
     return json;
   }
 
-  async function createPlan({ tier, cycle }) {
+  async function createPlan({ tier, cycle, amountPaise }) {
     const spec = PLANS[tier];
     if (!spec || tier === 'free') throw Object.assign(new Error('Invalid paid plan'), { status: 400 });
     const isAnnual = cycle === 'annual';
-    const amount = isAnnual ? spec.annualPaise : spec.monthlyPaise;
+    const base = isAnnual ? spec.annualPaise : spec.monthlyPaise;
+    const amount = amountPaise===undefined?base:amountPaise;
+    if(!Number.isSafeInteger(amount)||amount<100||amount>base)throw new Error("Invalid subscription amount");
     return request('POST', '/plans', {
       period: isAnnual ? 'yearly' : 'monthly',
       interval: 1,
@@ -297,7 +300,7 @@ function applyRemoteSubscription(b, sub, fallback = {}) {
   const cycle=(fallback.cycle||notes.cycle||b.cycle)==='annual'?'annual':'monthly';
   const id=sub?.id||fallback.subscriptionId||b.subscriptionId;
   const changed=id!==b.subscriptionId;
-  if(changed){b.currentStart=0;b.currentEnd=0;b.paymentId='';b.lastWebhookAt=0;b.cancelAtCycleEnd=false;}
+  if(changed){b.coupon=b.pending?.[id]?.coupon||null;b.currentStart=0;b.currentEnd=0;b.paymentId='';b.lastWebhookAt=0;b.cancelAtCycleEnd=false;}
   b.plan=['pro','studio'].includes(tier)?tier:'free';
   b.cycle=cycle;b.status=sub?.status||fallback.status||b.status||'created';b.subscriptionId=id;
   b.razorpayPlanId=sub?.plan_id||fallback.razorpayPlanId||b.razorpayPlanId;

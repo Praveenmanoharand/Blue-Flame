@@ -1,0 +1,26 @@
+/* Desktop install controls fit the existing PicCatchy studio light/dark theme. */
+.pc-pwa-entry{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap}
+.pc-pwa-entry svg{width:17px;height:17px;flex:none}
+.pc-pwa-badge{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(101,83,183,.24);border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;color:var(--ac,#6553b7)}
+.pc-pwa-badge::before{content:"";width:7px;height:7px;border-radius:50%;background:#4d9c72}
+.pc-pwa-dialog{width:min(560px,calc(100vw - 32px));max-height:min(85vh,700px);overflow:auto;border:1px solid rgba(128,119,169,.28);border-radius:26px;background:var(--pc-pwa-panel,#fffdfb);color:var(--ink,#25241f);padding:0;box-shadow:0 24px 80px rgba(22,17,38,.25);font:inherit}
+.pc-pwa-dialog::backdrop{background:rgba(17,15,25,.55);backdrop-filter:blur(5px)}
+.pc-pwa-body{padding:28px;display:grid;gap:20px}
+.pc-pwa-top{display:flex;gap:14px;align-items:center}
+.pc-pwa-icon{width:60px;height:60px;border-radius:15px;flex:none;box-shadow:0 5px 18px rgba(75,56,151,.15)}
+.pc-pwa-title{font-size:23px;font-weight:700;line-height:1.2;margin:0}
+.pc-pwa-top p,.pc-pwa-desc,.pc-pwa-note{margin:5px 0 0;font-size:13px;color:var(--ink2,#625e69);line-height:1.55}
+.pc-pwa-close{margin-left:auto;align-self:flex-start;border:1px solid rgba(128,119,169,.24);background:transparent;color:inherit;border-radius:50%;width:34px;height:34px;font-size:20px;cursor:pointer;flex:none}
+.pc-pwa-install-options{display:grid;gap:10px}
+.pc-pwa-os{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start;border:1px solid rgba(128,119,169,.24);background:rgba(101,83,183,.045);padding:14px;border-radius:15px}
+.pc-pwa-osmark{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;background:rgba(101,83,183,.12);color:var(--ac,#6553b7);font-weight:700}
+.pc-pwa-os h3{font-size:15px;margin:0 0 5px}.pc-pwa-os ol{font-size:13px;line-height:1.55;margin:0;padding-left:18px;color:var(--ink2,#625e69)}
+.pc-pwa-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.pc-pwa-primary{border:0;background:#6553b7;color:white;padding:13px 18px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
+.pc-pwa-primary:disabled{opacity:.65;cursor:wait}
+.pc-pwa-status{min-height:1.2em;color:var(--ink2,#625e69);font-size:13px;line-height:1.5;margin:0}
+.pc-pwa-dialog :focus-visible,.pc-pwa-entry:focus-visible{outline:3px solid #8a79d8;outline-offset:3px}
+.pc-pwa-update-ready{color:var(--ac,#6553b7)}
+@media(prefers-color-scheme:dark){.pc-pwa-dialog{--pc-pwa-panel:#252230}.pc-pwa-os{background:rgba(163,147,238,.07)}}
+@media(hover:none) and (pointer:coarse){.pc-pwa-entry,.pc-pwa-badge{display:none!important}}
+@media(max-width:520px){.pc-pwa-body{padding:20px}.pc-pwa-title{font-size:20px}}

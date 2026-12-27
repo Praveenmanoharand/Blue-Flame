@@ -21,6 +21,14 @@ const fetch=require('./offline-transport').createTransport(require('../server').
  assert.match(css,/\.nav>\.links\{grid-column:1\/-1;grid-row:2/);
  assert.doesNotMatch(css,/\.links a:not\(\.keep\)\{display:none/);
  assert.match(css,/\.doc \.tbl\{table-layout:fixed;width:100%\}/);
+ const admin=await (await fetch('http://localhost/admin')).text();
+ assert.match(admin,/id="publicMenuToggle" aria-controls="publicLinks" aria-expanded="false"/);
+ assert.match(admin,/header\.nav\.public-menu-open>\.links\{display:grid\}/);
+ assert.match(admin,/publicMenuMedia\.addEventListener\('change'/);
+ assert.match(admin,/publicLinks'\)\.querySelector\('a'\)\?\.focus\(\)/);
+ assert.match(css,/\.nav\.has-public-menu\.public-menu-open>\.links\{display:grid\}/);
+ const common=await (await fetch('http://localhost/site-common.js')).text();
+ new vm.Script(common);assert.match(common,/function initPublicNavigation\(\)/);assert.match(common,/links\.querySelector\('a'\)\?\.focus\(\)/);
  const contact=await (await fetch('http://localhost/contact')).text();assert.match(contact,/piccatchy@gmail\.com/);assert.match(contact,/id="pcContactForm"/);assert.match(contact,/href="\/admin#\/app\/help"/);
  const guestCookies=await (await fetch('http://localhost/guest/cookies')).text();
  assert.match(guestCookies,/<h3>Your Selfie Is Private<\/h3>/);

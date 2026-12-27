@@ -14,7 +14,7 @@ function node(){return {attrs:{},classList:classList(),dataset:{},inert:false,se
 const buttons=views.map(view=>Object.assign(node(),{dataset:{mobileView:view}})),nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
 const last=node();$('side').querySelectorAll=()=>[$('mobileMenuClose'),last];
 const media={matches:true,addEventListener(k,f){this[k]=f}};
-const ctx=vm.createContext({$,document,window:{matchMedia:q=>{assert.equal(q,'(max-width: 980px)');return media}}});
+const ctx=vm.createContext({$,document,window:{matchMedia:q=>{assert.equal(q,'(max-width: 720px), (max-width: 980px) and (pointer: coarse), (max-width: 980px) and (pointer: none)');return media}}});
 const start=html.indexOf('/* Mobile navigation uses'),end=html.indexOf('function route(){',start);
 assert.ok(start>=0&&end>start);vm.runInContext(html.slice(start,end),ctx);
 const open=()=>document.body.classList.contains('mobile-menu-open');

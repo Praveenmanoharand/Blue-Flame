@@ -92,6 +92,47 @@
     document.getElementById('bf_c_all').onclick = () => setConsent('all');
   }
 
+  function initPublicNavigation() {
+    const header = document.querySelector('header.nav');
+    const links = header && header.querySelector('nav.links');
+    if (!links || header.classList.contains('has-public-menu')) return;
+    const media = window.matchMedia('(max-width: 960px)');
+    links.id = links.id || 'public-navigation-links';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'gb public-nav-toggle';
+    toggle.setAttribute('aria-controls', links.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-label', 'Open navigation menu');
+    toggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+    function close(restoreFocus = false) {
+      if (!header.classList.contains('public-menu-open')) return;
+      header.classList.remove('public-menu-open');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-label', 'Open navigation menu');
+      if (restoreFocus && media.matches) toggle.focus();
+    }
+    toggle.addEventListener('click', () => {
+      if (!media.matches) return;
+      if (header.classList.contains('public-menu-open')) return close(true);
+      header.classList.add('public-menu-open');
+      toggle.setAttribute('aria-expanded', 'true');
+      toggle.setAttribute('aria-label', 'Close navigation menu');
+      links.querySelector('a')?.focus();
+    });
+    header.addEventListener('click', e => { if (e.target.closest('a')) close(true); });
+    document.addEventListener('click', e => { if (!header.contains(e.target)) close(); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && header.classList.contains('public-menu-open')) {
+        e.preventDefault(); close(true);
+      }
+    });
+    media.addEventListener('change', () => close());
+    window.addEventListener('pageshow', () => close());
+    header.append(toggle);
+    header.classList.add('has-public-menu');
+  }
+
   function withBusy(btn, busyText, fn) {
     if (!btn) return Promise.resolve().then(fn);
     if (btn.disabled) return Promise.resolve();
@@ -119,9 +160,10 @@
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { showConsentBanner(false); addCreatorCredit(); });
+    document.addEventListener('DOMContentLoaded', () => { showConsentBanner(false); addCreatorCredit(); initPublicNavigation(); });
   } else {
     showConsentBanner(false);
     addCreatorCredit();
+    initPublicNavigation();
   }
 })();

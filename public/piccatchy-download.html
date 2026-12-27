@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Install PicCatchy — Studio app for Windows and Mac</title>
+<meta name="description" content="Install PicCatchy on Windows or Mac. Same studio account and events, no app store needed.">
+<meta property="og:image" content="/og-image.png"><meta name="theme-color" content="#e7e4df">
+<link rel="manifest" href="/piccatchy.webmanifest"><link rel="apple-touch-icon" href="/piccatchy-app-180.png"><link rel="icon" type="image/png" href="/piccatchy-app-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<script>window.pcDownloadPrompt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.pcDownloadPrompt=e;dispatchEvent(new Event("pcdownloadready"))})</script>
+<style>
+:root{--ink:#25241f;--ink2:#6a665e;--bg:#e7e4df;--card:rgba(255,255,255,.62);--ac:#5b4dd0;--hl:.85;--gd:linear-gradient(135deg,#2a2924,#5b4dd0);--sp:cubic-bezier(.34,1.56,.64,1);color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--ink:#f1efea;--ink2:#a8a49b;--bg:#11100e;--card:rgba(255,255,255,.08);--ac:#9d8fee;--hl:.2}}
+*{box-sizing:border-box;margin:0}html{scroll-behavior:smooth}body{background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:hidden;padding-bottom:env(safe-area-inset-bottom)}
+h1,h2,h3,.brand{font-family:Outfit,system-ui,sans-serif;letter-spacing:-.035em;line-height:1.05}
+.aur{position:fixed;inset:0;z-index:-1;overflow:hidden}.aur i{position:absolute;width:52vmax;height:52vmax;border-radius:50%;background:radial-gradient(#8a7be6,transparent 65%);opacity:.34;animation:drift 14s ease-in-out infinite alternate}.aur i:nth-child(1){top:-22vmax;left:-14vmax}.aur i:nth-child(2){bottom:-26vmax;right:-14vmax;animation-delay:-7s}@keyframes drift{to{transform:translate(12vw,9vh) scale(1.2)}}
+.w{max-width:1100px;margin:auto;padding:0 20px}
+nav.w{display:flex;justify-content:space-between;align-items:center;margin-top:calc(14px + env(safe-area-inset-top));padding:10px 12px 10px 22px;border-radius:99px;background:var(--card);backdrop-filter:blur(18px);box-shadow:inset 0 1px rgba(255,255,255,var(--hl)),0 10px 30px rgba(30,20,70,.1)}
+a{color:inherit;text-decoration:none}.brand{display:flex;gap:8px;align-items:center;font-size:22px;font-weight:700}.lg{width:18px;height:24px;fill:var(--ac)}
+.pill{padding:10px 18px;border-radius:99px;background:var(--gd);color:#fff;font-weight:600;font-size:14px}
+
+h1{font-size:clamp(44px,7.4vw,86px);font-weight:800}h1 span{display:block;animation:rise .9s var(--sp) both}h1 span:nth-child(2){animation-delay:.12s}h1 span:nth-child(3){animation-delay:.24s;background:linear-gradient(90deg,#5b4dd0,#a99cf5,#5b4dd0);background-size:200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .9s var(--sp) .24s both,shim 5s linear infinite;padding-bottom:6px}
+@keyframes rise{from{opacity:0;transform:translateY(50px) rotate(4deg);filter:blur(10px)}}@keyframes shim{to{background-position:200%}}
+.sub{color:var(--ink2);font-size:18px;max-width:460px;margin:22px 0 30px;animation:rise 1s .36s both}
+.row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;animation:rise 1s .48s both}
+#go{position:relative;overflow:hidden;border:0;cursor:pointer;min-height:66px;padding:0 40px;border-radius:99px;background:var(--gd);color:#fff;font:700 19px Outfit,system-ui,sans-serif;animation:glow 2.4s infinite;transition:scale .25s var(--sp)}#go:hover{scale:1.05}#go:active{scale:.96}
+#go::after{content:"";position:absolute;top:0;bottom:0;width:60px;left:-90px;background:rgba(255,255,255,.35);transform:skewX(-20deg);animation:sweep 3.2s infinite}@keyframes sweep{60%,100%{left:120%}}@keyframes glow{0%{box-shadow:0 0 0 0 rgba(125,110,224,.6)}100%{box-shadow:0 0 0 22px rgba(125,110,224,0)}}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ac);outline-offset:3px}
+#msg{min-height:26px;margin-top:16px;color:var(--ac);font-weight:600}
+h2{font-size:clamp(32px,5vw,52px);text-align:center;margin-bottom:34px}
+section{padding-top:70px;padding-bottom:20px}
+.tabs{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:24px}.tabs button{border:0;cursor:pointer;padding:12px 22px;border-radius:99px;background:var(--card);color:var(--ink);font:600 15px Inter,system-ui,sans-serif;transition:.3s var(--sp)}.tabs button[aria-pressed=true]{background:var(--gd);color:#fff;scale:1.08}
+.steps{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}.steps li,.card{position:relative;padding:28px;border-radius:30px;background:var(--card);box-shadow:inset 0 1px rgba(255,255,255,var(--hl)),0 14px 34px rgba(30,20,70,.1)}
+.steps li{counter-increment:s;animation:rise .7s var(--sp) both}.steps li:nth-child(2){animation-delay:.12s}.steps li:nth-child(3){animation-delay:.24s}.steps li::before{content:counter(s);display:grid;place-items:center;width:48px;height:48px;margin-bottom:16px;border-radius:16px;background:var(--gd);color:#fff;font:700 20px Outfit,sans-serif}
+.flash .steps li{box-shadow:0 0 0 3px var(--ac),0 0 36px rgba(125,110,224,.5)}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.card{overflow:hidden;transition:translate .35s var(--sp)}.card:hover{translate:0 -8px}.card::after{content:"";position:absolute;inset:0;background:radial-gradient(240px at var(--mx,50%) var(--my,50%),rgba(138,123,230,.28),transparent 70%);opacity:0;transition:opacity .3s;pointer-events:none}.card:hover::after{opacity:1}.card b{font-size:34px;display:block;margin-bottom:12px}.card p{color:var(--ink2);margin-top:8px}
+.js .rv{opacity:0;transform:translateY(40px);transition:opacity .7s,transform .8s var(--sp)}.js .rv.on{opacity:1;transform:none}
+footer{text-align:center;color:var(--ink2);font-size:14px;padding:70px 20px 30px}footer .note{margin-bottom:12px}
+.conf{position:fixed;top:-20px;width:10px;height:16px;border-radius:3px;pointer-events:none;animation:fall 2.8s ease-in forwards}@keyframes fall{to{translate:0 110vh;rotate:720deg;opacity:.3}}
+.hero{text-align:center;padding-top:56px}h1 span{display:inline-block;margin-right:.22em}.sub{margin:20px auto 28px;max-width:520px}.row{justify-content:center}
+.stage{perspective:1400px;margin:54px auto 0;max-width:760px}.lap{transform:rotateX(var(--rx,8deg)) rotateY(var(--ry,0deg));transition:transform .3s;animation:bob2 7s ease-in-out infinite}@keyframes bob2{50%{translate:0 -12px}}
+.screen{position:relative;aspect-ratio:16/10;padding:2.2%;border-radius:22px 22px 0 0;background:#14131a;box-shadow:0 50px 90px rgba(45,30,110,.4)}.desk{position:relative;height:100%;border-radius:10px;overflow:hidden;background:linear-gradient(150deg,#2a2924,#5b4dd0 70%,#b6abf5)}
+.win{position:absolute;inset:9% 12% 18%;border-radius:14px;background:var(--bg);overflow:hidden;animation:open 6s var(--sp) infinite}@keyframes open{0%,6%{scale:.15;opacity:0;translate:0 60%}20%,88%{scale:1;opacity:1;translate:0 0}100%{scale:.9;opacity:0}}
+.bar{display:flex;gap:6px;padding:9px 12px;background:var(--card)}.bar i{width:9px;height:9px;border-radius:50%;background:var(--ac)}.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:3%;padding:3%;height:calc(100% - 27px)}.tiles i{border-radius:9px;background:linear-gradient(140deg,#c9b8ff,#6f62d8);animation:pop 4s infinite;animation-delay:calc(var(--i)*.2s)}@keyframes pop{0%,100%{opacity:.35}40%,75%{opacity:1}}
+.dock{position:absolute;bottom:3%;left:50%;translate:-50% 0;display:flex;gap:8px;padding:7px 10px;border-radius:16px;background:rgba(255,255,255,.3);backdrop-filter:blur(12px)}.dock i{width:26px;height:26px;border-radius:8px;background:#fff8;display:grid;place-items:center}.dock .lg{width:13px;height:18px}.dock i.me{background:#fff;animation:hop 1.6s ease-in-out infinite}@keyframes hop{40%{translate:0 -10px}}
+.taskbar .dock{bottom:0;width:100%;justify-content:center;border-radius:0;padding:5px}
+.base{height:18px;margin:0 -5%;border-radius:0 0 30px 30px;background:linear-gradient(#cfccd8,#77738a)}
+#ov{position:fixed;inset:0;z-index:20;display:grid;place-items:center;text-align:center;padding:20px;background:rgba(17,16,30,.86);backdrop-filter:blur(16px);color:#fff;animation:fade .4s}#ov[hidden]{display:none}@keyframes fade{from{opacity:0}}
+.ring{position:relative;width:220px;height:220px;margin:0 auto 26px}.ring svg.r{width:100%;height:100%;rotate:-90deg}.ring circle{fill:none;stroke-width:2;stroke:#ffffff22}.ring svg.r{overflow:visible}.ring .p{stroke:#b6abf5;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+.ring .lg{position:absolute;left:76px;top:65px;width:68px;height:90px;fill:#fff;animation:beat 1.2s ease-in-out infinite}@keyframes beat{50%{scale:1.12}}.ring u{position:absolute;left:50%;top:-30px;width:6px;height:18px;border-radius:6px;background:#c9b8ff;animation:rain 1.1s ease-in infinite;animation-delay:calc(var(--i)*.14s);margin-left:calc(var(--i)*22px - 77px)}@keyframes rain{from{opacity:0}40%{opacity:1}to{translate:0 100px;opacity:0}}
+#ov.ok u{display:none}#ov.ok .ring{animation:boom .7s var(--sp)}@keyframes boom{40%{scale:1.15}}#ov h3{font-size:30px}#ov p{opacity:.75;margin:10px 0 22px}#ov button{border:0;cursor:pointer;padding:13px 30px;border-radius:99px;background:#fff;color:#1f1e1a;font-weight:600}
+@media(max-width:820px){.steps,.cards{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+
+/* Retain the supplied desktop design and adapt to narrow windows and zoom. */
+nav.w{gap:12px;padding:10px 16px;border-radius:20px;min-width:0}
+nav.w .brand{flex:0 1 auto;min-width:0;white-space:nowrap}
+nav.w .pill{flex:0 1 auto;min-width:0;text-align:center;line-height:1.25}
+.hero{padding-top:clamp(30px,6vw,56px)}h1{font-size:clamp(34px,7.4vw,86px);overflow-wrap:anywhere}
+h1 span{margin-right:.12em}h1 span:last-child{margin-right:0}
+.hero .sub{font-size:clamp(15px,2.4vw,18px);padding-inline:4px}
+.row{gap:10px}.row>*{max-width:100%}
+#go{min-height:56px;padding:13px 26px;white-space:normal;line-height:1.2}
+#go:disabled{cursor:wait;opacity:.7;animation:none}
+.secondary{padding:13px 20px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(125,110,224,.25);border-radius:99px;background:var(--card);font-weight:600;font-size:14px}
+.install-note{margin:15px auto 0;font-size:13px;color:var(--ink2);max-width:500px;overflow-wrap:anywhere}
+#msg{font-size:14px;overflow-wrap:anywhere;max-width:600px;margin-inline:auto}
+.stage{width:90%;max-width:760px;margin-top:clamp(24px,5vw,54px)}.base{height:clamp(8px,2vw,18px)}
+.steps,.cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+.steps li,.card{min-width:0;overflow-wrap:anywhere;padding:clamp(18px,3vw,28px)}
+.steps li{font-size:15px}section{padding-top:clamp(38px,7vw,70px)}h2{font-size:clamp(27px,5vw,52px);margin-bottom:24px}
+#ov{max-width:none;max-height:none;width:100%;height:100%;border:0;margin:0;overflow:auto}
+#ov::backdrop{background:rgba(17,16,30,.86)}
+#ov .ring{width:min(180px,55vw);height:auto;aspect-ratio:1}
+#ov .ring .lg{inset:30% auto auto 34%;width:32%;height:41%}
+#ov.ok .ring .p{stroke-dashoffset:0}#ov h3{font-size:clamp(22px,5vw,30px)}
+@media(max-width:820px){.steps,.cards{grid-template-columns:1fr}.steps li::before{width:40px;height:40px}.card b{font-size:28px}}
+@media(max-width:480px){.w{padding-inline:14px}nav.w{padding:9px 11px;gap:8px;width:calc(100% - 20px)!important}nav.w .brand{font-size:18px;gap:5px}nav.w .pill{font-size:12px;padding:9px 10px}.hero h1 span{display:block;margin-right:0}.row>*{width:100%}.stage{width:88%}.dock{gap:4px;padding:4px 5px}.dock i{width:16px;height:16px}.dock .lg{width:9px;height:12px}.bar{padding:5px 6px}.bar i{width:5px;height:5px}.tiles{height:calc(100% - 15px)}.screen{border-radius:12px 12px 0 0}.desk,.win{border-radius:6px}.tabs button{padding:10px 17px}.steps li,.card{border-radius:20px}footer{padding-top:40px}}
+@media(max-width:340px){nav.w .brand{font-size:16px}nav.w .pill{font-size:11px;padding:8px}.hero h1{font-size:32px}}
+</style></head><body>
+<div class="aur" aria-hidden="true"><i></i><i></i></div>
+<nav class="w" style="width:calc(100% - 28px)"><a class="brand" href="/admin"><svg class="lg " viewBox="0 0 35 46" aria-hidden="true"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg>PicCatchy</a><a class="pill" href="/admin#/app/overview">Open Dashboard</a></nav>
+<main>
+<div class="w hero"><h1><span>PicCatchy,</span><span>now on your</span><span>desktop.</span></h1>
+<p class="sub">Install your studio on Windows or MacBook. Same account, same events, no app store.</p>
+<div class="row"><button type="button" id="go">Install PicCatchy</button><a class="secondary" href="/admin#/app/overview">Continue in browser</a></div><p class="install-note">Free to install · Browser-based desktop app · No .exe or .dmg required</p><p id="msg" role="status" aria-live="polite"></p>
+<div class="stage" id="stage" aria-hidden="true"><div class="lap" id="lap"><div class="screen"><div class="desk" id="desk"><div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="tiles"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i></div></div><div class="dock"><i></i><i></i><i class="me"><svg class="lg " viewBox="0 0 35 46" aria-hidden="true"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></i><i></i></div></div></div><div class="base"></div></div></div></div>
+<section class="w" id="guide"><h2>Install it your way</h2><div class="tabs" id="tabs"><button type="button" data-k="win" aria-pressed="true">Windows</button><button type="button" data-k="mac" aria-pressed="false">MacBook</button></div><ol class="steps" id="steps"><li>Open this page in Microsoft Edge or Google Chrome.</li><li>Use the install icon in the address bar or the browser menu.</li><li>Choose Install and open PicCatchy from the Start menu.</li></ol><noscript><p>On Mac, use Safari File → Add to Dock (macOS Sonoma or later) or Chrome/Edge’s website installation menu.</p></noscript></section>
+<section class="w"><h2>Why install it?</h2><div class="cards">
+<div class="card rv"><b>🪟</b><h3>Its own window</h3><p>Open your studio from the Dock or Start menu.</p></div>
+<div class="card rv"><b>🔑</b><h3>Same studio account</h3><p>Your existing account and events. No extra subscription.</p></div>
+<div class="card rv"><b>🤳</b><h3>Nothing for guests</h3><p>Guests keep using your QR links, with no app to install.</p></div></div></section>
+</main>
+<dialog id="ov" aria-labelledby="ot" hidden><div><div class="ring"><u style="--i:0"></u><u style="--i:1"></u><u style="--i:2"></u><u style="--i:3"></u><u style="--i:4"></u><u style="--i:5"></u><u style="--i:6"></u><u style="--i:7"></u><svg class="r" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.915"/><circle class="p" id="arc" cx="18" cy="18" r="15.915"/></svg><svg class="lg " viewBox="0 0 35 46" aria-hidden="true"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></div><h3 id="ot" aria-live="polite"></h3><p id="os"></p><button type="button" id="ox">Close</button></div></dialog>
+<footer><p class="note">You can keep using PicCatchy in your browser too.</p>© 2026 PicCatchy Studio · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
+<script src="/piccatchy-download.js"></script></body></html>

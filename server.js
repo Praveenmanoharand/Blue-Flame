@@ -6,6 +6,7 @@
    - Storage: local JSON/binary files by default; PostgreSQL (pgkv) & S3/R2 (s3) when configured. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), vm = require('vm');
 const billing = require('./billing');
+const growth = require('./growth');
 const retention = require('./retention');
 const ownerControl = require('./owner-control');
 const contactMail = require('./contact-mail');
@@ -143,7 +144,12 @@ async function ensureKvOpen() {
 
 async function writeAtomic(file, data) {
   const tmp = file + '.' + crypto.randomBytes(12).toString('hex') + '.tmp';
-  try { await fs.promises.writeFile(tmp, data, { flag: 'wx' }); await fs.promises.rename(tmp, file); }
+  try {
+    await fs.promises.writeFile(tmp, data, { flag: 'wx' });
+    // Windows scanners and readers can briefly hold the destination open.
+    // Retry only transient rename errors; never remove the existing snapshot.
+    for(let attempt=0;;attempt++){try{await fs.promises.rename(tmp,file);break;}catch(e){if(process.platform!=='win32'||!['EPERM','EBUSY','EACCES'].includes(e.code)||attempt>=4)throw e;await new Promise(resolve=>setTimeout(resolve,25*2**attempt));}}
+  }
   catch (e) { await fs.promises.unlink(tmp).catch(()=>{}); throw e; }
 }
 
@@ -1109,10 +1115,11 @@ route('POST', '/api/auth/signup', { adminOnly: 1 }, async c => {
       settings: { base: '', warn: true },
       billing: billing.ensureBillingState({})
     };
+    growthCall(()=>growth.attribute(db,rec,b.referralCode));
     db.users.push(rec);
     if (!db.admin) db.admin = { email: rec.email, pw: rec.pw, sv: 1, customPw: true };
     return rec;
-  });
+  },{durable:true});
   const exp = now() + 8 * 3600e3;
   const tok = signTok({ em: u.email, sv: u.sv || 1, uid: u.id, exp, nonce:rid(24) });
   send(c.res, 201, { ok: true, email: u.email, uid: u.id, name: u.name }, { 'Set-Cookie': makeSessionCookies(tok, c.req, 28800) });
@@ -1164,6 +1171,7 @@ route('POST','/api/auth/firebase',{adminOnly:1},async c=>{
     }
     if(b.password!==undefined)throw new HE(409,'The account to link no longer exists. Sign in again.');
     u={id:uniqueId(db.users,'u_',6),email:identity.email,pw:'',socialOnly:true,customPw:true,name:clean(identity.name,80)||identity.email.split('@')[0],role:'owner',sv:1,created:now(),settings:{base:'',warn:true},billing:billing.ensureBillingState({}),firebaseAuth:{projectId:project,uid:identity.uid,providers:{[identity.provider]:identity.subject}}};
+    growthCall(()=>growth.attribute(db,u,b.referralCode));
     db.users.push(u);return {u,created:true};
   },{durable:true});
   const u=result.u,tok=signTok({em:u.email,uid:u.id,sv:u.sv||1,exp:now()+8*3600e3,nonce:rid(24)});
@@ -2269,6 +2277,57 @@ route('GET', '/api/billing/status', {}, c => {
   });
 });
 
+
+function growthCall(fn){try{return fn()}catch(e){if(e.status)throw new HE(e.status,e.message);throw e}}
+function studioGrowth(uid){const u=getUser(uid);if(!u)throw new HE(404,'Studio not found');const ev=eventIndex.group(uid);return {referralCode:u.referralCode,referrals:growth.referrals(db,uid,now()),dismissed:!!u.onboardingDismissed,steps:[{id:'profile',done:!!u.onboardingProfile},{id:'event',done:ev.length>0},{id:'photos',done:ev.some(e=>eventPhotosFor(e.id).length>0)},{id:'live',done:ev.some(e=>String(e.status).toLowerCase()==='live')}]};}
+route('GET','/api/studio/growth',{auth:1,adminOnly:1},async c=>{
+ const uid=c.s.uid,u=getUser(uid);if(!u)throw new HE(404,'Studio not found');
+ if(!u.referralCode)await mutateDb(()=>{const user=getUser(uid);if(!user)throw new HE(404,'Studio not found');growth.referralCode(db,user);},{durable:true});
+ send(c.res,200,studioGrowth(uid),{'Cache-Control':'no-store'});
+});
+route('POST','/api/studio/onboarding',{auth:1,adminOnly:1},async c=>{
+ const b=await jbody(c.req,1000);if(!['dismiss','reopen','profile'].includes(b.action))throw new HE(400,'Invalid onboarding action');
+ await mutateDb(()=>{const u=getUser(c.s.uid);if(!u)throw new HE(404,'Studio not found');if(b.action==='profile')u.onboardingProfile=true;else u.onboardingDismissed=b.action==='dismiss';},{durable:true});
+ send(c.res,200,studioGrowth(c.s.uid));
+});
+route('GET','/api/super-admin/growth',{adminOnly:1},c=>{requireOwner(c);send(c.res,200,growth.overview(db,now()),{'Cache-Control':'no-store'});});
+route('POST','/api/super-admin/growth/coupons',{adminOnly:1},async c=>{
+ requireOwner(c);const b=await jbody(c.req,4000);
+ if(!await authLimit('owner-coupon:'+ownerConfig.uid,12,60000))throw new HE(429,'Too many attempts');
+ const result=await mutateDb(()=>{const st=ownerControl.state(db);ownerReauth(st,b.totp);const coupon=growthCall(()=>growth.createCoupon(db,b,now()));ownerControl.audit(st,'growth.coupon.create',now(),{target:coupon.code});return coupon;},{durable:true});send(c.res,201,result);
+});
+route('POST','/api/super-admin/growth/coupons/disable',{adminOnly:1},async c=>{
+ requireOwner(c);const b=await jbody(c.req,2000);
+ if(!await authLimit('owner-coupon:'+ownerConfig.uid,12,60000))throw new HE(429,'Too many attempts');
+ await mutateDb(()=>{const st=ownerControl.state(db),coupon=growth.state(db).coupons.find(x=>x.code===growth.codeOf(b.code));if(!coupon)throw new HE(404,'Coupon not found');ownerReauth(st,b.totp);coupon.enabled=false;ownerControl.audit(st,'growth.coupon.disable',now(),{target:coupon.code});},{durable:true});send(c.res,200,{ok:true});
+});
+route('POST','/api/billing/coupon/quote',{auth:1,adminOnly:1},async c=>{
+ if(!await authLimit('coupon-quote:'+c.s.uid,30,60000))throw new HE(429,'Too many coupon attempts');
+ const b=await jbody(c.req,2000);const {existing,...q}=growthCall(()=>growth.quote(db,c.s.uid,b.code,b.plan,b.cycle,now()));send(c.res,200,q,{'Cache-Control':'no-store'});
+});
+async function subscribeCoupon(c,b,rzp,tier,cycle,name,email){
+ const uid=c.s.uid;
+ const {claim,reused}=await mutateDb(()=>growthCall(()=>growth.reserve(db,uid,{...b,tier,cycle},now())),{durable:true});
+ let id=claim.subscriptionId,planId=claim.planId,shortUrl=claim.shortUrl||'';
+ if(!reused){
+  let subscriptionAttempted=false;
+  try{
+   const plan=await rzp.createPlan({tier,cycle,amountPaise:claim.amountPaise});
+   if(!plan?.id||Number(plan.item?.amount)!==claim.amountPaise||plan.item?.currency!==billing.PLANS[tier].currency||plan.period!==(cycle==='annual'?'yearly':'monthly')||Number(plan.interval)!==1)throw Error('Coupon plan price mismatch');
+   planId=plan.id;
+   subscriptionAttempted=true;
+   const sub=await rzp.createSubscription({planId,tier,cycle,name,email});
+   if(!sub?.id||sub.plan_id!==planId)throw Error('Coupon subscription mismatch');
+   id=sub.id;shortUrl=sub.short_url||'';
+   await mutateDb(()=>{const row=growth.state(db).claims.find(x=>x.id===claim.id);if(!row)throw Error('Missing coupon reservation');
+    const u=getUser(uid);if(!u||u.ownerSuspended)throw Error('Studio unavailable');const st=billing.ensureBillingState(u);
+    st.pending[id]={tier,cycle,razorpayPlanId:planId,name,email,createdAt:now(),coupon:{code:claim.code,amountPaise:claim.amountPaise,percent:claim.percent}};
+    Object.assign(row,{status:'issued',subscriptionId:id,planId,shortUrl});},{durable:true});
+  }catch(e){await mutateDb(()=>{const row=growth.state(db).claims.find(x=>x.id===claim.id);if(row&&row.status==='reserved'){if(!subscriptionAttempted){const claims=growth.state(db).claims;claims.splice(claims.indexOf(row),1);}else Object.assign(row,{status:'attention',planId:planId||'',subscriptionId:id||''});}},{durable:true}).catch(()=>{});throw new HE(502,subscriptionAttempted?'Discounted checkout could not be confirmed. Contact support before retrying this coupon.':'Discounted checkout could not be created. Please retry.');}
+ }
+ send(c.res,200,{ok:true,keyId:rzp.keyId,subscriptionId:id,planId,plan:tier,planName:billing.PLANS[tier].name,cycle,amountPaise:claim.amountPaise,currency:billing.PLANS[tier].currency,shortUrl,prefill:{name,email},couponCode:claim.code});
+}
+
 route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   if (!rl('bill_sub:' + ip(c.req), 15, 600e3)) throw new HE(429, 'too many billing attempts');
   const rzp = rzpClient();
@@ -2290,6 +2349,7 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   const email = clean(b.email || c.s.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid work email address');
 
+  if(b.couponCode)return subscribeCoupon(c,b,rzp,tier,cycle,name,email);
   const envPlanKey = `RAZORPAY_PLAN_${tier.toUpperCase()}_${cycle.toUpperCase()}`;
   const planCacheKey = `${tier}_${cycle}`;
   const bill = billing.ensureBillingState(db);
@@ -2322,7 +2382,7 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   await mutateDb(() => {
     const st = billing.ensureBillingState(billingAccount(c.s.uid));
     st.pending[sub.id] = { tier, cycle, razorpayPlanId: sub.plan_id || rzpPlanId, name, email, createdAt: now() };
-    const keys = Object.keys(st.pending);
+    const keys = Object.keys(st.pending).filter(id=>!st.pending[id].coupon);
     while (keys.length > 25) delete st.pending[keys.shift()];
   });
 
@@ -2362,10 +2422,11 @@ route('POST', '/api/billing/verify', { auth: 1, adminOnly: 1 }, async c => {
     if(!pend||pend.razorpayPlanId!==remote.plan_id)throw new HE(403,'Checkout no longer belongs to your studio.');
     if(st.subscriptionId&&st.subscriptionId!==subscriptionId&&['active','authenticated'].includes(st.status))oldSubToCancel=st.subscriptionId;
     billing.applyRemoteSubscription(st,remote,{tier:pend.tier,cycle:pend.cycle,razorpayPlanId:pend.razorpayPlanId,paymentId,name:pend.name,email:pend.email});
+    if(pend.coupon)growth.activate(db,c.s.uid,subscriptionId,now());
     delete st.pending[subscriptionId];
     billing.recordBillingHistory(st,{event:'checkout_verified',plan:st.plan,cycle:st.cycle,subscriptionId,paymentId,status:st.status});
     return billing.publicBillingSummary(account);
-  });
+  },{durable:true});
   let previousCancellationPending=false;
   if(oldSubToCancel){try{await rzp.cancelSubscription(oldSubToCancel,{atCycleEnd:false})}catch(e){previousCancellationPending=true;await mutateDb(()=>{const st=billing.ensureBillingState(billingAccount(c.s.uid));st.previousCancellationPending=oldSubToCancel;});}}
   send(c.res,200,{ok:true,billing:summary,entitlements:getPlanEnt(c.s.uid),previousCancellationPending});
@@ -2467,6 +2528,7 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
       // A pending checkout cannot displace another paid subscription merely on authentication.
       if(pend && st.subscriptionId!==sub.id && st.subscriptionId && getPlanEnt(owner.id).plan!=='free')return;
       if(pend && sub.plan_id && sub.plan_id!==pend.razorpayPlanId)return;
+      if(pend?.coupon&&(sub.plan_id!==pend.razorpayPlanId||sub.status!=='active'||!(Number(sub.current_end)*1000>now())))return;
       if(pend && !['subscription.activated','subscription.charged'].includes(evt))return;
       const timestamp=Number(payload.created_at)||0;
       if(timestamp && st.lastWebhookAt && timestamp<st.lastWebhookAt)return;
@@ -2476,7 +2538,7 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
       if(evt==='payment.failed'){st.failedPaymentCount=(Number(st.failedPaymentCount)||0)+1;}
       if(timestamp)st.lastWebhookAt=timestamp;
       st.webhookIds.push(eventId);st.webhookIds=st.webhookIds.slice(-100);
-      if(sub.status==='active')delete st.pending[sub.id];
+      if(sub.status==='active'){if(pend?.coupon)growth.activate(db,owner.id,sub.id,now());delete st.pending[sub.id];}
       billing.recordBillingHistory(st,{event:evt||'webhook',plan:st.plan,cycle:st.cycle,subscriptionId:sub.id,paymentId:pay?.id||'',status:st.status});
       ownerControl.recordCharge(db,{evt,pay,sub,owner,at:now()});
     },{durable:true});
@@ -3213,7 +3275,7 @@ async function writeZip(res, files, zipName, guard, refresh) {
 }
 
 /* ---------- static files (public/) ---------- */
-const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream', '.zip':'application/zip' };
+const MT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.bin': 'application/octet-stream', '.zip':'application/zip' };
 const s3Csp = s3Store && s3Store.endpointOrigin ? ' ' + s3Store.endpointOrigin : '';
 const firebaseScript=socialConfig?' https://www.gstatic.com https://apis.google.com':'';
 const firebaseConnect=socialConfig?' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com https://'+socialConfig.web.authDomain:'';
@@ -3243,6 +3305,8 @@ function resolveStaticFile(pn) {
     if (APP_MODE === 'admin') return null;
     return 'proof.html';
   }
+  if (p === '/admin/download' || p === '/piccatchy-download.html') return APP_MODE==='guest'?null:'piccatchy-download.html';
+  if (p === '/piccatchy-download.js') return APP_MODE==='guest'?null:'piccatchy-download.js';
   if (p === '/camera-compatibility' || p === '/camera-compatibility.html') return 'camera-compatibility.html';
   if (p === '/pricing' || p === '/pricing.html') return 'pricing.html';
   if (p === '/privacy' || p === '/privacy.html') return 'privacy.html';
@@ -3259,6 +3323,7 @@ function resolveStaticFile(pn) {
   if (/^\/(?:blueflame-admin|vowlens)-\d+\.html$/i.test(p)) return null;
   if(p==='/vowlens.html')return APP_MODE==='admin'?null:guestHtml;
   if(p==='/proof.html')return APP_MODE==='admin'?null:'proof.html';
+  if (p==='/piccatchy.webmanifest'||/^\/piccatchy-(?:sw\.js|pwa\.(?:css|js)|offline\.html|app-(?:192|512|180|maskable-512)\.png)$/.test(p))return APP_MODE==='guest'?null:p.slice(1);
   if(/^\/(?:site-common\.(?:js|css)|og-image\.png|blueflame-camera-uploader\.zip)$/.test(p))return p.slice(1);
   if(/^\/models\/(?:face_landmark_68_model|face_recognition_model|tiny_face_detector_model)(?:-weights_manifest\.json|\.bin)$/.test(p)||/^\/vendor\/(?:face-api|qrcode\.min)\.js$/.test(p))return p.slice(1);
   return null;
@@ -3291,7 +3356,7 @@ function htmlMetadata(raw, file, req) {
   }
   if(!origin)return raw;
   let html=raw.toString('utf8').replace(/(property="og:image" content=")\/og-image\.png"/g,'$1'+origin+'/og-image.png"');
-  const routes={'blueflame-admin.html':'/admin','camera-compatibility.html':'/camera-compatibility','pricing.html':'/pricing','privacy.html':'/privacy','terms.html':'/terms','cookies.html':'/cookies','support.html':'/support','contact.html':'/contact','guest-privacy.html':'/guest/privacy','guest-terms.html':'/guest/terms','guest-cookies.html':'/guest/cookies','guest-support.html':'/guest/support'};
+  const routes={'blueflame-admin.html':'/admin','piccatchy-download.html':'/admin/download','camera-compatibility.html':'/camera-compatibility','pricing.html':'/pricing','privacy.html':'/privacy','terms.html':'/terms','cookies.html':'/cookies','support.html':'/support','contact.html':'/contact','guest-privacy.html':'/guest/privacy','guest-terms.html':'/guest/terms','guest-cookies.html':'/guest/cookies','guest-support.html':'/guest/support'};
   if(routes[file]&&!/name="robots"[^>]*noindex/.test(html)&&!html.includes('rel="canonical"'))html=html.replace('</head>','<link rel="canonical" href="'+origin+routes[file]+'">\n</head>');
   return Buffer.from(html);
 }
@@ -3303,9 +3368,13 @@ function serveStatic(req, res, pn) {
   const fp = path.join(PUB, path.normalize(f)); let st;
   try { const root=fs.realpathSync(PUB),real=fs.realpathSync(fp); if(real.startsWith(root+path.sep))st=fs.statSync(real); } catch (e) { st = null; }
   if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) return send404(req, res, pn);
-  const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.css', '.svg'].includes(ext) && st.size < 3e6;
+  const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.webmanifest', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
   if (ext === '.html') h['Content-Security-Policy'] = CSP;
+  if(/^piccatchy-(?:sw\.js|pwa\.(?:js|css)|offline\.html)$/.test(f)||f==='piccatchy.webmanifest')h['Cache-Control']='no-cache';
+  if(f==='piccatchy-download.js')h['Cache-Control']='no-cache';
+  if(f==='piccatchy-sw.js'){h['Service-Worker-Allowed']='/admin';h['Content-Security-Policy']="default-src 'none'; script-src 'self'; connect-src 'self'";}
+  if(f==='piccatchy-offline.html')h['X-Robots-Tag']='noindex, nofollow';
   if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}
   if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
   const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')).digest('hex').slice(0,12) : '';
@@ -3336,6 +3405,7 @@ async function handle(req, res, overrideUrl) {
   }
   const pn = u.pathname;
   if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js|-premium\.css|-fx\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
+  if (APP_MODE!=='guest' && /^\/(?:download|install|piccatchy-download\.html)\/?$/.test(pn) && (req.method==='GET'||req.method==='HEAD')) {res.writeHead(302,{Location:'/admin/download','Cache-Control':'no-cache',...SEC});return res.end();}
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
   apiRequestPressure(now(),true);
   // Reject untrusted scheduler requests before opening a database connection.

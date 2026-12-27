@@ -1,0 +1,86 @@
+'use strict';
+const assert=require('node:assert/strict'),crypto=require('node:crypto'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');const owner=require('../owner-control'),{createTransport}=require('./offline-transport');
+const data=fs.mkdtempSync(path.join(os.tmpdir(),'bf-owner-test-')),key=crypto.randomBytes(20),secret=owner.encodeBase32(key),project='blueflame-test';
+for(const k of ['DATABASE_URL','S3_BUCKET','VERCEL','APP_MODE','ADMIN_KEY','RETENTION_RUN_LOCAL','COOKIE_SECURE','TRUST_PROXY','SUPER_ADMIN_EXCLUSIVE_HOST'])delete process.env[k];
+Object.assign(process.env,{DATA_DIR:data,ADMIN_EMAIL:'seed@example.test',ADMIN_PASSWORD:'seed-password-12345',SESSION_SECRET:'test-only-owner-secret',SUPER_ADMIN_ENABLED:'1',SUPER_ADMIN_FIREBASE_UID:'private-owner-uid',SUPER_ADMIN_TOTP_SECRET:secret,FIREBASE_WEB_CONFIG:JSON.stringify({apiKey:'AIzaTestPublicKeyNotARealCredential',projectId:project,authDomain:project+'.firebaseapp.com',appId:'1:12345678:web:abc123'}),FIREBASE_AUTH_PROVIDERS:'google.com,microsoft.com'});
+const {privateKey,publicKey}=crypto.generateKeyPairSync('rsa',{modulusLength:2048}),clock=Date.now;let at=clock();Date.now=()=>at;const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
+function token(uid='private-owner-uid',provider='google.com',verified=true){const t=Math.floor(at/1000),h=enc({alg:'RS256',kid:'test'}),p=enc({aud:project,iss:'https://securetoken.google.com/'+project,sub:uid,iat:t,exp:t+3600,auth_time:t,email:uid+'@example.test',email_verified:verified,firebase:{sign_in_provider:provider,identities:{[provider]:[uid]}}});return h+'.'+p+'.'+crypto.sign('RSA-SHA256',Buffer.from(h+'.'+p),privateKey).toString('base64url')}
+const providerPlans=new Map(),providerSubs=new Map();let providerCalls=0;
+Object.assign(process.env,{RAZORPAY_KEY_ID:'rzp_test_growth',RAZORPAY_KEY_SECRET:'test-growth-secret'});
+global.fetch=async(url,init)=>{if(url.startsWith('https://api.razorpay.com/')){providerCalls++;const p=new URL(url).pathname,b=init.body?JSON.parse(init.body):{};let out;if(p.endsWith('/plans')){out={id:'plan_growth_'+providerCalls,...b};providerPlans.set(out.id,out);}else if(p.endsWith('/subscriptions')){out={id:'sub_growth_'+providerCalls,plan_id:b.plan_id,status:'created',notes:b.notes};providerSubs.set(out.id,out);}else{out=providerSubs.get(p.split('/').pop());}return new Response(JSON.stringify(out||{}),{status:out?200:404});}if(url.startsWith('https://identitytoolkit.googleapis.com/')){const c=JSON.parse(Buffer.from(JSON.parse(init.body).idToken.split('.')[1],'base64url'));return {ok:true,json:async()=>({users:[{localId:c.sub,email:c.email,emailVerified:c.email_verified,validSince:String(c.auth_time)}]})}}return {ok:true,headers:new Headers({'cache-control':'public, max-age=3600'}),json:async()=>({test:publicKey.export({type:'spki',format:'pem'})})}};
+let transport=createTransport(require('../server').handle);const base='http://localhost';
+async function req(method,url,body,status=200,cookie='',extra={}){const r=await transport(base+url,{method,headers:{'x-requested-with':'blueflame','content-type':'application/json',...(cookie?{cookie}:{}),...extra},body:body===undefined?undefined:JSON.stringify(body)});assert.equal(r.status,status,method+' '+url+' '+await r.clone().text());return r;}
+const j=async(...args)=>(await req(...args)).json(),ck=r=>r.headers.get('set-cookie').split(';')[0],code=()=>owner.totp(key,Math.floor(at/30000)),next=()=>{at+=31000;return code()};
+
+(async()=>{
+ const rename=fs.promises.rename;let transient=0;if(process.platform==='win32')fs.promises.rename=async(from,to)=>{if(!transient&&String(to)===path.join(data,'db.json')){transient++;throw Object.assign(Error('simulated temporary lock'),{code:'EPERM'});}return rename(from,to);};
+ const seed=ck(await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD}));
+ fs.promises.rename=rename;if(process.platform==='win32')assert.equal(transient,1);
+ const cookie=ck(await req('POST','/api/super-admin/login',{idToken:token(),code:code()}));
+ await req('GET','/api/studio/growth',undefined,401);
+ await req('GET','/api/super-admin/growth',undefined,401,seed);
+ const first=await j('GET','/api/studio/growth',undefined,200,seed);
+ assert.match(first.referralCode,/^[A-F0-9]{16}$/);assert.equal(first.steps.filter(s=>s.done).length,0);
+ await req('POST','/api/studio/onboarding',{action:'unknown'},400,seed);
+ assert.equal((await j('POST','/api/studio/onboarding',{action:'profile'},200,seed)).steps[0].done,true);
+ assert.equal((await j('POST','/api/studio/onboarding',{action:'dismiss'},200,seed)).dismissed,true);
+ assert.equal((await j('POST','/api/studio/onboarding',{action:'reopen'},200,seed)).dismissed,false);
+ const event=await j('POST','/api/events',{name:'Real setup event'},201,seed);
+ await req('PATCH','/api/events/'+event.event.id,{status:'Live'},200,seed);
+ const photo=await require("sharp")({create:{width:20,height:20,channels:3,background:"#8844aa"}}).jpeg().toBuffer();
+ const upload=await transport(base+"/api/events/"+event.event.id+"/photos",{method:"POST",headers:{cookie:seed,"x-requested-with":"blueflame","content-type":"image/jpeg","x-filename":"test.jpg"},body:photo});assert.equal(upload.status,201);
+ const nextStep=await j('GET','/api/studio/growth',undefined,200,seed);assert.equal(nextStep.steps[1].done,true);assert.equal(nextStep.steps[2].done,true);assert.ok(nextStep.steps.every(s=>s.done));assert.equal(nextStep.steps[3].done,true);
+ await req('POST','/api/auth/signup',{email:'invalid@example.test',password:'test-password-123',referralCode:'UNKNOWN'},400);
+ const signup=await req('POST','/api/auth/signup',{email:'referred@example.test',password:'test-password-123',referralCode:first.referralCode.toLowerCase()},201);
+ const referred=ck(signup);
+ const social=ck(await req('POST','/api/auth/firebase',{idToken:token('referred-social'),referralCode:first.referralCode},201));
+ assert.equal((await j('GET','/api/studio/growth',undefined,200,seed)).referrals.signups,2);
+ assert.equal((await j('GET','/api/studio/growth',undefined,200,referred)).steps.filter(s=>s.done).length,0);
+ assert.notEqual((await j('GET','/api/studio/growth',undefined,200,referred)).referralCode,first.referralCode);
+ await req('POST','/api/auth/firebase',{idToken:token('referred-social'),referralCode:'BAD'},200);
+ assert.equal((await j('GET','/api/studio/growth',undefined,200,seed)).referrals.signups,2);
+ const b={code:'WELCOME20',tier:'pro',cycle:'monthly',percent:20,max:1,expires:at+86400000};
+ await req('POST','/api/super-admin/growth/coupons',{...b,totp:code()},401,seed);
+ await req('POST','/api/super-admin/growth/coupons',{...b,totp:code()},403,cookie);
+ await req('POST','/api/super-admin/growth/coupons',{...b,percent:100,totp:next()},400,cookie);
+ await req('POST','/api/super-admin/growth/coupons',{...b,totp:next()},201,cookie);
+ await req('POST','/api/billing/coupon/quote',{code:b.code,plan:'studio',cycle:'monthly'},400,referred);
+ const quote=await j('POST','/api/billing/coupon/quote',{code:b.code,plan:'pro',cycle:'monthly'},200,referred);
+ assert.equal(quote.amountPaise,119920);assert.equal(quote.basePaise,149900);
+ const subReq={plan:'pro',cycle:'monthly',name:'Studio',email:'referred@example.test',couponCode:b.code,couponAmountPaise:quote.amountPaise};
+ await req('POST','/api/billing/subscribe',{...subReq,couponAmountPaise:1},409,referred);assert.equal(providerCalls,0);
+ const [a,z]=await Promise.all([req('POST','/api/billing/subscribe',subReq,200,referred),req('POST','/api/billing/subscribe',{...subReq,email:'referred-social@example.test'},409,social)]);
+ const order=await a.json();assert.equal(order.amountPaise,119920);assert.equal(providerPlans.get(order.planId).item.amount,119920);assert.equal(providerCalls,2);
+ const retry=await j('POST','/api/billing/subscribe',subReq,200,referred);assert.equal(retry.subscriptionId,order.subscriptionId);assert.equal(providerCalls,2);
+ const remote=providerSubs.get(order.subscriptionId);remote.status='active';remote.current_start=Math.floor(at/1000);remote.current_end=Math.floor(at/1000)+86400;
+ const paymentId='pay_growth',sig=crypto.createHmac('sha256',process.env.RAZORPAY_KEY_SECRET).update(paymentId+'|'+order.subscriptionId).digest('hex');
+ const verification={razorpay_payment_id:paymentId,razorpay_subscription_id:order.subscriptionId,razorpay_signature:sig};
+ await req('POST','/api/billing/verify',verification,403,social);
+ const verified=await j('POST','/api/billing/verify',verification,200,referred);
+ assert.equal(verified.billing.coupon.amountPaise,119920);assert.equal(verified.billing.plan,'pro');
+ assert.deepEqual((await j('GET','/api/studio/growth',undefined,200,seed)).referrals,{signups:2,paid:1});
+ const stats=await j('GET','/api/super-admin/growth',undefined,200,cookie);assert.equal(stats.coupons[0].claimed,1);assert.equal(stats.coupons[0].issued,1);assert.equal(stats.coupons[0].activated,1);assert.equal(stats.paid,1);
+ await req('POST','/api/super-admin/growth/coupons/disable',{code:b.code,totp:next()},200,cookie);
+ await req('POST','/api/billing/coupon/quote',{code:b.code,plan:'pro',cycle:'monthly'},400,social);
+
+ const annual={...b,code:'ANNUAL10',tier:'studio',cycle:'annual',percent:10,max:2,expires:at+86400000};
+ await req('POST','/api/super-admin/growth/coupons',{...annual,totp:next()},201,cookie);
+ const q2=await j('POST','/api/billing/coupon/quote',{code:annual.code,plan:'studio',cycle:'annual'},200,social);
+ assert.equal(q2.amountPaise,3454920);
+ const o2=await j('POST','/api/billing/subscribe',{plan:'studio',cycle:'annual',name:'Social studio',email:'referred-social@example.test',couponCode:annual.code,couponAmountPaise:q2.amountPaise},200,social);
+ const sub2={...providerSubs.get(o2.subscriptionId),status:'active',current_start:Math.floor(at/1000),current_end:Math.floor(at/1000)+86400};
+ const webhook=async(sub,id)=>{const payload={event:'subscription.activated',created_at:Math.floor(at/1000),payload:{subscription:{entity:sub}}};const sig=crypto.createHmac('sha256',process.env.RAZORPAY_KEY_SECRET).update(JSON.stringify(payload)).digest('hex');return req('POST','/api/billing/webhook',payload,200,'',{'x-razorpay-signature':sig,'x-razorpay-event-id':id});};
+ await webhook({...sub2,plan_id:'wrong_plan'},'bad_plan');assert.equal((await j('GET','/api/billing/status',undefined,200,social)).billing.plan,'free');
+ await webhook(sub2,'good_plan');await webhook(sub2,'good_plan');const after=await j('GET','/api/billing/status',undefined,200,social);assert.equal(after.billing.plan,'studio');assert.equal(after.billing.coupon.amountPaise,q2.amountPaise);
+ const stats2=await j('GET','/api/super-admin/growth',undefined,200,cookie);assert.equal(stats2.coupons.find(c=>c.code===annual.code).activated,1);assert.equal(stats2.paid,2);
+ const expiry={...b,code:'EXPIRY10',expires:at+1000,max:2};
+ // TOTP clock advances for owner action, then an expired coupon cannot quote.
+ expiry.expires=at+32000;await req('POST','/api/super-admin/growth/coupons',{...expiry,totp:next()},201,cookie);at+=2000;
+ await req('POST','/api/billing/coupon/quote',{code:expiry.code,plan:'pro',cycle:'monthly'},400,seed);
+
+ const saved=JSON.parse(fs.readFileSync(path.join(data,'db.json'),'utf8'));assert.equal(saved.growth.claims.length,2);assert.ok(saved.ownerControl.audit.some(a=>a.action==='growth.coupon.disable'));
+ const admin=fs.readFileSync(path.join(__dirname,'../public/blueflame-admin.html'),'utf8'),ownerUI=fs.readFileSync(path.join(__dirname,'../public/super-admin.js'),'utf8');
+ for(const m of admin.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))if(m[1].trim())new (require('vm').Script)(m[1]);new (require('vm').Script)(ownerUI);
+ console.log('PASS growth: onboarding progress and isolation, password/social attribution, durable referral code, owner MFA, coupon validation, atomic claim, price tamper rejection, provider price, retry idempotency, verified discount, disable and audit');
+ process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
