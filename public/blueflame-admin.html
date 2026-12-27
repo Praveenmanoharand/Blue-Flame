@@ -367,6 +367,9 @@ h1,h2,h3,.pf{letter-spacing:-.03em}
 /* ===== live flame (WebGL) + liquid letters ===== */
 #flame{position:fixed;left:0;right:0;bottom:0;width:100%;height:min(46vh,460px);z-index:0;pointer-events:none}
 .gl .aur{display:none}
+/* Keep the flame and its CSS fallback off every studio dashboard view. */
+body[data-r=app] #flame{visibility:hidden}
+body[data-r=app] .aur{display:none}
 .ln,.vl{--tw:2.7em;background-image:linear-gradient(180deg,transparent 78%,rgba(143,138,125,.75) 100%),radial-gradient(ellipse 50% 58% at 50% 120%,var(--ink) 98%,transparent 100%),linear-gradient(180deg,var(--ink) 0%,var(--ink) 30%,var(--ac) 66%,#8a7be6 100%);background-size:100% 100%,var(--tw) 100%,100% 100%;background-repeat:no-repeat,repeat-x,no-repeat;background-position:0 0,0 0,0 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:wv 7s linear infinite}
 @keyframes wv{to{background-position:0 0,var(--tw) 0,0 0}}
 
@@ -4352,8 +4355,8 @@ void main(){
  addEventListener("resize",size);size();
  addEventListener("mousemove",e=>{mx=e.clientX/innerWidth;mv=true},{passive:true});
  function draw(now){const T=rm.matches?6:(now-t0)/1000;sx+=((mv?mx:.5+.3*Math.sin(T*.16))-sx)*.05;gl.uniform2f(uR,cv.width,cv.height);gl.uniform1f(uT,T);gl.uniform2f(uM,sx,my);gl.uniform1f(uD,dk.matches?1:0);gl.drawArrays(gl.TRIANGLES,0,3)}
- function fade(){fo=(document.body.dataset.r==="app"?.3:Math.max(0,1-scrollY/(innerHeight*.55)))*MX;cv.style.opacity=fo}
- function loop(now){requestAnimationFrame(loop);fade();if(document.hidden||rm.matches||fo<.02)return;const bs=document.body.dataset;if(window.flameHold>0||(bs.s&&bs.s!=="home"))return;if(now-last<(bs.r==="app"?125:33))return;last=now;draw(now)}
+ function fade(){fo=(document.body.dataset.r==="app"?0:Math.max(0,1-scrollY/(innerHeight*.55)))*MX;cv.style.opacity=fo}
+ function loop(now){requestAnimationFrame(loop);fade();if(document.hidden||rm.matches||fo<.02)return;const bs=document.body.dataset;if(window.flameHold>0||(bs.s&&bs.s!=="home"))return;if(now-last<33)return;last=now;draw(now)}
  draw(performance.now());if(!rm.matches)requestAnimationFrame(loop);
  document.body.classList.add("gl");
 }
