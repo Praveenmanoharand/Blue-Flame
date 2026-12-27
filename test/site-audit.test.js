@@ -4,6 +4,16 @@ Object.assign(process.env,{DATA_DIR:fs.mkdtempSync(path.join(os.tmpdir(),'bf-sit
 for(const k of ['DATABASE_URL','VERCEL','S3_BUCKET'])delete process.env[k];
 const fetch=require('./offline-transport').createTransport(require('../server').handle);
 (async()=>{
+ // The exact external image origin is allowed for the studio/landing document
+ // only; every other directive and guest/owner security policy is unchanged.
+ const adminCsp=(await fetch('http://localhost/admin')).headers.get('content-security-policy');
+ const guestCsp=(await fetch('http://localhost/live')).headers.get('content-security-policy');
+ assert.match(adminCsp,/img-src[^;]* https:\/\/images\.unsplash\.com(?:\s|;)/);
+ assert.equal(adminCsp.replace(' https://images.unsplash.com',''),guestCsp);
+ for(const route of ['/live','/proof','/guest/privacy','/super-admin','/admin/download','/404']){
+  const r=await fetch('http://localhost'+route);
+  assert.doesNotMatch(r.headers.get('content-security-policy')||'',/images\.unsplash\.com/,route);
+ }
  const titles=new Set();
  for(const route of ['/admin','/live','/pricing','/privacy','/terms','/cookies','/support','/contact','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/proof','/camera-compatibility']){
   const r=await fetch('http://localhost'+route),s=await r.text();assert.equal(r.status,200,route);

@@ -3370,7 +3370,11 @@ function serveStatic(req, res, pn) {
   if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) return send404(req, res, pn);
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.webmanifest', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
-  if (ext === '.html') h['Content-Security-Policy'] = CSP;
+  // Only the studio/landing HTML uses these public Unsplash illustrations.
+  // Do not widen the guest, proofing, owner, script, or connection policies.
+  if (ext === '.html') h['Content-Security-Policy'] = f === 'blueflame-admin.html'
+    ? CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://images.unsplash.com")
+    : CSP;
   if(/^piccatchy-(?:sw\.js|pwa\.(?:js|css)|offline\.html)$/.test(f)||f==='piccatchy.webmanifest')h['Cache-Control']='no-cache';
   if(f==='piccatchy-download.js')h['Cache-Control']='no-cache';
   if(f==='piccatchy-sw.js'){h['Service-Worker-Allowed']='/admin';h['Content-Security-Policy']="default-src 'none'; script-src 'self'; connect-src 'self'";}

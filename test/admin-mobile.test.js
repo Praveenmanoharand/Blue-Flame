@@ -53,3 +53,36 @@ for(const route of ['home','login','signup','pricing','app']){
   assert.equal(frame,undefined,route+' must not schedule decorative frames');
 }
 console.log('PASS flame: owner-provided static admin design preserved, no decorative WebGL draws or frame scheduling.');
+
+// Auth forms must use the same accessible toggle and hide Edge's native reveal.
+const authCss=html.match(/<style id="piccatchy-auth-password-fix">([\s\S]*?)<\/style>/)?.[1]||'';
+assert.match(authCss,/#l_p::-ms-reveal,#s_p::-ms-reveal\{display:none!important\}/);
+assert.match(authCss,/#l_p,#s_p\{padding-inline-end:88px!important\}/);
+const authNodes=new Map();
+for(const prefix of ['l','s']){
+ authNodes.set(prefix+'_p',{type:'password',value:'synthetic-only'});
+ authNodes.set(prefix+'_s',{attrs:{},setAttribute(k,v){this.attrs[k]=v}});
+ assert.match(html,new RegExp('id="'+prefix+'_s" aria-controls="'+prefix+'_p" aria-pressed="false"'));
+}
+const authStart=html.indexOf('for(const prefix of ["l","s"]){'),authEnd=html.indexOf('function validateLoginFields()',authStart);
+assert.ok(authStart>=0&&authEnd>authStart);
+vm.runInContext(html.slice(authStart,authEnd),vm.createContext({$:id=>authNodes.get(id)}));
+for(const prefix of ['l','s']){
+ const input=authNodes.get(prefix+'_p'),button=authNodes.get(prefix+'_s');
+ button.onclick();assert.equal(input.type,'text');assert.equal(button.textContent,'Hide');assert.equal(button.attrs['aria-pressed'],'true');
+ button.onclick();assert.equal(input.type,'password');assert.equal(button.textContent,'Show');assert.equal(button.attrs['aria-pressed'],'false');assert.equal(input.value,'synthetic-only');
+}
+console.log('PASS signup and login: one toggle, reserved input space, show/hide, value preserved, accessible state.');
+
+// Test the actual scheduler guard without a live event, or in a hidden tab.
+const guardStart=html.indexOf('let flowFrame=0;'),guardEnd=html.indexOf('function frame(t)',guardStart);
+assert.ok(guardStart>=0&&guardEnd>guardStart);
+let frames=0;const flowContext=vm.createContext({paused:false,root:{offsetParent:{}},document:{hidden:false},app:true,pks:[],last:0,performance:{now:()=>0},requestAnimationFrame(){return ++frames;},frame(){}});
+vm.runInContext(html.slice(guardStart,guardEnd),flowContext);
+const wake=()=>vm.runInContext('wakeFlow()',flowContext);
+wake();assert.equal(frames,0,'no idle app frames');
+flowContext.pks.push({});flowContext.document.hidden=true;wake();assert.equal(frames,0,'no hidden app frames');
+flowContext.document.hidden=false;flowContext.root.offsetParent=null;wake();assert.equal(frames,0,'no frames for hidden route');
+flowContext.root.offsetParent={};wake();wake();assert.equal(frames,1,'one frame for visible activity, no duplicate schedule');
+assert.match(html,/if\(!secs.length\)return;[\s\S]*?\$\("nxWall"\)\.innerHTML/);
+console.log('PASS admin performance: legacy hidden gallery skipped, idle/hidden workflow frames suppressed, active frame deduplicated.');

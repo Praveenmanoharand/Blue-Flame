@@ -953,6 +953,38 @@ h1,h1 *{background:none!important;-webkit-text-fill-color:currentColor!important
 input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{background-color:#FFFDFB;color:#2D2A26;border:1px solid rgba(44,42,38,.14);border-radius:14px}
 .nx-on .nx-h h2 span,.nx-on .nx-grid .nx-c,.nx-on .nx-line li,.nx-on .nx-faq .nx-c,.nx-on .nx-ring,.nx-on .nx-cta{opacity:1!important;transform:none!important;filter:none!important}
 </style>
+<style id="polish">
+.al .cv h1{font-size:clamp(44px,6vw,84px);line-height:1;letter-spacing:-.035em;font-weight:700;text-wrap:balance}
+.al .cv>div:first-child p{max-width:46ch;line-height:1.6}
+.al .mob{box-shadow:0 40px 70px -20px rgba(45,42,38,.45);transform:rotate(3deg)}
+.al .mob .tg i{background-size:cover;background-position:center}
+.al .cv .b{transition:transform .2s,box-shadow .2s}
+.al .cv .b:hover{transform:translateY(-2px);box-shadow:0 10px 22px rgba(45,42,38,.2)}
+@media(max-width:820px){.al .cv h1{font-size:clamp(40px,12vw,58px)}.al .mob{transform:none}}
+body .mob-cta>:last-child{background:#E8D4C4!important;color:#25241f!important}
+@media(prefers-reduced-motion:reduce){.al .cv .b{transition:none}}
+</style>
+<style id="steps">
+.al .taps{background:#F8F6F3;color:#2D2A26;text-align:center}
+.al .taps h2{color:#2D2A26;margin:0 auto}
+.al .taps ol{list-style:none;padding:0;margin:56px auto 0;max-width:1080px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+.al .taps li{background:#FFFDFB;color:#2D2A26;border-radius:28px;border:1px solid #E8D4C4;padding:24px 24px 30px;display:flex;flex-direction:column;align-items:center}
+.al .taps .art{align-self:stretch;height:220px;border-radius:18px;background:#F3EAE2;display:grid;place-items:center}
+.al .taps svg{width:140px;height:140px}
+.al .taps .shots{display:grid;grid-template-columns:repeat(2,82px);gap:8px}
+.al .taps .shots i{height:82px;border-radius:12px;background:#E8D4C4 center/cover;box-shadow:0 6px 14px rgba(45,42,38,.18)}
+.al .taps b{width:40px;height:40px;border-radius:50%;background:#2D2A26;color:#F8F6F3;display:grid;place-items:center;margin-top:-20px;border:4px solid #FFFDFB;box-sizing:content-box}
+.al .taps h3{margin:14px 0 8px;font-size:24px}
+.al .taps p{margin:0;max-width:28ch;color:#6a665e;font-size:15px;line-height:1.6}
+@media(max-width:820px){.al .taps ol{grid-template-columns:1fr;max-width:380px}}
+</style>
+<style id="piccatchy-auth-password-fix">
+/* Keep one reveal control in Edge/Chromium and reserve room for its label. */
+#l_p,#s_p{padding-inline-end:88px!important}
+#l_p::-ms-reveal,#s_p::-ms-reveal{display:none!important}
+#l_s,#s_s{right:5px!important;top:50%!important;transform:translateY(-50%)!important;min-width:72px;min-height:38px;max-width:calc(100% - 10px);padding:6px 12px;white-space:nowrap;z-index:1}
+#l_s:focus-visible,#s_s:focus-visible{outline:2px solid #8A6A52;outline-offset:2px}
+</style>
 </head>
 <body data-r="home">
 <a class="skip-link" href="#mainContent">Skip to content</a>
@@ -984,42 +1016,72 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 
 <main id="mainContent">
 <!-- HOME -->
-<div class="pg on" id="p_home">
-<section class="w hero"><div class="chip rv">AI Event Photo Delivery &amp; Album Proofing</div>
-<h1 class="rv" style="--d:1"><span class="ln">every moment.</span><span class="ln" style="--o:-1.4s">every face.</span><span class="ln" style="--o:-2.8s">every memory.</span></h1>
-<p class="sub rv" style="--d:2">PicCatchy delivers each guest only the photos they appear in. Shoot on your camera, share one QR, and let guests find themselves with a single selfie.</p>
-<div class="cta rv" style="--d:3"><a class="lg tinted big press hov pill" href="#/app/overview">Start Free — Open Dashboard →</a><a class="gb" href="#/pricing">View Pricing</a><a class="gb" href="#/" data-s="how">See how it works</a><a class="gb pc-pwa-entry" href="/admin/download" data-pwa-download data-pwa-install><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 7v6m-3-3 3 3 3-3M2 20h20"/></svg> Install desktop app</a></div>
-<div class="col rv" style="--d:4"><figure style="--r:-5deg"><img class="sp" data-sd="vl-h1" data-w="480" data-h="640" alt=""></figure><figure class="mid" style="--r:0deg"><img class="sp" data-sd="vl-h2" data-w="560" data-h="740" alt=""><figcaption class="lg pill soft">Only your photos</figcaption></figure><figure style="--r:5deg"><img class="sp" data-sd="vl-h3" data-w="480" data-h="640" alt=""></figure></div>
-</section>
-
-<section class="s w nx" id="what"><div class="nx-h"><h2>Private photo delivery, built for events</h2><p>One platform for the photographer, and a calm, simple page for every guest.</p></div>
-<div class="nx-grid">
-<article class="nx-c nx-face"><div class="nx-wall" aria-hidden="true" id="nxWall"></div><h3>Private face matching</h3><p>Guests find only the photos they appear in. No public gallery, ever.</p></article>
-<article class="nx-c nx-live"><div class="nx-v nx-beam" aria-hidden="true"><b>📷</b><i></i><i></i><i></i><b>☁️</b></div><h3>Live upload</h3><p>Built to bring photos in while the event is still on. Target: within minutes.</p></article>
-<article class="nx-c nx-qr"><div class="nx-v" aria-hidden="true"><div class="nx-code" id="nxQr"></div></div><h3>QR galleries</h3><p>One QR per event or per function. Revocable whenever you like.</p></article>
-<article class="nx-c nx-dl"><div class="nx-v nx-files" aria-hidden="true"><span>photo_001.jpg</span><span>photo_014.jpg</span><span>photo_027.jpg</span></div><h3>Easy downloads</h3><p>Single photos or one ZIP, in the quality you choose.</p></article>
-</div></section>
-
-<section class="s w nx" id="how"><div class="nx-h"><h2>From camera to guest in four steps</h2><p>No galleries to browse, no passwords to share.</p></div>
-<ol class="nx-line" id="nxLine">
-<li><span class="nx-n">1</span><div class="nx-c"><h3>Create your event</h3><p>Name it, pick single or multiple function galleries, set download quality.</p></div></li>
-<li><span class="nx-n">2</span><div class="nx-c"><h3>Upload photos</h3><p>Bulk upload, or send live from a compatible camera via FTP or a watched folder.</p></div></li>
-<li><span class="nx-n">3</span><div class="nx-c"><h3>Share the QR</h3><p>Print it on a table tent or poster. Revoke it anytime.</p></div></li>
-<li><span class="nx-n">4</span><div class="nx-c"><h3>Guests find themselves</h3><p>One selfie, and each guest sees and downloads only their own photos.</p></div></li>
-</ol></section>
-
-<section class="s w nx" id="more"><div class="nx-h"><h2>Privacy first, honest by design</h2></div>
-<div class="nx-ring"><div class="nx-prom"><h3>Our promise</h3><ul>
-<li>Guests see only photos they appear in, never the full gallery.</li><li>Selfies are used once to find matches, then discarded.</li><li>Face matching is probabilistic, and wrong matches can be reported.</li><li>Your camera originals are never deleted by PicCatchy.</li></ul></div></div>
-<h3 class="nx-occ">Built for every occasion</h3><div class="nx-mq" id="nxM1"></div><div class="nx-mq r" id="nxM2"></div>
-<p class="nx-note">Live upload supports compatible JPEG folder transfer and camera FTP workflows. Check your model and connection settings in Connect Camera; physical camera compatibility varies.</p>
-<div class="nx-faq">
-<div class="nx-c fq"><button type="button" class="fqb" aria-expanded="false">Can guests browse the whole gallery?<span></span></button><div class="fqa"><div><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></div></div></div>
-<div class="nx-c fq"><button type="button" class="fqb" aria-expanded="false">Is face matching 100% accurate?<span></span></button><div class="fqa"><div><p>No. Matching is probabilistic. Guests can retry with another selfie or report a wrong match.</p></div></div></div>
-<div class="nx-c fq"><button type="button" class="fqb" aria-expanded="false">How does pricing work?<span></span></button><div class="fqa"><div><p>Start free with 1 live event, or upgrade anytime to Pro or Studio monthly/annual subscriptions on our Pricing page.</p></div></div></div>
+<div class="pg on" id="p_home"><style>
+#spot{display:none!important}
+.al{--k:#2D2A26;color:var(--k);background:#F8F6F3}
+.al h1,.al h2{font-weight:200!important;letter-spacing:-.04em;line-height:.98;margin:0 0 26px}
+.al h1{font-size:clamp(52px,8vw,124px)}.al h2{font-size:clamp(40px,6vw,88px)}
+.al h3{font-size:24px;font-weight:300!important;margin:0 0 8px}
+.al p{font-size:20px;line-height:1.65;color:#5C5751;margin:0 0 24px}
+.al .pad{padding:120px max(24px,calc(50% - 590px))}
+.al .pic{background:#E8D4C4 center/cover;position:relative}
+.al .cv{display:grid;grid-template-columns:1.1fr 1fr;min-height:calc(100vh - 90px);padding-top:90px}
+.al .cv>div:first-child{align-self:center;padding:60px 0 60px max(24px,calc(50vw - 590px));position:relative;z-index:1;margin-right:-6vw}
+.al .cv .pic{clip-path:polygon(28% 0,100% 0,100% 100%,0 100%)}
+.al .b{display:inline-flex;align-items:center;min-height:54px;padding:0 30px;margin:0 8px 10px 0;border:1px solid var(--k);border-radius:99px;text-decoration:none;font:300 14px Manrope,sans-serif;letter-spacing:.08em;color:var(--k)}
+.al .b.d{background:var(--k);color:#F8F6F3}
+.al .st{display:flex;height:600px;padding:0 3%;gap:10px}
+.al .st .pic{flex:1;transform:skewX(-10deg);overflow:hidden}
+.al .st span{position:absolute;bottom:22px;left:26px;transform:skewX(10deg);color:#fff;font:300 26px Manrope,sans-serif;text-shadow:0 2px 14px #000}
+.al .cut{clip-path:polygon(0 8vw,100% 0,100% calc(100% - 8vw),0 100%);padding-top:calc(90px + 8vw);padding-bottom:calc(90px + 8vw)}
+.al .dk{background:var(--k);color:#F8F6F3}.al .dk h2,.al .dk h3,.al .dk p{color:#F8F6F3!important}
+.al .col{display:grid;grid-template-columns:repeat(4,1fr);margin-top:60px}
+.al .col>div{padding:0 26px 0 40px;position:relative}
+.al .col>div:before{content:"";position:absolute;left:14px;top:0;bottom:0;width:1px;background:#F8F6F355;transform:skewX(-10deg)}
+.al .col b{display:block;font:200 110px/1 Manrope,sans-serif;color:#E8D4C4;margin-bottom:40px}
+.al .two{display:grid;grid-template-columns:1fr 1fr;gap:80px;align-items:center}
+.al .big{height:640px;clip-path:polygon(0 0,100% 8%,100% 100%,0 92%)}
+.al .li{padding:22px 0;border-bottom:1px solid #2D2A2622}.al .li p{margin:0;font-size:18px}
+.al details{padding:22px 0;border-bottom:1px solid #2D2A2622}.al summary{cursor:pointer;font:300 20px Manrope,sans-serif}.al details p{margin:12px 0 0}
+.al .end{background:#E8D4C4;clip-path:polygon(0 8vw,100% 0,100% 100%,0 100%);text-align:center;padding-top:calc(90px + 8vw)}
+@media(max-width:860px){.al .cv,.al .two{grid-template-columns:1fr;gap:40px}.al .cv>div:first-child{margin:0;padding:48px 24px}.al .cv .pic{height:460px;clip-path:polygon(0 12%,100% 0,100% 100%,0 100%)}
+.al .st{height:auto;display:grid;grid-template-columns:1fr 1fr}.al .st .pic{height:260px}.al .col{grid-template-columns:1fr;gap:44px}.al .pad{padding-left:24px;padding-right:24px}.al .big{height:440px}}
+</style>
+<style>
+.al .mob{width:270px;min-height:500px;margin:0 auto;border:9px solid #2D2A26;border-radius:42px;background:#FFFDFB;padding:34px 16px 20px;box-sizing:border-box;text-align:center;color:#2D2A26}
+.al .mob p{font-size:16px}
+.al .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.al .tg i{aspect-ratio:1;border-radius:10px;background:#E8D4C4 center/cover}
+.al .btn{display:block;margin-top:12px;padding:12px;border-radius:99px;background:#2D2A26;color:#F8F6F3;font:400 14px Manrope,sans-serif}
+.al .qr{width:160px;height:160px;margin:50px auto 30px;border:3px solid #2D2A26;border-radius:18px;padding:14px;background:conic-gradient(#2D2A26 25%,#fff 0 50%,#2D2A26 0 75%,#fff 0) content-box 0 0/26px 26px}
+.al .face{width:170px;height:170px;margin:50px auto 30px;border-radius:50%;border:3px dashed #2D2A26;background:radial-gradient(circle at 50% 40%,#2D2A26 0 22%,transparent 23%),radial-gradient(ellipse at 50% 100%,#2D2A26 0 42%,#E8D4C4 43%)}
+.al .cv .hero-art{display:flex;align-items:center;justify-content:center;background:#E8D4C4;clip-path:polygon(22% 0,100% 0,100% 100%,0 100%);padding:40px 0 40px 8%}
+.al .ph3{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:50px}.al .ph3>div:nth-child(2){margin-top:50px}.al .ph3>div:nth-child(3){margin-top:100px}
+.al .feed{background:#2D2A26;border-radius:32px;padding:34px;clip-path:polygon(0 0,100% 6%,100% 100%,0 94%)}
+.al .feed div{display:flex;justify-content:space-between;gap:12px;padding:20px 4px;border-bottom:1px solid #fff2;color:#F8F6F3;font:300 17px Manrope,sans-serif}.al .feed b{font-weight:400;color:#E8D4C4}
+.al .need{display:grid;grid-template-columns:repeat(3,1fr);margin-top:50px}
+.al .need>div{padding:44px 40px;background:#FFFDFB;clip-path:polygon(9% 0,100% 0,91% 100%,0 100%)}.al .need>div:nth-child(2){background:#EDE9E3}
+@media(max-width:860px){.al .cv .hero-art{clip-path:polygon(0 8%,100% 0,100% 100%,0 100%);padding:70px 0 40px}.al .ph3,.al .need{grid-template-columns:1fr}.al .ph3>div{margin-top:0!important}.al .need>div{clip-path:none}}
+</style>
+<div class="al">
+<section class="cv"><div><h1>Your photos.<br>Live from<br>the event.</h1><p>Scan the event QR, take one selfie and save your photos to your phone while the celebration is still on.</p>
+<a class="b d" href="#/app/overview">Start free</a><a class="b" href="#/pricing">View pricing</a><a class="b pc-pwa-entry" href="/admin/download" data-pwa-download data-pwa-install>Install desktop app</a></div>
+<div class="hero-art"><div class="mob"><h3>Your photos</h3><div class="tg"><i style="background-image:url('https://images.unsplash.com/photo-1794599093985-916a03e7ffa1?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093984-aa41cc84756a?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094235-e97b301b5817?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093982-25d249b04c00?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094138-e7b917377208?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094083-db2a19668f81?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i></div><span class="btn">Save to phone</span><p style="margin:10px 0 0">Illustration</p></div></div></section>
+<section class="pad taps"><h2>Three taps for a guest.</h2><ol><li><div class="art"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#8A6A52" stroke-width="5" stroke-linecap="round"><path d="M6 28V14q0-8 8-8h14M92 6h14q8 0 8 8v14M114 92v14q0 8-8 8H92M28 114H14q-8 0-8-8V92"/></g><g fill="#2D2A26"><path fill-rule="evenodd" d="M24 24h28v28H24zm7 7v14h14V31zM68 24h28v28H68zm7 7v14h14V31zM24 68h28v28H24zm7 7v14h14V75z"/><path d="M68 68h11v11H68zM85 68h11v11H85zM77 79h8v8h-8zM68 85h11v11H68zM85 85h11v11H85z"/></g></svg></div><b>1</b><h3>Scan the QR</h3><p>Find it on the table card at the venue.</p></li><li><div class="art"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="#8A6A52" stroke-width="4" stroke-dasharray="10 8"/><circle cx="60" cy="60" r="44" fill="#E8D4C4"/><circle cx="60" cy="48" r="17" fill="#2D2A26"/><path d="M30 92a30 27 0 0 1 60 0 44 44 0 0 1-60 0z" fill="#2D2A26"/></svg></div><b>2</b><h3>Take a selfie</h3><p>It is used once to find your matches, then discarded.</p></li><li><div class="art"><div class="shots"><i style="background-image:url('https://images.unsplash.com/photo-1794599093985-916a03e7ffa1?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093984-aa41cc84756a?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094235-e97b301b5817?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093982-25d249b04c00?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i></div></div><b>3</b><h3>Save photos</h3><p>Download all of your photos to your phone.</p></li></ol></section>
+<section class="pad cut dk" id="how" style="margin-top:80px"><h2>Camera to phone.</h2><div class="col"><div><b>1</b><h3>Create</h3><p>Name your event, choose function galleries and download quality.</p></div><div><b>2</b><h3>Upload</h3><p>Bulk upload, or send live from a compatible camera via FTP or a watched folder.</p></div><div><b>3</b><h3>Share</h3><p>One QR on a table card. Revoke it anytime.</p></div><div><b>4</b><h3>Find</h3><p>One selfie, and each guest saves only their own photos.</p></div></div></section>
+<section class="pad two" id="what"><div class="feed"><div><span>Photographer takes the shot</span><b>Camera</b></div><div><span>Photo uploads to the event</span><b>Live</b></div><div><span>Matched to the guests in it</span><b>Private</b></div><div><span>Guest saves it</span><b>Phone</b></div></div>
+<div><h2>Made for both sides.</h2>
+<div class="li"><h3>Private face matching</h3><p>Guests see only photos they appear in. No public gallery.</p></div>
+<div class="li"><h3>Live upload</h3><p>Built to bring photos in during the event. Camera compatibility varies.</p></div>
+<div class="li"><h3>Easy downloads</h3><p>Single photos or one ZIP, in the quality you choose.</p></div>
+<div class="li"><h3>Safe originals</h3><p>PicCatchy never deletes your camera originals.</p></div></div></section>
+<section class="pad two" id="more" style="padding-top:0"><div><h2>Private by design.</h2><p>Selfies are used once to find matches, then discarded.</p></div>
+<div><details><summary>Can guests browse the whole gallery?</summary><p>No. Each guest only sees photos that match their own selfie, scoped to that event.</p></details>
+<details><summary>Is face matching 100% accurate?</summary><p>No. It is probabilistic. Guests can retry or report a wrong match.</p></details>
+<details><summary>How does pricing work?</summary><p>Start free with 1 live event, or upgrade to Pro or Studio monthly or annually.</p></details></div></section>
+<section class="pad" style="padding-top:0"><h2>All a guest needs.</h2><div class="need"><div><h3>A phone</h3><p>Your own phone, right where you are.</p></div><div><h3>The event QR</h3><p>Shared by the host or photographer.</p></div><div><h3>One selfie</h3><p>So you see only the photos you appear in.</p></div></div></section>
+<section class="pad end"><h2>Your next event<br>starts here.</h2><a class="b d" href="#/app/overview">Open dashboard</a></section>
 </div>
-<div class="nx-cta" id="nxCta"><h2>Ready to deliver photos<br><em>the elegant way?</em></h2><p>Create your first event and get a private guest link in under a minute.</p><a href="#/app/overview">Open Dashboard →</a></div></section>
-
+<div hidden><div id="nxWall"></div><div id="nxQr"></div><div id="nxM1"></div><div id="nxM2"></div><ol id="nxLine"></ol><div id="nxCta"></div></div>
 <footer class="ftd"><div class="w"><div class="fg"><div><a class="brand" href="#/" style="padding:0;color:#f1efea"><span class="lgo" aria-hidden="true"><svg class="pc-logo-svg" aria-hidden="true" viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></span><span class="pc-word"><strong>Pic</strong><span>Catchy</span></span></a><p>Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p></div>
 <div><h4>Explore</h4><a href="#/" data-s="what">What we do</a><a href="#/" data-s="how">How it works</a><a href="#/pricing">Pricing</a><a href="/camera-compatibility">Camera compatibility</a><a href="#/" data-s="more">FAQ</a></div>
 <div><h4>Legal &amp; Support</h4><a href="#/app/overview">Studio Dashboard</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/contact">Contact us</a><a href="mailto:piccatchy@gmail.com">piccatchy@gmail.com</a><button type="button" class="gb sm" id="adm_cookie_btn" style="margin-top:8px;min-height:32px;padding:4px 12px;font-size:12px">Cookie Preferences</button></div></div>
@@ -1038,14 +1100,14 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{b
 <!-- LOGIN -->
 <div class="pg" id="p_login"><div class="lgn"><div class="lg soft lc" id="lf"><a class="brand" href="#/"><span class="lgo" aria-hidden="true"><svg class="pc-logo-svg" aria-hidden="true" viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></span><span class="pc-word"><strong>Pic</strong><span>Catchy</span></span></a><div><h2 style="font-size:28px;font-weight:600">Admin sign in</h2><p id="l_hint" style="margin:6px 0 0;color:var(--ink2);font-size:14px">Sign in with your PicCatchy admin account.</p></div><a class="gb pc-pwa-entry" href="/admin/download" data-pwa-download data-pwa-install><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 7v6m-3-3 3 3 3-3M2 20h20"/></svg> Install desktop app</a>
 <label class="f">Email<input class="in" id="l_e" type="email" autocomplete="username" aria-describedby="l_m" required></label>
-<label class="f">Password<span style="position:relative;display:block"><input class="in" id="l_p" type="password" autocomplete="current-password" aria-describedby="l_m" required><button type="button" class="gb sm" id="l_s" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
+<label class="f">Password<span style="position:relative;display:block"><input class="in" id="l_p" type="password" autocomplete="current-password" aria-describedby="l_m" required><button type="button" class="gb sm" id="l_s" aria-controls="l_p" aria-pressed="false" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
 <div class="err" id="l_m" role="alert" aria-live="polite"></div><button type="button" class="lg tinted pill big press" id="l_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Sign in</button><div id="l_social" hidden style="display:grid;gap:9px;margin-top:14px"><div style="text-align:center;font-size:12px;color:var(--ink2)">or continue with</div><button type="button" class="gb" id="l_google" hidden>Continue with Google</button><button type="button" class="gb" id="l_microsoft" hidden>Continue with Microsoft</button><div id="l_link" hidden style="display:grid;gap:8px"><p style="margin:0;font-size:13px">Confirm your existing PicCatchy password to connect your social account.</p><input class="in" id="l_link_pw" type="password" autocomplete="current-password" placeholder="Current PicCatchy password"><button type="button" class="gb pr" id="l_link_go">Confirm and link</button><button type="button" class="gb" id="l_link_cancel">Cancel</button></div><button type="button" class="gb" id="l_verify" hidden>Send verification email</button></div><button type="button" class="gb" id="l_demo" hidden>Use demo login</button><p style="margin:10px 0 0;color:var(--ink2);font-size:13px;text-align:center">New to PicCatchy? <button type="button" class="gb" id="l_signup" style="margin-left:6px;text-decoration:underline;background:transparent;color:inherit;cursor:pointer">Create account</button></p></div></div></div>
 
 <!-- SIGNUP -->
 <div class="pg" id="p_signup"><div class="lgn"><div class="lg soft lc" id="sf"><a class="brand" href="#/"><span class="lgo" aria-hidden="true"><svg class="pc-logo-svg" aria-hidden="true" viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></span><span class="pc-word"><strong>Pic</strong><span>Catchy</span></span></a><div><h2 style="font-size:28px;font-weight:600">Create your studio account</h2><p style="margin:6px 0 0;color:var(--ink2);font-size:14px">Sign up to get your own permanent QR and guest page.</p></div>
 <label class="f">Full name<input class="in" id="s_n" type="text" autocomplete="name" required></label>
 <label class="f">Email<input class="in" id="s_e" type="email" autocomplete="email" aria-describedby="s_m" required></label>
-<label class="f">Referral code (optional)<input class="in" id="s_ref" maxlength="32" autocomplete="off" placeholder="Enter a photographer’s code"></label><label class="f">Password<span style="position:relative;display:block"><input class="in" id="s_p" type="password" autocomplete="new-password" required><button type="button" class="gb sm" id="s_s" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
+<label class="f">Referral code (optional)<input class="in" id="s_ref" maxlength="32" autocomplete="off" placeholder="Enter a photographer’s code"></label><label class="f">Password<span style="position:relative;display:block"><input class="in" id="s_p" type="password" autocomplete="new-password" required><button type="button" class="gb sm" id="s_s" aria-controls="s_p" aria-pressed="false" style="position:absolute;right:5px;top:5px;min-height:38px" aria-label="Show password">Show</button></span></label>
 <div class="err" id="s_m" role="alert" aria-live="polite"></div><button type="button" class="lg tinted pill big press" id="s_go" style="width:100%;border:0;cursor:pointer;min-height:54px">Create account</button><div id="s_social" hidden style="display:grid;gap:9px;margin-top:14px"><div style="text-align:center;font-size:12px;color:var(--ink2)">or continue with</div><button type="button" class="gb" id="s_google" hidden>Continue with Google</button><button type="button" class="gb" id="s_microsoft" hidden>Continue with Microsoft</button><div id="s_link" hidden style="display:grid;gap:8px"><p style="margin:0;font-size:13px">Confirm your existing PicCatchy password to connect your social account.</p><input class="in" id="s_link_pw" type="password" autocomplete="current-password" placeholder="Current PicCatchy password"><button type="button" class="gb pr" id="s_link_go">Confirm and link</button><button type="button" class="gb" id="s_link_cancel">Cancel</button></div><button type="button" class="gb" id="s_verify" hidden>Send verification email</button></div><p style="margin:10px 0 0;color:var(--ink2);font-size:13px;text-align:center">Already have an account? <button type="button" class="gb" id="s_login" style="margin-left:6px;text-decoration:underline;background:transparent;color:inherit;cursor:pointer">Sign in</button></p></div></div></div>
 
 <!-- APP -->
@@ -1307,18 +1369,21 @@ function createFlow(root,o){const id=++FID,app=!!o.app,RING=113.1;
  function hit(i,p){const n=nd[i];if(!n)return;const sm=n.querySelector(".nw-s span");n.classList.remove("busy");void n.offsetWidth;n.classList.add("busy");sm.textContent=TXT[i](p);clearTimeout(n._t);n._t=setTimeout(()=>{n.classList.remove("busy");sm.textContent=base[i]},1600/spd);
   if(!(i==="mat"&&p.type==="photo")){cnts[i]++;n.querySelector(".nw-c").textContent=LAB[i](cnts[i]);gauges();tick(MSG[i](p),p.you?"you":p.live?"live":"sim")}if(i==="dl")pulse()}
  function add(type,you,live){const el=document.createElement("div");el.className="nw-pk "+type;el.style.opacity=0;st.appendChild(el);const p={el,type,route:ROUTES[type],step:0,t:0,wait:0,you,live:!!live,name:"IMG_"+String(++IMGN).padStart(4,"0")};
-  if(type==="photo"){p.wait=.25;pulse()}else if(type==="selfie"){hit("qr",p);p.wait=.5}pks.push(p)}
+  if(type==="photo"){p.wait=.25;pulse()}else if(type==="selfie"){hit("qr",p);p.wait=.5}pks.push(p);wakeFlow()}
  function spawn(type,n=1,you,live){for(let i=0;i<n;i++)setTimeout(()=>add(type,you,live),i*300/spd)}
  function init(){if(L)return;L=P.map(x=>x.getTotalLength());const g=root.querySelector(".nw-ports"),NS="http://www.w3.org/2000/svg";P.forEach((x,i)=>[0,L[i]].forEach(d=>{const q=x.getPointAtLength(d),c=document.createElementNS(NS,"circle");c.setAttribute("class","nw-port");c.setAttribute("cx",q.x);c.setAttribute("cy",q.y);c.setAttribute("r",5);g.appendChild(c)}))}
  init();
  function arrive(p){const w=WIRES[p.route[p.step]],n=w.b;hit(n,p);p.el.style.opacity=0;p.wait=.6;p.step++;if(n==="ai")p.el.className="nw-pk vec";
   if(p.step>=p.route.length){p.done=true;if(n==="mat"&&p.type==="selfie")setTimeout(()=>add("match",p.you,p.live),700/spd)}}
- function frame(t){requestAnimationFrame(frame);const dt=Math.min((t-last)/1000,.05);last=t;if(paused||!root.offsetParent||document.hidden)return;if(!L)init();
+ let flowFrame=0;const flowVisible=()=>!paused&&root.offsetParent&&!document.hidden&&(!app||pks.length>0);
+ function wakeFlow(){if(!flowFrame&&flowVisible()){last=performance.now();flowFrame=requestAnimationFrame(frame)}}
+ function frame(t){flowFrame=0;if(!flowVisible())return;const dt=Math.min((t-last)/1000,.05);last=t;if(!L)init();
   if(!app){a1+=dt*spd;a2+=dt*spd;if(a1>2.6){a1=0;add("photo")}if(a2>7.5){a2=0;add("selfie")}}
   for(const p of pks){if(p.wait>0){p.wait-=dt*spd;if(p.wait<=0){if(p.done){p.el.remove();p.dead=true}else{p.t=0;p.el.style.opacity=1}}if(p.wait>0||p.dead)continue}
    const w=p.route[p.step];if(w===undefined)continue;p.t+=dt*spd*140/L[w];if(p.t>=1)p.t=1;const q=P[w].getPointAtLength(p.t*L[w]);p.el.style.transform=`translate(${q.x}px,${q.y}px) translate(-50%,-50%)`;if(p.el.style.opacity==="0"&&p.wait<=0&&p.t>0)p.el.style.opacity=1;if(p.t>=1)arrive(p)}
-  pks=pks.filter(p=>!p.dead)}
- requestAnimationFrame(frame);
+  pks=pks.filter(p=>!p.dead);if(flowVisible())flowFrame=requestAnimationFrame(frame)}
+ if(window.IntersectionObserver)new IntersectionObserver(wakeFlow).observe(root);
+ document.addEventListener("visibilitychange",wakeFlow);addEventListener("hashchange",wakeFlow);wakeFlow();
  root.addEventListener("click",e=>{
   const pl=e.target.closest(".nw-pl");
   if(pl){const ndEl=pl.closest(".nw-node"),nid=ndEl&&ndEl.dataset.node;if(authed&&nid==="cam"){nav("/app/connect");return}if(authed&&nid==="upl"){nav("/app/photos");return}toast(pl.dataset.plus);return}
@@ -1349,6 +1414,8 @@ document.querySelectorAll("img.sp").forEach(i=>{i.src=S(i.dataset.sd,i.dataset.w
 if($("heroFlow"))FL.push(createFlow($("heroFlow"),{}));
 (()=>{
 const secs=[...document.querySelectorAll(".nx")],calm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+// The redesigned landing page has no legacy gallery. Do not create hidden images or observers.
+if(!secs.length)return;
 $("nxWall").innerHTML=Array.from({length:12},(_,i)=>`<img alt="" class="${[1,6,11].includes(i)?"hit":""}" src="${S(["vl-h1","vl-h2","vl-h3","vl-b1"][i%4],240,240)}">`).join("");
 $("nxQr").innerHTML=Array.from({length:121},(_,i)=>{const r=i/11|0,c=i%11,eye=(r<3&&(c<3||c>7))||(r>7&&c<3);return`<b class="${(eye?!(r%8==1&&(c==1||c==9)):(r*7+c*5+r*c)%3==0)?"on":""}"></b>`}).join("");
 const CH=["Wedding","Reception","Engagement","Birthday","College event","Corporate","Family function","Photoshoot"];
@@ -1367,7 +1434,7 @@ if(!calm&&matchMedia("(hover:hover)").matches){
  document.querySelectorAll(".nx-c").forEach(c=>{const tilt=c.parentElement.classList.contains("nx-grid");
   c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;c.style.setProperty("--mx",x*100+"%");c.style.setProperty("--my",y*100+"%");if(tilt){c.style.setProperty("--rx",(.5-y)*5+"deg");c.style.setProperty("--ry",(x-.5)*5+"deg")}});
   c.addEventListener("pointerleave",()=>{c.style.removeProperty("--rx");c.style.removeProperty("--ry")})});
- const box=$("nxCta"),a=box.querySelector("a");
+ const box=$("nxCta"),a=box?.querySelector("a");if(!a)return;
  box.addEventListener("pointermove",e=>{const r=a.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,near=Math.hypot(dx,dy)<170;a.style.translate=near?`${dx*.18}px ${dy*.25}px`:""});
  box.addEventListener("pointerleave",()=>a.style.translate="");
 }
@@ -3209,7 +3276,7 @@ async function renderBilling(){
 }
 
 /* ===== auth ===== */
-$("l_s").onclick=()=>{const p=$("l_p"),h=p.type==="password";p.type=h?"text":"password";$("l_s").textContent=h?"Hide":"Show";$("l_s").setAttribute("aria-label",h?"Hide password":"Show password")};
+for(const prefix of ["l","s"]){const p=$(prefix+"_p"),button=$(prefix+"_s");button.onclick=()=>{const show=p.type==="password";p.type=show?"text":"password";button.textContent=show?"Hide":"Show";button.setAttribute("aria-label",show?"Hide password":"Show password");button.setAttribute("aria-pressed",String(show))};}
 function validateLoginFields(){
  const eEl=$("l_e"),pEl=$("l_p"),m=$("l_m"),em=eEl.value.trim().toLowerCase(),pw=pEl.value;
  eEl.removeAttribute("aria-invalid");pEl.removeAttribute("aria-invalid");m.textContent="";
@@ -3681,8 +3748,7 @@ $("sr").onclick=()=>ask("Clear all events, settings and logs stored in this brow
 const prog=document.createElement("div");prog.id="prog";document.body.appendChild(prog);
 addEventListener("scroll",()=>{const h=document.documentElement;prog.style.width=(h.scrollTop/((h.scrollHeight-h.clientHeight)||1)*100)+"%"},{passive:true});
 const spot=document.createElement("div");spot.id="spot";document.body.appendChild(spot);
-let mx=0,my=0,mq=false;
-addEventListener("mousemove",e=>{mx=e.clientX;my=e.clientY;if(mq)return;mq=true;requestAnimationFrame(()=>{mq=false;spot.style.transform=`translate(${mx}px,${my}px) translate(-50%,-50%)`;const c=document.querySelector(".col");if(c){c.style.setProperty("--mx",((mx/innerWidth-.5)*2).toFixed(2));c.style.setProperty("--my",((my/innerHeight-.5)*2).toFixed(2))}})},{passive:true});
+// The new design hides the spotlight and has no parallax gallery; avoid per-pointer animation work.
 document.addEventListener("click",e=>{const q=e.target.closest(".fqb");if(q){const open=q.parentElement.classList.toggle("open");q.setAttribute("aria-expanded",String(open))}});
 const po=new IntersectionObserver(es=>es.forEach(x=>x.target.classList.toggle("paused",!x.isIntersecting)),{rootMargin:"120px"});
 document.querySelectorAll("#p_home>section,#p_home>footer,#p_pricing section").forEach(e=>po.observe(e));
