@@ -435,6 +435,17 @@ input::placeholder,textarea::placeholder{color:#777169}input[type=checkbox],inpu
 <style id="piccatchy-theme-refinements">
 body{font-size:17px}.scr.on .rv{opacity:1;transform:none}.lb-preview-status{background:#FFFDFB;color:#2D2A26;border:1px solid var(--bd)}.fb .st:hover,.fb .st:active,.gb:hover,.gb:active{transform:none!important}.fb .st{color:#9C968C}.fb .st.on{color:#A8731F}.st.on svg{filter:none}.ph{border-radius:24px}.fbk,.fb,.bar,.lb .lg{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}.lg.fb{border-radius:24px 24px 0 0}.arc{filter:none;stroke:#8A6A52}.sin{background:#EDE9E3}.tk circle,.tk path{stroke-dashoffset:0}.top .language-select select{border-radius:14px}.bf-spin{animation:spin .8s linear infinite!important}
 </style>
+<style id="piccatchy-camera-contrast">
+/* Camera overlays sit on top of arbitrary video pixels, so use an opaque,
+   high-contrast surface instead of inheriting the camera's white text. */
+#s_cam #hint{background:#FFFDFB;color:#2D2A26;border:1px solid rgba(44,42,38,.12);border-radius:18px;font-family:Manrope,'Noto Sans Tamil',sans-serif;font-size:14px;font-weight:600;line-height:1.5;max-width:calc(100% - 32px);box-sizing:border-box;z-index:2}
+#s_cam #hint::before,#s_cam #hint::after{display:none}
+#s_cam #hint:empty{display:none}
+#s_cam #deny{background:#FFFDFB;color:#2D2A26;--tx:#2D2A26}
+#s_cam #deny::before,#s_cam #deny::after{display:none}
+#s_cam #deny p{color:#5C5751;opacity:1}
+#s_cam .gb:hover:not(:disabled){background:#5C5751;color:#FFFDFB}
+</style>
 </head>
 <body data-s="home">
 <div id="bf_netbar" aria-hidden="true"><i></i></div>
@@ -482,7 +493,7 @@ body{font-size:17px}.scr.on .rv{opacity:1;transform:none}.lb-preview-status{back
 <!-- CAMERA -->
 <section class="scr" id="s_cam">
   <video id="vid" playsinline muted></video>
-  <div class="lg pill hint" id="hint"></div>
+  <div class="lg pill hint" id="hint" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="lg soft deny" id="deny" hidden><h3 data-i="dt1"></h3><p data-i="dt2"></p><button class="gb pr" id="dg" data-i="gal2">Photos</button></div>
   <div class="cc"><button class="gb" id="cb" data-i="back">Back</button><button class="shut" id="shut" data-aria-i="capture" aria-label="Capture"><i></i></button><span style="flex:1;max-width:120px"></span></div>
 </section>
@@ -628,8 +639,8 @@ let cameraRequest=0;
 function stopCam(){cameraRequest++;clearInterval(hT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$("vid").srcObject=null}
 Object.assign(I.en,{h0:"Face the camera in good light"});
 
-function updHint(k){$("hint").textContent=T(k||"h0")}
-async function openCam(){stopCam();go("cam");const requestId=++cameraRequest;$("deny").hidden=true;$("hint").hidden=false;
+function updHint(k){const hint=$("hint"),message=T(k||"h0");if(hint.textContent!==message)hint.textContent=message}
+async function openCam(){stopCam();go("cam");const requestId=++cameraRequest;$("deny").hidden=true;updHint("h0");$("hint").hidden=false;
  try{if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error("Camera requires HTTPS (or localhost). Open the secure guest link.");const incoming=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:1280}},audio:false});if(requestId!==cameraRequest){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;const v=$("vid");v.srcObject=stream;await v.play();if(requestId!==cameraRequest)return;updHint("h0");const c=document.createElement("canvas");c.width=c.height=24;const x=c.getContext("2d");
   hT=setInterval(()=>{if(!stream||v.readyState<2)return;x.drawImage(v,0,0,24,24);const d=x.getImageData(0,0,24,24).data;let t=0;for(let i=0;i<d.length;i+=4)t+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;updHint(t/576<55?"hd":"h0")},1000)} // DEMO checks: brightness only
  catch(e){if(requestId!==cameraRequest)return;stopCam();$("deny").hidden=false;$("hint").hidden=true;toast(e.name==="NotAllowedError"?"Allow camera access in your browser settings and retry.":e.name==="NotFoundError"?"No camera detected. Connect a camera and retry.":e.name==="NotReadableError"?"Camera is busy. Close other camera apps and retry.":e.message||"Unable to open camera.")}}

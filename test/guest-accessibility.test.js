@@ -64,3 +64,34 @@ console.log('PASS all guest dictionary control keys and placeholders, synthetic 
  network.saveData=true;run('releaseLightbox();openLb(0)');pending('/view/0').onload();const prefBefore=requests.length;flush(150);assert.equal(requests.length,prefBefore,'data saver avoids speculative image loads');run('releaseLightbox()');assert.equal(run('lbPreviews.size'),0);assert.equal(activeImg.src,'');now=100000;run('openLb(1)');assert.equal(activeImg.src,'');assert.equal(els.get('lbPreviewMessage').textContent,'previewExpired');assert.ok(updates>0);
  console.log('PASS lightbox: instant thumbnail, preloaded next/previous with no repeat preview request, stale load isolation, bounded memory, data saver, expiry, no original fetch.');
 }
+
+// Camera overlay must retain readable text on any video background, including
+// pending permission, low light, good light, and permission denied states.
+{
+ const css=html.match(/<style id="piccatchy-camera-contrast">([\s\S]*?)<\/style>/)?.[1]||'';
+ assert.match(css,/#s_cam #hint\{background:#FFFDFB;color:#2D2A26/);
+ assert.match(css,/#s_cam #hint::before,#s_cam #hint::after\{display:none\}/);
+ assert.match(css,/#s_cam #hint:empty\{display:none\}/);
+ assert.match(css,/#s_cam #deny\{background:#FFFDFB;color:#2D2A26/);
+ assert.match(html,/id="hint" role="status" aria-live="polite" aria-atomic="true"/);
+ async function checkCameraHint(){
+  let text='',writes=0,brightness=200,tick,resolveCamera,rejectCamera,lang='en',stopped=0,screen;
+  const els={hint:{hidden:true,get textContent(){return text},set textContent(v){writes++;text=v}},deny:{hidden:true},vid:{readyState:2,srcObject:null,play:async()=>{}}};
+  const cam=()=>new Promise((resolve,reject)=>{resolveCamera=resolve;rejectCamera=reject;});
+  const env=vm.createContext({$:id=>els[id],T:k=>ctx.dict[lang][k],I:ctx.dict,go:s=>{screen=s},toast(){},window:{isSecureContext:true},navigator:{mediaDevices:{getUserMedia:cam}},document:{createElement:()=>({getContext:()=>({drawImage(){},getImageData:()=>({data:new Uint8ClampedArray(24*24*4).fill(brightness)})})})},setInterval:fn=>{tick=fn;return 1},clearInterval(){},stream:null,hT:null});
+  vm.runInContext(html.slice(html.indexOf('let cameraRequest=0;'),html.indexOf('function capture(){')),env);
+  const run=s=>vm.runInContext(s,env);
+  const opening=run('openCam()');
+  assert.equal(screen,'cam');assert.equal(els.hint.hidden,false);assert.equal(text,ctx.dict.en.h0,'guidance visible before permission resolves');
+  resolveCamera({getTracks:()=>[{stop(){stopped++}}]});await opening;
+  assert.equal(text,ctx.dict.en.h0);
+  brightness=10;tick();assert.equal(text,ctx.dict.en.hd);
+  const oldWrites=writes;tick();assert.equal(writes,oldWrites,'unchanged live status is not announced repeatedly');
+  lang='ta';tick();assert.equal(text,ctx.dict.ta.hd);
+  brightness=200;tick();assert.equal(text,ctx.dict.ta.h0);
+  const denied=run('openCam()');rejectCamera(Object.assign(new Error('denied'),{name:'NotAllowedError'}));await denied;
+  assert.equal(els.hint.hidden,true);assert.equal(els.deny.hidden,false);assert.ok(stopped>0);
+  console.log('PASS camera guidance: explicit contrast, permission pending, low/good light, Tamil, no duplicate status, denial fallback.');
+ }
+ checkCameraHint().catch(err=>{console.error(err);process.exitCode=1;});
+}
