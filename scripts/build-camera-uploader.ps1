@@ -26,7 +26,7 @@ try {
 $csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (!(Test-Path -LiteralPath $csc)) { throw 'Windows .NET Framework C# compiler required for desktop bundle' }
 $exe = Join-Path $stage 'PicCatchyConnect.exe'
-& $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/out:$exe" (Join-Path $root 'desktop-connect/Connect.cs')
+& $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll /reference:System.Security.dll "/out:$exe" (Join-Path $root 'desktop-connect/Connect.cs') (Join-Path $root 'desktop-connect/SmartSetup.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Desktop launcher build failed' }
 $deps=Join-Path $stage 'node_modules'
 New-Item -ItemType Directory -Force -Path (Join-Path $deps '@img') | Out-Null

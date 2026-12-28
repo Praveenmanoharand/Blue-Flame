@@ -2634,6 +2634,38 @@ route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   });
   send(c.res, 201, sess);
 });
+// Short-lived, single-use desktop pairing. No uploader credential enters the browser clipboard.
+const desktopFolderMethods=new Set(['sony-desktop','sony-desktop-wifi','canon-itu2','nikon-desktop','fuji-desktop','panasonic-desktop','card']);
+route('POST','/api/connect/sessions/:id/pairing',{auth:1,adminOnly:1},async c=>{
+  if(!await authLimit('desktop-pair:'+c.s.uid,20,60000))throw new HE(429,'Too many pairing requests; try again shortly');
+  const b=await jbody(c.req,1000),code=rid(32),issued=now();
+  const result=await mutateDb(()=>{
+    const session=db.connectSessions?.[c.p.id],e=session&&getEv(session.eventId);
+    if(!session||session.uid!==c.s.uid||session.created<now()-7200e3||!e||e.ownerId!==c.s.uid)throw new HE(404,'Camera setup expired or event unavailable');
+    if(!desktopFolderMethods.has(session.method))throw new HE(400,'Use the FTP command for this transfer method');
+    assertUploadOpen(e);if(e.revoked||e.status==='Ended')throw new HE(409,'Choose an open event');
+    const fn=String(b.function||'');if(fn&&fnOf(e,fn)!==fn)throw new HE(400,'Choose a valid event function');
+    session.desktopPairing={hash:sha(code),expires:issued+90000,fn,sv:c.s.sv||null,sid:c.s.sid||null};
+    return {code,session:session.id,studio:c.s.uid,issued};
+  },{durable:true});
+  send(c.res,201,result,{'Cache-Control':'no-store'});
+});
+route('POST','/api/connect/sessions/:id/redeem',{adminOnly:1},async c=>{
+  if(!await authLimit('desktop-redeem:'+ip(c.req),30,60000))throw new HE(429,'Too many pairing attempts; try again shortly');
+  const b=await jbody(c.req,2000),code=String(b.code||''),candidate=String(b.token||'');
+  if(!/^[a-f0-9]{64}$/.test(code)||candidate.length>100)throw new HE(400,'Invalid pairing');
+  const result=await mutateDb(()=>{
+    const session=db.connectSessions?.[c.p.id],pair=session?.desktopPairing,e=session&&getEv(session.eventId),u=session&&getUser(session.uid);
+    if(!pair||pair.expires<=now()||session.created<now()-7200e3||pair.hash!==sha(code)||!u||u.ownerSuspended||(pair.sv&&(u.sv||1)!==pair.sv)||(pair.sid&&u.revokedSessions?.[pair.sid])||!e||e.ownerId!==session.uid||!desktopFolderMethods.has(session.method))throw new HE(404,'Pairing expired, already used, or unavailable. Copy a new pairing.');
+    assertUploadOpen(e);if(e.revoked||e.status==='Ended'||(pair.fn&&fnOf(e,pair.fn)!==pair.fn))throw new HE(409,'The event or function changed. Create a new pairing.');
+    const ent=getPlanEnt(session.uid),allowed=(db.tokens||[]).filter(t=>t.uid===session.uid),existing=candidate&&allowed.slice(0,ent.features.maxUploaderTokens).find(t=>t.h===sha(candidate));
+    let token=candidate;
+    if(!existing){if(allowed.length>=ent.features.maxUploaderTokens)throw new HE(409,'Camera token limit reached. Use your existing token in Connect or revoke an unused token in Settings, then copy a new pairing.');token='vlu_'+rid(20);db.tokens.push({id:uniqueId(db.tokens,'t_',4),label:'PicCatchy Connect',h:sha(token),created:now(),used:0,uid:session.uid,email:u.email||''});}
+    delete session.desktopPairing;
+    return {token,studio:session.uid,event:e.id,eventName:e.name,function:pair.fn,session:session.id,brand:session.brand,model:session.model,method:session.method};
+  },{durable:true});
+  send(c.res,200,result,{'Cache-Control':'no-store'});
+});
 // A startup receipt comes from the actual token-authenticated laptop uploader.
 route('POST', '/api/connect/sessions/:id/checkin', { auth: 'u', adminOnly: 1 }, async c => {
   if(c.s.scope!=='upload')throw new HE(403,'camera uploader token required');

@@ -41,7 +41,7 @@
     "test:delivery-features": "node test/delivery-features.test.js && node test/camera-reconnect.test.js",
     "test:growth": "node test/growth.test.js && node test/growth-ui.test.js",
     "test:pwa": "node test/pwa.test.js && node test/download-page.test.js",
-    "test:desktop-connect": "node test/desktop-connect.test.js && node test/desktop-connect-guards.test.js && node test/desktop-connect-native.test.js"
+    "test:desktop-connect": "node test/desktop-smart-pairing.test.js && node test/desktop-connect.test.js && node test/desktop-connect-guards.test.js && node test/desktop-connect-native.test.js"
   },
   "engines": {
     "node": ">=20.9.0"

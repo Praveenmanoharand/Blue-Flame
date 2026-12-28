@@ -240,6 +240,7 @@ Sony FTP-compatible camera settings
     for(const folder of args.watch)wargs.push('--watch',folder);
     if (args.session) wargs.push('--session', String(args.session));
     if (args.function) wargs.push('--function', String(args.function));
+    if (Object.hasOwn(args,'function-hex')) wargs.push('--function-hex', String(args['function-hex']));
     if (args.backfill) wargs.push('--backfill');
     if (args.compress) wargs.push('--compress');
     if (!args.root) wargs.push('--replay-folder',root); // recover only this event's dedicated FTP inbox

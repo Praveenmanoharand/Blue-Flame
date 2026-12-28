@@ -30,10 +30,10 @@ const jpeg=n=>Buffer.from([255,216,255,224,0,16,74,70,73,70,0,0,1,1,n,255,217]);
 (async()=>{
  const login=await fetch('http://camera.test/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD})});
  assert.equal(login.status,200);const cookie=login.headers.get('set-cookie').split(';')[0];
- const event=(await j('POST','/api/events',{name:'Sony pipeline'},cookie)).event;
+ const fn="Reception's $gallery";const event=(await j('POST','/api/events',{name:'Sony pipeline',multi:true,fns:[fn]},cookie)).event;
  const session=await j('POST','/api/connect/sessions',{brand:'sony',model:'a7m5',method:'sony-both',eventId:event.id},cookie);
  const {token}=await j('POST','/api/auth/tokens',{label:'Sony test'},cookie);
- process.argv=[process.execPath,path.join(__dirname,'../watch-folder.js'),'--server','http://camera.test','--token',token,'--event',event.id,'--session',session.id,'--watch',usb+'=Sony-USB','--watch',ftp+'=Sony-FTP','--backfill'];
+ process.argv=[process.execPath,path.join(__dirname,'../watch-folder.js'),'--server','http://camera.test','--token',token,'--event',event.id,'--session',session.id,'--function-hex',Buffer.from(fn,'utf8').toString('hex'),'--watch',usb+'=Sony-USB','--watch',ftp+'=Sony-FTP','--backfill'];
  require('../watch-folder');
  const partial=path.join(usb,'DSC00001.jpg');fs.writeFileSync(partial,jpeg(1).subarray(0,-2));
  await sleep(3200);
@@ -51,7 +51,7 @@ const jpeg=n=>Buffer.from([255,216,255,224,0,16,74,70,73,70,0,0,1,1,n,255,217]);
  const second=await receiver.write('DSC00002.JPG');const done2=finished(second.stream);second.stream.end(jpeg(2));await done2;
  let photos=[];
  for(let i=0;i<30;i++){await sleep(500);photos=(await j('GET','/api/events/'+event.id+'/pending',undefined,cookie)).photos;if(photos.length===2)break}
- assert.equal(photos.length,2);assert.ok(transient>=2);
+ assert.equal(photos.length,2);const gallery=(await j("GET","/api/events/"+event.id+"/photos",undefined,cookie)).photos;assert.equal(gallery.length,2);assert.ok(gallery.every(p=>p.fn===fn),"function retained without shell interpolation");assert.ok(transient>=2);
  fs.writeFileSync(path.join(usb,'duplicate.jpg'),jpeg(2));
  await sleep(3500);
  assert.equal((await j('GET','/api/events/'+event.id+'/pending',undefined,cookie)).photos.length,2);

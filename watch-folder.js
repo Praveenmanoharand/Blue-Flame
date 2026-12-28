@@ -24,7 +24,8 @@ for (let i = 0; i < args.length; i++) {
 }
 const SERVER = (opt.server || process.env.VOWLENS_SERVER || 'http://localhost:8080').replace(/\/$/, '');
 const TOKEN = opt.token || process.env.VOWLENS_TOKEN || '', EVENT = opt.event || process.env.VOWLENS_EVENT || '';
-const FN = opt.function || process.env.VOWLENS_FUNCTION || '';
+let FN = opt.function || process.env.VOWLENS_FUNCTION || '';
+if(Object.hasOwn(opt,'function-hex')){const hex=opt['function-hex'];if(typeof hex!=='string'||! /^(?:[a-f0-9]{2}){1,160}$/i.test(hex)||Object.hasOwn(opt,'function')){console.error('Invalid encoded function; copy a new setup command.');process.exit(1);}FN=Buffer.from(hex,'hex').toString('utf8');if(Buffer.from(FN,'utf8').toString('hex')!==hex.toLowerCase()||/[\x00-\x1f\x7f]/.test(FN)||FN.length>40){console.error('Invalid encoded function; copy a new setup command.');process.exit(1);}}
 const QUALITY = opt.quality || (opt.compress ? 'smart' : 'original');
 if(!['original','high','smart'].includes(QUALITY)){console.error('Invalid quality mode');process.exit(1);}
 const CONC = Math.max(1, Math.min(6, +opt.concurrency || 2));
@@ -122,6 +123,7 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
     }
   }
   const extMime = fp => /\.png$/i.test(fp) ? 'image/png' : /\.webp$/i.test(fp) ? 'image/webp' : 'image/jpeg';
+  async function receipt(name,id,buf){if(process.env.PICCATCHY_CONNECT_RECEIPTS!=="1"||typeof id!=="string")return;let thumbnail="";try{const b=await require("sharp")(buf,{limitInputPixels:65000000}).rotate().resize(320,240,{fit:"inside",withoutEnlargement:true}).jpeg({quality:70}).toBuffer();if(b.length<=75000)thumbnail=b.toString("base64");}catch{}console.log("PICCATCHY_RECEIPT "+JSON.stringify({name,id,thumbnail}));}
   async function send(job) {
     const { fp, key, label, folder } = job;let name=path.basename(fp),mime=extMime(fp);
     const st=fileInFolder(fp,folder);if(!st)return;
@@ -150,12 +152,12 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
             if (!upR.ok) throw new Error('S3 PUT HTTP ' + upR.status);
             const complete=await api('POST', `/api/events/${ev.id}/photos/complete`, { photoId: pre.photoId, uploadTicket:pre.uploadTicket, name, size: buf.length, mime, hash, src: label, fn: FN }).catch(e=>{if(e.status===409&&e.message==='duplicate')return {duplicate:true};throw e;});
             if(complete.duplicate){dup++;state.done[key]=1;log(`Duplicate  ${name}  [${label}]`);return;}
-            up++; state.done[key] = 1; log(`Uploaded  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return;
+            up++; state.done[key] = 1; await receipt(name,complete?.photo?.id,buf); log(`Uploaded  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return;
           }
         }
         const r = await request(`${SERVER}/api/events/${ev.id}/photos`, { method: 'POST', headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(name), 'X-Source': label, 'X-Function': encodeURIComponent(FN) }), body: buf });
         const duplicate=r.status===409&&(await r.clone().json().catch(()=>null))?.error==='duplicate';
-        if (r.status === 201 || duplicate) { r.status === 201 ? up++ : dup++; state.done[key] = 1; log(`${r.status === 201 ? 'Uploaded' : 'Duplicate'}  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return; }
+        if (r.status === 201 || duplicate) { r.status === 201 ? up++ : dup++; state.done[key] = 1; if(r.status===201)await receipt(name,(await r.json().catch(()=>null))?.photo?.id,buf); log(`${r.status === 201 ? 'Uploaded' : 'Duplicate'}  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return; }
         if(r.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(1);return;}
         if ([400, 403, 404, 413, 415].includes(r.status)) { fail++; log(`Rejected ${name}: HTTP ${r.status}; original retained, will retry`); return; }
         throw Object.assign(new Error('HTTP '+r.status),{status:r.status,retryAfter:Number(r.headers.get('retry-after'))||0});
