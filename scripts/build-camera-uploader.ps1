@@ -22,6 +22,24 @@ try {
   npm install --package-lock-only --offline --ignore-scripts --no-audit --no-fund --cache (Join-Path $env:TEMP 'blueflame-uploader-npm-cache')
   if($LASTEXITCODE -ne 0){throw 'Unable to build uploader dependency lock'}
 } finally { Pop-Location }
-$entries = @($files + 'README.txt' + 'package.json' + 'package-lock.json' + 'vendor' | ForEach-Object {Join-Path $stage $_})
+# Build the Windows graphical launcher and include its reviewed image dependencies.
+$csc = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+if (!(Test-Path -LiteralPath $csc)) { throw 'Windows .NET Framework C# compiler required for desktop bundle' }
+$exe = Join-Path $stage 'PicCatchyConnect.exe'
+& $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Web.Extensions.dll "/out:$exe" (Join-Path $root 'desktop-connect/Connect.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Desktop launcher build failed' }
+$deps=Join-Path $stage 'node_modules'
+New-Item -ItemType Directory -Force -Path (Join-Path $deps '@img') | Out-Null
+foreach($dep in @('sharp','detect-libc','semver','@img/colour','@img/sharp-win32-x64')) {
+  $dest=Join-Path $deps $dep
+  New-Item -ItemType Directory -Force -Path $dest | Out-Null
+  Copy-Item -Path (Join-Path $root "node_modules/$dep/*") -Destination $dest -Recurse -Force
+}
+$entries = @($files + 'README.txt' + 'package.json' + 'package-lock.json' + 'vendor' + 'PicCatchyConnect.exe' + 'node_modules' | ForEach-Object {Join-Path $stage $_})
 Compress-Archive -LiteralPath $entries -DestinationPath (Join-Path $root 'public/blueflame-camera-uploader.zip') -Force
 Write-Host 'PicCatchy uploader bundle rebuilt.'
+$installer=Join-Path $root 'public/piccatchy-connect-setup.exe'
+$payload=Join-Path $root 'public/blueflame-camera-uploader.zip'
+& $csc /nologo /target:winexe /platform:x64 /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll /reference:Microsoft.CSharp.dll "/out:$installer" "/resource:$payload,PicCatchyPayload" (Join-Path $root 'desktop-connect/Installer.cs')
+if ($LASTEXITCODE -ne 0) { throw 'Desktop installer build failed' }
+Write-Host 'PicCatchy Connect Windows installer built.'

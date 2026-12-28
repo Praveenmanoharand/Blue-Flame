@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/index.js": {
-      "includeFiles": "{public/*.html,public/*.css,public/*.js,public/*.png,public/*.webmanifest,public/*.zip,public/vendor/qrcode.min.js,certs/supabase-ca.crt}",
+      "includeFiles": "{public/*.html,public/*.css,public/*.js,public/*.png,public/*.webmanifest,public/*.zip,public/piccatchy-connect-setup.exe,public/vendor/qrcode.min.js,certs/supabase-ca.crt}",
       "maxDuration": 30
     }
   },
@@ -74,6 +74,40 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/piccatchy-connect-setup.exe",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"piccatchy-connect-setup.exe\""
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/blueflame-camera-uploader.zip",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"blueflame-camera-uploader.zip\""
+        },
+        {
+          "key": "Content-Type",
+          "value": "application/zip"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }

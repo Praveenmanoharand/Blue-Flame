@@ -2,51 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#F8F6F3">
 <title>Offline | PicCatchy Studio</title>
-<style>
-:root{font-family:Inter,system-ui,-apple-system,sans-serif;color:#2D2A26;background:#F8F6F3;color-scheme:light}
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 0%,#E8D4C4 0,transparent 60%)}
-main{width:min(100%,460px);background:#FFFDFB;border:1px solid #fff;border-radius:28px;padding:40px;box-shadow:none}
-img{width:72px;height:72px;border-radius:18px}h1{font-size:clamp(27px,5vw,38px);letter-spacing:-.04em;margin:24px 0 12px;line-height:1.13}p{color:#5C5751;line-height:1.65}a{display:flex;justify-content:center;padding:14px 20px;border-radius:12px;background:#2D2A26;color:white;text-decoration:none;font-weight:700;margin-top:24px}a:focus-visible{outline:3px solid #E8D4C4;outline-offset:4px}small{display:block;color:#5C5751;margin-top:16px;line-height:1.5}
-
-</style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@300;400;500;600&family=Manrope:wght@200;300;400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600&display=swap">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2213%22%20fill%3D%22%23F5E6D8%22%20stroke%3D%22%239C968C%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20fill%3D%22%232D2A26%22%20transform%3D%22translate(12%205)%20scale(1.18)%22%20d%3D%22M2%202H17C24%202%2030%206%2033%2013H23C21%208%2018%207%2014%208L2%2020ZM2%2025C7%2016%2012%2013%2016%2012C18%2019%2023%2020%2027%2016H33C30%2028%2023%2032%2013%2032H11V44H2Z%22%2F%3E%3C%2Fsvg%3E">
 <style id="piccatchy-light-theme">
-/* PicCatchy unified light theme; existing layout and state selectors remain intact. */
-:root{color-scheme:light;--ink:#2D2A26;--ink2:#5C5751;--tx:#2D2A26;--ac:#2D2A26;--bg:#F8F6F3;--card:#FFFDFB;--in:#FFFDFB;--tint:transparent;--gd:#2D2A26;--hl:0;--bd:rgba(44,42,38,.08);--border:rgba(44,42,38,.08);--pc-muted:#9C968C;--pc-alt:#EDE9E3;--pc-accent:#E8D4C4;--pc-peach:#F5E6D8}
-html{scroll-behavior:auto!important;color-scheme:light!important;background:#F8F6F3}
-body{background:#F8F6F3;color:#2D2A26;font-family:'Crimson Pro',Georgia,'Noto Sans Tamil',serif!important;line-height:1.6}
-h1,h2,h3,h4,h5,.pf{font-family:Manrope,'Noto Sans Tamil',sans-serif!important;font-weight:300!important;letter-spacing:-.025em;color:var(--ink);background:none;-webkit-text-fill-color:currentColor}
-h1{font-weight:200!important}
-button,input,select,textarea,label,th,nav,.nav,.side,.sidebar,.top,.gb,.brand,.pc-word{font-family:Manrope,'Noto Sans Tamil',sans-serif!important}
-*,*::before,*::after{transition:none!important;animation:none!important;box-shadow:none!important;text-shadow:none!important;scroll-behavior:auto!important}
-.bf-spin,.bfspin,.spinner,.sl .on .d{animation:spin .8s linear infinite!important}
-@keyframes spin{to{transform:rotate(360deg)}}
-.orb,.aur,.grain,#flame,#spot,.ambient,.spk,.conf,#conf,.ripple{display:none!important}
-.rv,.js .rv,.js .rv.on{opacity:1!important;transform:none!important;translate:none!important;filter:none!important}
-.lg{border:1px solid var(--bd);border-radius:24px;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:transparent}
-.lg::before,.soft::before{background:var(--card)}.lg::after{display:none}
-.lg.pill,.pill{border-radius:999px}.tinted{color:#F8F6F3}.tinted::before{background:#2D2A26}
-.nav,.top,nav.w{background:rgba(248,246,243,.88);backdrop-filter:blur(16px)!important;-webkit-backdrop-filter:blur(16px)!important;border-color:var(--bd)}
-.nav::before,.top::before{background:rgba(248,246,243,.88)}
-.gb,.secondary{background:transparent;border:1px solid rgba(44,42,38,.18);border-radius:999px;font-weight:500;color:#2D2A26;white-space:normal}
-.gb.pr,.big.tinted{background:#2D2A26;border-color:#2D2A26;color:#F8F6F3}
-.gb:hover:not(:disabled),.secondary:hover{background:#EDE9E3;color:#2D2A26}.gb.pr:hover:not(:disabled){background:#5C5751;color:#FFFDFB}
-.gb:active,.hov:hover,.press:active{transform:none!important}.gb svg{max-width:20px;max-height:20px;flex-shrink:0}
-input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),select,textarea{background-color:#FFFDFB;color:#2D2A26;border:1px solid rgba(44,42,38,.17);border-radius:14px;min-width:0}
-input::placeholder,textarea::placeholder{color:#777169}input[type=checkbox],input[type=radio],input[type=range]{accent-color:#2D2A26}
-:focus-visible{outline:2px solid #8A6A52;outline-offset:3px}
-.ftd{background:#EDE9E3;color:#2D2A26}.ftd::before{display:none}.ftd .brand,.ftd a,.ftd .flk,.fg h4,.cp,.pc-credit a{color:#5C5751}.ftd .brand{color:#2D2A26}.cp{border-color:var(--bd)}
-.pc-logo-svg,.sidebar .brand .pc-logo-svg,.ftd .brand .pc-logo-svg,footer .brand .pc-logo-svg,.brand .pc-proof-mark .pc-logo-svg,.brand .brand-mark svg{fill:#2D2A26!important}
-.mob-cta,.bf-consent{background:#FFFDFB;color:#2D2A26;border:1px solid var(--bd)}
-.chip,.tag,.bdg,.ic{background:#F5E6D8;color:#2D2A26}.mc,.pc-pwa-dialog{background:#FFFDFB}
-@media(max-width:600px){input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px}.gb{letter-spacing:0}}
-
-main{background:#FFFDFB;border:1px solid var(--bd);border-radius:24px}main a{background:#2D2A26;color:#FFFDFB;border-radius:999px;font-family:Manrope,sans-serif}p,small{color:#5C5751}
+:root{color-scheme:light;--page:#F8F6F3;--card:#FFFDFB;--ink:#2D2A26;--secondary:#5C5751;--accent:#F5E6D8;--border:rgba(44,42,38,.08);background:var(--page);color:var(--ink);font-family:'Crimson Pro',Georgia,serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:clamp(16px,4vw,40px);background:var(--page)}
+main{width:min(100%,480px);min-width:0;padding:clamp(24px,5vw,42px);border:1px solid var(--border);border-radius:24px;background:var(--card);box-shadow:none}
+.offline-mark{display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:var(--accent);border:1px solid #E8D4C4}
+.offline-mark svg{display:block;width:33px;height:44px;fill:var(--ink)}
+h1{font-family:Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;font-weight:300;font-size:clamp(28px,5vw,38px);letter-spacing:-.035em;line-height:1.2;margin:24px 0 12px}
+p{font-size:clamp(17px,2.5vw,19px);line-height:1.55;color:var(--secondary);margin:0;overflow-wrap:break-word}
+a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:14px 20px;border:1px solid var(--ink);border-radius:999px;background:var(--ink);color:var(--card);font:600 14px/1.4 Manrope,system-ui,-apple-system,'Segoe UI',sans-serif;text-decoration:none;text-align:center;margin-top:24px;overflow-wrap:anywhere}
+a:focus-visible{outline:2px solid #8A6A52;outline-offset:4px}
+small{display:block;margin-top:18px;color:var(--secondary);font-size:15px;line-height:1.5;overflow-wrap:break-word}
 </style>
 </head>
-<body><main><img src="/piccatchy-app-192.png" alt="PicCatchy"><h1>You're offline.</h1><p>Reconnect to the internet to access your studio, events and guest photos.</p><a href="/admin#/app/overview" onclick="if(location.pathname==='/admin'||location.pathname==='/admin/'){location.reload();return false}">Try studio again</a><small>Private studio and guest data are not saved in this offline screen. Your camera originals remain wherever you stored them.</small></main></body>
+<body>
+<main>
+<div class="offline-mark" role="img" aria-label="PicCatchy"><svg viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></div>
+<h1>You're offline.</h1>
+<p>Reconnect to the internet to access your studio, events and guest photos.</p>
+<a href="/admin#/app/overview" onclick="if(location.pathname==='/admin'||location.pathname==='/admin/'){location.reload();return false}">Try studio again</a>
+<small>Private studio and guest data are not saved in this offline screen. Your camera originals remain wherever you stored them.</small>
+</main>
+</body>
 </html>

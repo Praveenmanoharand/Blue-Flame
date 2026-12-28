@@ -17,6 +17,7 @@ async function assets(){
  for(const i of manifest.icons){const res=await fetch(origin+i.src);assert.equal(res.status,200);assert.match(res.headers.get('content-type'),/image\/png/);const meta=await sharp(Buffer.from(await res.arrayBuffer())).metadata();assert.equal(meta.width+'x'+meta.height,i.sizes);}
  const sw=await fetch(origin+'/piccatchy-sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('service-worker-allowed'),'/admin');assert.equal(sw.headers.get('cache-control'),'no-cache');assert.match(sw.headers.get('content-type'),/javascript/);
  for(const p of ['/piccatchy-pwa.js','/piccatchy-pwa.css','/piccatchy-offline.html']){const r=await fetch(origin+p);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-cache');}
+ const offlineHtml=await (await fetch(origin+'/piccatchy-offline.html')).text();assert.match(offlineHtml,/<meta name="theme-color" content="#F8F6F3">/);assert.match(offlineHtml,/color-scheme:light/);assert.match(offlineHtml,/--card:#FFFDFB/);assert.match(offlineHtml,/class="offline-mark"/);assert.match(offlineHtml,/Try studio again/);assert.match(offlineHtml,/location.reload\(\)/);assert.doesNotMatch(offlineHtml,/<(?:link[^>]+rel="stylesheet"|img[^>]+src=|script[^>]+src=)|radial-gradient|#6553B7/i);
  assert.equal((await fetch(origin+'/api/events')).status,401);assert.equal((await fetch(origin+'/piccatchy-secret.js')).status,404);assert.equal((await fetch(origin+'/logo%20images/PicCatchy-Icon.png')).status,404);
  const vercel=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'),'utf8'));assert.match(vercel.functions['api/index.js'].includeFiles,/public\/\*\.webmanifest/);assert.ok(vercel.headers.find(h=>h.source==='/piccatchy-sw.js').headers.some(h=>h.key==='Service-Worker-Allowed'&&h.value==='/admin'));
  process.env.VERCEL='1';process.env.ROOT_IS_GUEST='1';delete require.cache[require.resolve('../server')];fetch=createTransport(require('../server').handle);assert.doesNotMatch(await (await fetch(origin+'/')).text(),/piccatchy\.webmanifest/);assert.match(await (await fetch(origin+'/admin')).text(),/piccatchy\.webmanifest/);assert.equal((await fetch(origin+'/piccatchy.webmanifest')).status,200);
@@ -24,18 +25,18 @@ async function assets(){
  console.log('PASS PWA HTTP routes, manifest MIME and icon sizes, admin-only scope, Vercel packaging, guest and owner isolation');
 }
 async function worker(){
- const handlers={},stored=new Map(),deleted=[],network=[];let claimed=0,skipped=0,offline=false;const cache={addAll:async reqs=>{for(const r of reqs){assert.equal(r.credentials,'omit');assert.equal(r.cache,'reload');stored.set(new URL(r.url).pathname,new Response('static '+new URL(r.url).pathname));}},match:async p=>stored.get(p)?.clone()};
- const keys=['unrelated-cache','piccatchy-studio-offline-v0','piccatchy-studio-offline-v1','piccatchy-studio-offline-v2'];
+ const handlers={},stored=new Map(),deleted=[],network=[];let claimed=0,skipped=0,offline=false;const cache={addAll:async reqs=>{for(const r of reqs){assert.equal(r.credentials,'omit');assert.equal(r.cache,'reload');stored.set(new URL(r.url).pathname,new Response(new URL(r.url).pathname==='/piccatchy-offline.html'?read('piccatchy-offline.html'):'static '+new URL(r.url).pathname));}},match:async p=>stored.get(p)?.clone()};
+ const keys=['unrelated-cache','piccatchy-studio-offline-v0','piccatchy-studio-offline-v1','piccatchy-studio-offline-v2','piccatchy-studio-offline-v3'];
  const context=vm.createContext({URL,Request,Response,self:{location:{origin},addEventListener:(n,f)=>handlers[n]=f,clients:{claim:async()=>{claimed++}},skipWaiting:async()=>{skipped++}},caches:{open:async()=>cache,keys:async()=>keys,delete:async k=>{deleted.push(k)}},fetch:async req=>{network.push(req.url);if(offline)throw Error('offline');return new Response('network live');}});
  vm.runInContext(read('piccatchy-sw.js'),context);
  const call=async(name,params={})=>{let task;handlers[name]({...params,waitUntil:p=>{task=p}});await task;};
  await call('install');assert.deepEqual([...stored.keys()],['/piccatchy-offline.html','/piccatchy-app-192.png']);assert.equal(skipped,0);
- await call('activate');assert.deepEqual(deleted,['piccatchy-studio-offline-v0','piccatchy-studio-offline-v1']);assert.equal(claimed,1);
+ await call('activate');assert.deepEqual(deleted,['piccatchy-studio-offline-v0','piccatchy-studio-offline-v1','piccatchy-studio-offline-v2']);assert.equal(claimed,1);
  const request=(url,extra={})=>({url:origin+url,method:'GET',mode:'navigate',destination:'document',...extra});
  async function intercept(r){let p;handlers.fetch({request:r,respondWith:v=>{p=v}});return p?await p:null;}
  assert.equal(await (await intercept(request('/admin'))).text(),'network live');
  assert.equal(await (await intercept(request('/admin?ref=XYZ'))).text(),'network live');
- offline=true;assert.match(await (await intercept(request('/admin'))).text(),/piccatchy-offline/);
+ offline=true;const fallback=await (await intercept(request('/admin'))).text();assert.equal(fallback,read('piccatchy-offline.html'));assert.match(fallback,/--page:#F8F6F3/);
  for(const r of [request('/api/billing/status'),request('/api/events'),request('/api/e/abc/zip'),request('/super-admin'),request('/guest'),request('/e/abc'),request('/admin',{method:'POST'}),request('/admin',{mode:'cors'}),request('/admin',{url:'https://checkout.razorpay.com/admin'}),request('/piccatchy-app-192.png?x=1',{destination:'image',mode:'cors'})])assert.equal(await intercept(r),null,r.url);
  assert.equal(await (await intercept(request('/piccatchy-app-192.png',{destination:'image',mode:'cors'}))).text(),'static /piccatchy-app-192.png');
  assert.equal(stored.size,2);

@@ -2,7 +2,7 @@
 // This worker deliberately never caches authenticated HTML, photos, API
 // responses, downloads, OAuth, payments or third-party resources.
 const CACHE_PREFIX='piccatchy-studio-offline-';
-const CACHE=CACHE_PREFIX+'v2'; // Refresh the redesigned offline page only.
+const CACHE=CACHE_PREFIX+'v3'; // Replace old dark offline shells with the self-contained light theme.
 const OFFLINE='/piccatchy-offline.html';
 const ICON='/piccatchy-app-192.png';
 const STATIC=[OFFLINE,ICON];

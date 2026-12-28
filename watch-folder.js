@@ -25,19 +25,32 @@ for (let i = 0; i < args.length; i++) {
 const SERVER = (opt.server || process.env.VOWLENS_SERVER || 'http://localhost:8080').replace(/\/$/, '');
 const TOKEN = opt.token || process.env.VOWLENS_TOKEN || '', EVENT = opt.event || process.env.VOWLENS_EVENT || '';
 const FN = opt.function || process.env.VOWLENS_FUNCTION || '';
+const QUALITY = opt.quality || (opt.compress ? 'smart' : 'original');
+if(!['original','high','smart'].includes(QUALITY)){console.error('Invalid quality mode');process.exit(1);}
 const CONC = Math.max(1, Math.min(6, +opt.concurrency || 2));
-const OK_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']), MAX = 25e6;
+const OK_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp']), MAX = 25e6, MAX_SOURCE = 64e6;
 const log = (...a) => console.log(new Date().toLocaleTimeString([], { hour12: false }), ...a);
 const H = (extra = {}) => ({ Authorization: 'Bearer ' + TOKEN, 'X-Requested-With': 'blueflame', ...(opt.session ? {'X-Connect-Session': opt.session} : {}), ...extra });
-const request = (url, init = {}) => fetch(url, {...init, signal: AbortSignal.timeout(60000)});
+const request = (url, init = {}) => fetch(url, {...init, redirect:'error', signal: AbortSignal.timeout(60000)});
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 if (!TOKEN || !EVENT || !opt.watch.length) {
   console.log(`\nUsage:\n  node watch-folder.js --token vlu_xxxx --event "Event name" [--function "Haldi"] --watch "D:\\Canon=Canon" --watch "D:\\Sony=Sony" [--server http://localhost:8080] [--backfill]\n\nCreate the token in the admin site: Settings > Camera uploader.\n`);
   process.exit(1);
 }
+if(opt.watch.some(w=>typeof w!=='string'||!w.trim())){console.error('Invalid watch folder');process.exit(1);}
 const folders = opt.watch.map(w => { const i = w.lastIndexOf('='); const raw = i > 0 ? w.slice(0, i) : w; const isDrive = /^[a-zA-Z]:[\\/]?$/.test(raw); const dir = path.resolve(i > 0 && !isDrive ? raw : w), label = i > 0 && !isDrive ? w.slice(i + 1) : path.basename(dir); return { dir, label: label.slice(0, 24), replay: opt.replay.includes(dir) }; });
-for (const f of folders) if (!fs.existsSync(f.dir) || !fs.statSync(f.dir).isDirectory()) { console.error('Folder not found: '+f.dir+'; reconnect the source before starting the uploader.');process.exit(1); }
+for (const f of folders) {try{const st=fs.lstatSync(f.dir);if(!st.isDirectory()||st.isSymbolicLink())throw Error();f.real=fs.realpathSync(f.dir);}catch{console.error('Folder not found or is a linked folder: '+f.dir+'; reconnect the source before starting the uploader.');process.exit(1);}}
+const folderAvailable=f=>{try{const st=fs.lstatSync(f.dir);return st.isDirectory()&&!st.isSymbolicLink()&&fs.realpathSync(f.dir)===f.real&&(fs.accessSync(f.dir,fs.constants.R_OK),true);}catch{return false;}};
+const fileInFolder=(fp,f)=>{try{const st=fs.lstatSync(fp);if(!st.isFile()||st.isSymbolicLink()||!folderAvailable(f))return null;const rel=path.relative(f.real,fs.realpathSync(fp));return rel&&!rel.startsWith('..'+path.sep)&&rel!=='..'&&!path.isAbsolute(rel)?st:null;}catch{return null;}};
+// A watcher must not run twice against the same recovery directory and folder.
+const locks=[];const releaseLocks=()=>{for(const file of locks)try{if(fs.readFileSync(file,'utf8')===String(process.pid))fs.unlinkSync(file);}catch{}};process.on('exit',releaseLocks);
+for(const dir of [...new Set(folders.map(f=>process.platform==='win32'?f.real.toLowerCase():f.real))].sort()){
+ const file=path.join(process.cwd(),'.vowlens-watch-lock-'+crypto.createHash('sha256').update(dir).digest('hex').slice(0,20));
+ let got=false;for(let i=0;i<2&&!got;i++){try{fs.writeFileSync(file,String(process.pid),{flag:'wx'});locks.push(file);got=true;}catch(e){if(e.code!=='EEXIST')break;try{const pid=Number(fs.readFileSync(file,'utf8'));let dead=false;if(Number.isSafeInteger(pid)&&pid>0){try{process.kill(pid,0);}catch(err){dead=err.code==='ESRCH';}}if(dead)fs.unlinkSync(file);else break;}catch{break;}}}if(!got){console.error('Folder already watched or recovery lock unavailable: '+dir);process.exit(1);}
+}
+const stopFile=process.env.PICCATCHY_CONNECT_STOP_FILE, parentPid=Number(process.env.PICCATCHY_CONNECT_PARENT_PID||0);let shutdown=()=>process.exit(0);
+if(stopFile||parentPid>0)setInterval(()=>{let parentGone=false;if(parentPid>0)try{process.kill(parentPid,0);}catch(e){parentGone=e.code==='ESRCH';}if((stopFile&&fs.existsSync(stopFile))||parentGone)shutdown();},500);
 
 const keyOf = (fp, st) => `${fp}|${st.size}|${Math.round(st.mtimeMs)}`;
 
@@ -49,7 +62,7 @@ function walk(dir, depth = 0, out = []) {
   let ents = []; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return out; }
   for (const e of ents) {
     if (e.name.startsWith('.') || e.name.startsWith('~') || e.name.startsWith('._')) continue; const fp = path.join(dir, e.name);
-    if (e.isDirectory()) { if (depth < 3) walk(fp, depth + 1, out); } else if (OK_EXT.has(path.extname(e.name).toLowerCase()) && !/\.(tmp|part|crdownload)$/i.test(e.name)) out.push(fp);
+    if (e.isDirectory()) { if (depth < 3) walk(fp, depth + 1, out); } else if (e.isFile() && OK_EXT.has(path.extname(e.name).toLowerCase()) && !/\.(tmp|part|crdownload)$/i.test(e.name)) out.push(fp);
   } return out;
 }
 function jpegComplete(fp, size) { if (!/\.jpe?g$/i.test(fp)) return true; try { const fd = fs.openSync(fp, 'r'), b = Buffer.alloc(2); fs.readSync(fd, b, 0, 2, Math.max(0, size - 2)); fs.closeSync(fd); return b[0] === 0xFF && b[1] === 0xD9; } catch (e) { return false; } }
@@ -58,11 +71,14 @@ function jpegComplete(fp, size) { if (!/\.jpe?g$/i.test(fp)) return true; try { 
   let health = {},ev;
   // Snapshot the pre-existing files before waiting for network access. Files
   // arriving while offline must not be mistaken for the initial baseline.
-  const startupKey=crypto.createHash('sha256').update(JSON.stringify([SERVER,TOKEN,EVENT,FN,folders.map(f=>f.dir).sort()])).digest('hex').slice(0,16);
+  const startupKey=crypto.createHash('sha256').update(JSON.stringify([SERVER,EVENT,FN,folders.map(f=>f.dir).sort()])).digest('hex').slice(0,16);
+  const oldStartupKey=crypto.createHash('sha256').update(JSON.stringify([SERVER,TOKEN,EVENT,FN,folders.map(f=>f.dir).sort()])).digest('hex').slice(0,16);
   const startupFile=path.join(process.cwd(),'.vowlens-watch-start-'+startupKey+'.json');
+  const oldStartupFile=path.join(process.cwd(),'.vowlens-watch-start-'+oldStartupKey+'.json');
+  if(!fs.existsSync(startupFile)&&fs.existsSync(oldStartupFile)){try{fs.renameSync(oldStartupFile,startupFile);}catch{console.error('Could not migrate recovery state; originals retained.');process.exit(1);}}
   let startupBaseline={};
   if(fs.existsSync(startupFile)){try{startupBaseline=JSON.parse(fs.readFileSync(startupFile,'utf8'));}catch{console.error('Startup recovery state is unreadable; check the dedicated event folder.');process.exit(1);}}
-  else {for(const f of folders.filter(f=>!f.replay))for(const fp of walk(f.dir)){try{startupBaseline[keyOf(fp,fs.statSync(fp))]=1;}catch{}}
+  else {for(const f of folders.filter(f=>!f.replay&&folderAvailable(f)))for(const fp of walk(f.dir)){const st=fileInFolder(fp,f);if(st)startupBaseline[keyOf(fp,st)]=1;}
     try{fs.writeFileSync(startupFile+'.tmp',JSON.stringify(startupBaseline));fs.renameSync(startupFile+'.tmp',startupFile);}catch(e){console.error('Could not save offline recovery state: '+e.message);process.exit(1);}
   }
   let attempt=0;
@@ -80,10 +96,14 @@ function jpegComplete(fp, size) { if (!/\.jpe?g$/i.test(fp)) return true; try { 
   }
   }
 
+if(process.env.PICCATCHY_CONNECT_ENFORCE_FOLDER_BINDING==='1'){
+ const binding=crypto.createHash('sha256').update(JSON.stringify([SERVER,ev.id,FN])).digest('hex');
+ for(const f of folders){const dir=process.platform==='win32'?f.real.toLowerCase():f.real;const file=path.join(process.cwd(),'.vowlens-watch-binding-'+crypto.createHash('sha256').update(dir).digest('hex').slice(0,20));try{fs.writeFileSync(file,binding,{flag:'wx'});}catch(e){try{if(e.code!=='EEXIST'||fs.readFileSync(file,'utf8')!==binding)throw Error();}catch{console.error('This folder is assigned to a different event or function. Choose a new dedicated event folder.');process.exit(1);}}}
+}
 if(opt.session){try{await api('POST','/api/connect/sessions/'+encodeURIComponent(opt.session)+'/checkin',{eventId:ev.id});log('Setup session check-in confirmed.');}catch(e){console.warn('Setup diagnostic unavailable: '+e.message+' (photo upload may still work).');}}
 const scope = crypto.createHash('sha256').update(JSON.stringify([SERVER, ev.id, FN, folders.map(f=>f.dir).sort()])).digest('hex').slice(0,16);
 const STATE = path.join(process.cwd(), '.vowlens-watch-state-'+scope+'.json'); let state = { done: {}, baseline: {}, initialized: false };
-try { const saved = JSON.parse(fs.readFileSync(STATE, 'utf8')); if(saved && saved.done && saved.baseline) state=saved; } catch (e) { /* fresh start */ }
+if(fs.existsSync(STATE)){try{const saved=JSON.parse(fs.readFileSync(STATE,'utf8'));if(!saved||!saved.done||!saved.baseline||typeof saved.done!=='object'||typeof saved.baseline!=='object')throw Error();state=saved;}catch{console.error('Recovery state unreadable; originals retained. Restore the state file before starting.');process.exit(1);}}
 const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(state)); fs.renameSync(STATE+'.tmp', STATE); return true; } catch (e) { log('Recovery state write failed; originals retained: '+e.message);return false; } };
   log(`Connected. Event: "${ev.name}" (${ev.status})${FN ? ' · Function: ' + FN : ''}.`); folders.forEach(f => log(`Watching  ${f.dir}   [${f.label}]`));
   if (ev.status !== 'Live') log('Note: the event is not Live yet. Photos upload fine; set it Live in the admin before guests scan.');
@@ -91,27 +111,30 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
   const seen = new Map(), queue = []; let active = 0, up = 0, dup = 0, fail = 0;
   /* a file is ready when its size+time stayed the same for 1.2 s (the camera finished writing it) and a JPEG ends with its end marker */
   async function scan() {
-    for (const f of folders) for (const fp of walk(f.dir)) {
-      let st; try { st = fs.statSync(fp); } catch (e) { continue; }
+    for (const f of folders.filter(folderAvailable)) for (const fp of walk(f.dir)) {
+      const st=fileInFolder(fp,f);if(!st)continue;
       const key = keyOf(fp, st); if (state.done[key] || (!opt.backfill && !f.replay && state.baseline[key])) continue; let s = seen.get(fp);
       if (s && s.skip && s.key === key) continue;
       if (!s || s.key !== key) { s = { key, since: Date.now(), queued: false, label: f.label }; seen.set(fp, s); }
       if (s.queued || (s.retryAt || 0) > Date.now() || st.size === 0 || queue.length >= 100) continue;
       const age = Date.now() - s.since;
-      if (age > 1200 && jpegComplete(fp, st.size)) { s.queued = true; queue.push({ fp, key, label: s.label }); }
+      if (age > 1200 && jpegComplete(fp, st.size)) { s.queued = true; queue.push({ fp, key, label: s.label, folder:f }); }
     }
   }
   const extMime = fp => /\.png$/i.test(fp) ? 'image/png' : /\.webp$/i.test(fp) ? 'image/webp' : 'image/jpeg';
   async function send(job) {
-    const { fp, key, label } = job;let name=path.basename(fp),mime=extMime(fp);
-    let st; try { st = fs.statSync(fp); } catch (e) { return; }
+    const { fp, key, label, folder } = job;let name=path.basename(fp),mime=extMime(fp);
+    const st=fileInFolder(fp,folder);if(!st)return;
     if (keyOf(fp, st) !== key) return;
-    if (st.size > MAX) { log(`Skipped ${name}: larger than 25 MB; original retained`); const entry=seen.get(fp);if(entry)entry.skip=true;return; }
+    if (st.size > (QUALITY==='original'?MAX:MAX_SOURCE)) { log(`Skipped ${name}: exceeds ${QUALITY==='original'?25:64} MB source limit; original retained`); const entry=seen.get(fp);if(entry)entry.skip=true;return; }
     let buf = await fs.promises.readFile(fp);
-    if (keyOf(fp, fs.statSync(fp)) !== key || buf.length !== st.size) return;
-    if(opt.compress){
+    const after=fileInFolder(fp,folder);if(!after||keyOf(fp,after)!==key||buf.length!==st.size)return;
+    const cap=Math.min(MAX,Number(health.maxDirectUpload)||MAX);
+    if(QUALITY==='high'){try{const m=await require('sharp')(buf,{limitInputPixels:65000000}).metadata();log('Source '+name+': '+m.width+' x '+m.height+' pixels, '+buf.length+' bytes'+(Math.max(m.width,m.height)<=1700?' (small source; check camera Original size setting)':''));}catch(e){log('Source dimensions unavailable: '+e.message);}}
+    if(QUALITY==='original'&&buf.length>cap){log('Photo '+name+' exceeds server/plan limit '+cap+' bytes; original retained. Select High or Smart delivery quality.');const entry=seen.get(fp);if(entry)entry.skip=true;return;}
+    if(QUALITY!=='original'){
       try{
-        const result=await require('./delivery-compression').compressPhoto(buf,Math.min(4200000,Number(health.maxDirectUpload)||4200000));
+        const result=await require('./delivery-compression').compressPhoto(buf,cap,QUALITY);
         if(result!==buf){log('Compressed '+name+' from '+buf.length+' to '+result.length+' bytes (original retained)');buf=result;name=name.replace(/\.[^.]+$/,'')+'.jpg';mime='image/jpeg';}
       }catch(e){log('Compression unavailable for '+name+': '+e.message+'; original retained');return;}
     }
@@ -133,27 +156,29 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
         const r = await request(`${SERVER}/api/events/${ev.id}/photos`, { method: 'POST', headers: H({ 'Content-Type': 'application/octet-stream', 'X-Filename': encodeURIComponent(name), 'X-Source': label, 'X-Function': encodeURIComponent(FN) }), body: buf });
         const duplicate=r.status===409&&(await r.clone().json().catch(()=>null))?.error==='duplicate';
         if (r.status === 201 || duplicate) { r.status === 201 ? up++ : dup++; state.done[key] = 1; log(`${r.status === 201 ? 'Uploaded' : 'Duplicate'}  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return; }
-        if ([400, 401, 403, 404, 413, 415].includes(r.status)) { fail++; log(`Rejected ${name}: HTTP ${r.status}; original retained, will retry`); return; }
+        if(r.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(1);return;}
+        if ([400, 403, 404, 413, 415].includes(r.status)) { fail++; log(`Rejected ${name}: HTTP ${r.status}; original retained, will retry`); return; }
         throw Object.assign(new Error('HTTP '+r.status),{status:r.status,retryAfter:Number(r.headers.get('retry-after'))||0});
-      } catch (e) { if ([401,403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } const wait = Math.min(60, Math.max(2 ** n, e.retryAfter||0)) + Math.random()*0.25; log(`Upload problem for ${name} (${e.message}). Retrying in ${wait.toFixed(1)}s`); await sleep(wait * 1000); }
+      } catch (e) { if(e.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(1);return;} if ([403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } const wait = Math.min(60, Math.max(2 ** n, e.retryAfter||0)) + Math.random()*0.25; log(`Upload problem for ${name} (${e.message}). Retrying in ${wait.toFixed(1)}s`); await sleep(wait * 1000); }
     }
     fail++; log(`Gave up on ${name}`);
   }
   const pump = () => { while (active < CONC && queue.length) { const j = queue.shift(); active++; send(j).catch(e=>log('File error: '+e.message)).finally(() => { const st=seen.get(j.fp); if(st && st.key===j.key){st.queued=false;st.retryAt=Date.now()+60000;} active--; saveState(); pump(); }); } };
   if (!state.initialized && !opt.backfill) Object.assign(state.baseline,startupBaseline);
   state.initialized=true; if(saveState()){try{fs.unlinkSync(startupFile)}catch{}}
+  log('Delivery quality: '+QUALITY+'; originals are never modified.');
   log(opt.backfill ? 'Backfill on: photos already in the folders will be uploaded too.' : 'Waiting for NEW photos...');
   let heartbeatBusy=false;
   async function heartbeat(){
     if(heartbeatBusy)return;heartbeatBusy=true;
-    try{const foldersOk=folders.every(f=>{try{return fs.statSync(f.dir).isDirectory()&&(fs.accessSync(f.dir,fs.constants.R_OK),true)}catch{return false}});
+    try{const foldersOk=folders.every(folderAvailable);
       await api('POST','/api/ingest/heartbeat',{eventId:ev.id,foldersOk,queued:Math.min(10000,queue.length+active)});
       const current=await api('GET','/api/health');if(current.dbOk!==false)health=current;
-    }catch(e){if(![404,405].includes(e.status))log('Uploader status unavailable: '+e.message);}finally{heartbeatBusy=false;}
+    }catch(e){if(e.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(1);return;}if(![404,405].includes(e.status))log('Uploader status unavailable: '+e.message);}finally{heartbeatBusy=false;}
   }
   heartbeat();setInterval(heartbeat,60000);
   setInterval(() => { scan().then(pump).catch(e => log('Scan error: ' + e.message)); }, 1000);
   setInterval(() => log(`Status: ${up} uploaded, ${dup} duplicates, ${fail} failed, ${queue.length + active} waiting`), 60000);
-  const stop = () => { saveState(); log(`Stopped. ${up} uploaded.`); process.exit(0); };
-  process.on('SIGINT', stop); process.on('SIGTERM', stop);
+  function stop(code=0){saveState();log(`Stopped. ${up} uploaded.`);process.exit(code);}
+  shutdown=()=>stop();process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
 })();

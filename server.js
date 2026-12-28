@@ -3324,7 +3324,7 @@ function resolveStaticFile(pn) {
   if(p==='/vowlens.html')return APP_MODE==='admin'?null:guestHtml;
   if(p==='/proof.html')return APP_MODE==='admin'?null:'proof.html';
   if (p==='/piccatchy.webmanifest'||/^\/piccatchy-(?:sw\.js|pwa\.(?:css|js)|offline\.html|app-(?:192|512|180|maskable-512)\.png)$/.test(p))return APP_MODE==='guest'?null:p.slice(1);
-  if(/^\/(?:site-common\.(?:js|css)|og-image\.png|blueflame-camera-uploader\.zip)$/.test(p))return p.slice(1);
+  if(/^\/(?:site-common\.(?:js|css)|og-image\.png|blueflame-camera-uploader\.zip|piccatchy-connect-setup\.exe)$/.test(p))return p.slice(1);
   if(/^\/models\/(?:face_landmark_68_model|face_recognition_model|tiny_face_detector_model)(?:-weights_manifest\.json|\.bin)$/.test(p)||/^\/vendor\/(?:face-api|qrcode\.min)\.js$/.test(p))return p.slice(1);
   return null;
 }
@@ -3376,7 +3376,8 @@ function serveStatic(req, res, pn) {
     ? CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https://images.unsplash.com")
     : CSP;
   if(/^piccatchy-(?:sw\.js|pwa\.(?:js|css)|offline\.html)$/.test(f)||f==='piccatchy.webmanifest')h['Cache-Control']='no-cache';
-  if(f==='piccatchy-download.js')h['Cache-Control']='no-cache';
+  if(f==='piccatchy-download.js'||f==='piccatchy-connect-setup.exe'||f==='blueflame-camera-uploader.zip')h['Cache-Control']='no-cache';
+  if(f==='piccatchy-connect-setup.exe'||f==='blueflame-camera-uploader.zip')h['Content-Disposition']='attachment; filename="'+f+'"';
   if(f==='piccatchy-sw.js'){h['Service-Worker-Allowed']='/admin';h['Content-Security-Policy']="default-src 'none'; script-src 'self'; connect-src 'self'";}
   if(f==='piccatchy-offline.html')h['X-Robots-Tag']='noindex, nofollow';
   if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}

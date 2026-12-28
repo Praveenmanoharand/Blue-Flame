@@ -9,3 +9,6 @@ public/vowlens-*.html
 start-guest-tunnel.ps1
 .vowlens-watch-start-*.json*
 .vowlens-watch-state-*.json*
+
+.vowlens-watch-lock-*
+.vowlens-watch-binding-*

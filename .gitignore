@@ -21,3 +21,7 @@ public/blueflame-admin-*.html
 public/vowlens-*.html
 
 .vowlens-watch-start-*.json*
+!public/piccatchy-connect-setup.exe
+
+.vowlens-watch-lock-*
+.vowlens-watch-binding-*
