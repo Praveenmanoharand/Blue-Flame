@@ -22,8 +22,9 @@ global.fetch=async(url,init={})=>{
  await until(()=>attempts>0);
  fs.writeFileSync(path.join(folder,'during-outage.jpg'),jpeg('one'));
  offline=false;await until(()=>uploads.includes('during-outage.jpg'));assert.ok(!uploads.includes('old.jpg'));
+ const previous=attempts;offline=true;fs.writeFileSync(path.join(folder,'while-live-offline.jpg'),jpeg('three'));await until(()=>attempts>previous);offline=false;await until(()=>uploads.includes('while-live-offline.jpg'));
  const held=folder+'-offline';fs.renameSync(folder,held);await wait(1200);fs.renameSync(held,folder);fs.writeFileSync(path.join(folder,'after-reconnect.jpg'),jpeg('two'));
- await until(()=>uploads.includes('after-reconnect.jpg'));assert.deepEqual(uploads.sort(),['after-reconnect.jpg','during-outage.jpg']);
+ await until(()=>uploads.includes('after-reconnect.jpg'));assert.deepEqual(uploads.sort(),['after-reconnect.jpg','during-outage.jpg','while-live-offline.jpg']);
  assert.ok(fs.existsSync(path.join(folder,'during-outage.jpg')));
  console.log('PASS camera recovery: start offline, retry HTTP, preserve baseline, resume queued photos, reconnect folder, retain originals');
  process.exit(0);

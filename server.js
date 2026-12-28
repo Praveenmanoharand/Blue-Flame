@@ -1499,9 +1499,11 @@ function assertUploadSession(c){
  const allowed=(db.tokens||[]).filter(t=>t.uid===c.s.uid).slice(0,getPlanEnt(c.s.uid).features.maxUploaderTokens);
  if(!m||!u||u.ownerSuspended||!allowed.some(t=>t.id===c.s.tid&&t.h===sha(m[1])))throw new HE(401,'Uploader token is no longer authorized');
 }
+function cameraEventClosed(e){return !e||e.status==='Ended'||retention.expired(e,now());}
+function assertCameraEventOpen(e){if(cameraEventClosed(e))throw new HE(410,'Camera event ended or expired',{code:'CAMERA_EVENT_CLOSED'});}
 function authorizeEventUpload(c,e){
- if(!e)throw new HE(404,'no such event');
- if(e.ownerId===c.s.uid)return e.ownerId;
+ if(!e)throw new HE(404,'no such event',c.s.scope==='upload'?{code:'CAMERA_EVENT_UNAVAILABLE'}:undefined);
+ if(e.ownerId===c.s.uid){if(c.s.scope==='upload')assertCameraEventOpen(e);return e.ownerId;}
  if(c.s.scope!=='all'||!activeStaffGrant(e,c.s.uid,'uploader')||c.req.headers['x-connect-session'])throw new HE(403,'you do not have upload access to this event');
  return e.ownerId;
 }
@@ -1753,14 +1755,15 @@ route('POST','/api/ingest/heartbeat',{auth:'u',adminOnly:1},async c=>{
  if(c.s.scope!=='upload'||!c.s.tid)throw new HE(403,'Uploader token required');
  if(!await authLimit('camera-heartbeat:'+c.s.tid,8,60000))throw new HE(429,'Heartbeat limit reached');
  const b=await jbody(c.req,1000),e=getEv(String(b.eventId||''));
- if(!e||e.ownerId!==c.s.uid)throw new HE(404,'Event unavailable');
+ if(!e||e.ownerId!==c.s.uid)throw new HE(404,'Event unavailable',{code:'CAMERA_EVENT_UNAVAILABLE'});
+ assertCameraEventOpen(e);
  if(typeof b.foldersOk!=='boolean'||!Number.isInteger(b.queued)||b.queued<0||b.queued>10000)throw new HE(400,'Invalid heartbeat');
  const h={at:now(),eventId:e.id,foldersOk:b.foldersOk,queued:b.queued};
  if(kvStore)await kvStore.recordUploaderHeartbeat(c.s.tid,h.at,h.eventId,h.foldersOk,h.queued);
  else await mutateDb(()=>{const t=(db.tokens||[]).find(x=>x.id===c.s.tid&&x.uid===c.s.uid);if(!t)throw new HE(401,'Token revoked');t.heartbeat=h;},{durable:true});
  send(c.res,200,{ok:true});
 });
-function heartbeatView(h){if(!h)return {state:'not-reported',at:null};return {...h,state:now()-h.at>210000?'unreachable':h.foldersOk?'online':'folder-unavailable'};}
+function heartbeatView(h){if(!h)return {state:'not-reported',at:null};return {...h,state:cameraEventClosed(getEv(h.eventId))?'event-closed':now()-h.at>150000?'unreachable':h.foldersOk?'online':'folder-unavailable'};}
 route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '', tokens=(db.tokens||[]).filter(t=>(t.uid||'')===uid);
   const usage=kvStore?await kvStore.getUploaderUsage(tokens.map(t=>t.id)):new Map();
@@ -1796,9 +1799,9 @@ route('DELETE', '/api/auth/tokens/:id', { auth: 1, adminOnly: 1 }, async c => {
 });
 route('POST', '/api/events/:id/has', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
-  if (!e) throw new HE(404, 'no such event');
+  if (!e) throw new HE(404, 'no such event',c.s.scope==='upload'?{code:'CAMERA_EVENT_UNAVAILABLE'}:undefined);
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-  assertRetentionOpen(e);
+  if(c.s.scope==='upload')assertCameraEventOpen(e);else assertRetentionOpen(e);
   const b = await jbody(c.req, 2e5), requested=new Set(Array.isArray(b.hashes)?b.hashes:[]);
   const photos=eventPhotosFor(c.p.id).filter(p=>requested.has(p.hash));
   const present=PG_PHOTOS&&kvStore?await kvStore.hasBlobs(photos.filter(p=>p.storage==='postgres').map(p=>p.id)):null;

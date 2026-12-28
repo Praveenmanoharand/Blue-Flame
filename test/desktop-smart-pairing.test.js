@@ -48,5 +48,16 @@ async function call(method,url,payload,headers={}){
  assert.equal((await call('POST','/api/events/'+otherEv.id+'/photos',jpeg,auth)).status,403);
  cookie=ownerCookie;const expired=await issue(),realNow=Date.now;try{const future=realNow()+91000;Date.now=()=>future;assert.equal((await redeem(expired.body.code,valid.body.token)).status,404);}finally{Date.now=realNow;}
  const beforeLogout=await issue();assert.equal((await call('POST','/api/auth/logout',{})).status,200);assert.equal((await redeem(beforeLogout.body.code,valid.body.token)).status,404);
+ cookie=ownerCookie; // Log back in after the logout test using a fresh admin session.
+ const relogin=await call('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD},{cookie:''});assert.equal(relogin.status,200);cookie=String(relogin.headers['Set-Cookie']||relogin.headers['set-cookie']).split(';')[0];
+ const beat=()=>call('POST','/api/ingest/heartbeat',{eventId:ev.id,foldersOk:true,queued:0},auth);
+ assert.equal((await beat()).status,200);
+ assert.equal((await call('POST','/api/events/'+ev.id+'/end',{})).status,200);
+ const closed=await beat();assert.equal(closed.status,410);assert.equal(closed.body.code,'CAMERA_EVENT_CLOSED');
+ const closedHas=await call('POST','/api/events/'+ev.id+'/has',{hashes:[]},auth);assert.equal(closedHas.status,410);assert.equal(closedHas.body.code,'CAMERA_EVENT_CLOSED');
+ const blocked=await call('POST','/api/events/'+ev.id+'/photos',Buffer.concat([jpeg,Buffer.from('other')]),{...auth,'x-filename':'after-end.jpg','x-function':'Reception'});assert.equal(blocked.status,410,JSON.stringify(blocked.body));
+ const retained=await call('GET','/api/events/'+ev.id+'/photos');assert.equal(retained.status,200);assert.equal(retained.body.photos.length,1);
+ const tk=await call('GET','/api/auth/tokens');assert.equal(tk.body.tokens.find(t=>t.heartbeat.eventId===ev.id).heartbeat.state,'event-closed');
+ console.log('PASS server ends camera sessions and blocks post-end uploads without revoking credentials.');
  console.log('PASS secure desktop pairing: expiry, logout, concurrent replay, function selection, plan token cap, tenant isolation, auth, no token in clipboard payload, wrong code, replacement, single-use, retained token, actual verified upload, FTP exclusion');process.exit(0);
 })().catch(e=>{console.error(e);process.exit(1)});
