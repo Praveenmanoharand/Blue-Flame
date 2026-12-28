@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Diagnostics;
 using System.Windows.Forms;
+using Microsoft.Win32;
 class Installer {
  static void Extract(ZipArchive archive,string dest){foreach(var entry in archive.Entries){string target=Path.GetFullPath(Path.Combine(dest,entry.FullName));if(!target.StartsWith(dest+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new Exception("Invalid installer path.");if(String.IsNullOrEmpty(entry.Name)){Directory.CreateDirectory(target);continue;}Directory.CreateDirectory(Path.GetDirectoryName(target));using(var input=entry.Open())using(var output=new FileStream(target,FileMode.CreateNew))input.CopyTo(output);}}
  [STAThread] static int Main(string[] args){try{
@@ -22,6 +23,8 @@ class Installer {
     string exe=Path.Combine(dest,"PicCatchyConnect.exe");if(!File.Exists(exe))throw new Exception("Installer files are incomplete.");
     // Current user Start menu shortcut (no elevation required).
     try{Type t=Type.GetTypeFromProgID("WScript.Shell");dynamic shell=Activator.CreateInstance(t);dynamic shortcut=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs),"PicCatchy Connect.lnk"));shortcut.TargetPath=exe;shortcut.WorkingDirectory=dest;shortcut.Save();}catch{}
+    // Register a fixed action, never pass a URL or credential to the executable.
+    try{using(var protocol=Registry.CurrentUser.CreateSubKey(@"Software\Classes\piccatchy-connect")){protocol.SetValue("","URL:PicCatchy Connect");protocol.SetValue("URL Protocol","");using(var command=protocol.CreateSubKey(@"shell\open\command"))command.SetValue("","\""+exe+"\" --open-pairing");}}catch{MessageBox.Show("Automatic app launch is unavailable. Open PicCatchy Connect from the Start menu after copying the website pairing.");}
     Process.Start(new ProcessStartInfo(exe){WorkingDirectory=dest,UseShellExecute=true});return 0;
    }
   }
