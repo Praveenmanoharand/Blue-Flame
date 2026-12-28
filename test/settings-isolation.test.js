@@ -25,14 +25,14 @@ const ep=e=>'/api/events/'+e.id, gp=e=>'/api/e/'+e.token;
  // Exactly one account exists after concurrent signup.
  const race={email:'race@test.invalid',password:'race-password-123'};await signin(race);
  const ra=await j(A,'PUT','/api/settings',{base:'https://photos.test.invalid/e/',name:'Studio A',warn:false});
- assert.equal(ra.settings.base,'https://photos.test.invalid');assert.equal(ra.settings.name,'Studio A');assert.equal(ra.settings.warn,false);
+ assert.equal(ra.settings.base,'');assert.equal(ra.guestBaseUrl,base);assert.equal(ra.guestBaseLocked,true);assert.equal(ra.settings.name,'Studio A');assert.equal(ra.settings.warn,false);
  const rawAvatar=await require('sharp')({create:{width:180,height:180,channels:3,background:'#6047bb'}}).jpeg().toBuffer();const avatar='data:image/jpeg;base64,'+rawAvatar.toString('base64');
  const uploaded=await j(A,'PUT','/api/profile/avatar',{avatar});assert.equal(uploaded.profile.email,A.email);assert.equal(uploaded.profile.name,'Studio A');assert.match(uploaded.profile.avatar,/^data:image\/jpeg;base64,/);const meta=await require('sharp')(Buffer.from(uploaded.profile.avatar.split(',')[1],'base64')).metadata();assert.equal(meta.width,128);assert.equal(meta.height,128);
  assert.equal((await j(A,'GET','/api/settings')).profile.avatar,uploaded.profile.avatar);assert.equal((await j(B,'GET','/api/settings')).profile.avatar,'');await j(null,'PUT','/api/profile/avatar',{avatar},401);await j(A,'PUT','/api/profile/avatar',{avatar:'https://example.test/avatar'},400);await j(A,'PUT','/api/profile/avatar',{avatar:'data:image/jpeg;base64,AAAA'},400);await j(B,'PUT','/api/profile/avatar',{avatar},409,{'x-blueflame-studio':A.uid});assert.equal((await j(A,'GET','/api/settings')).profile.avatar,uploaded.profile.avatar);assert.equal((await j(A,'PUT','/api/profile/avatar',{avatar:''})).profile.avatar,'');console.log('PASS profile: private persistent resized avatar, invalid file rejection, authenticated account isolation and removal.');
  const initialB=await j(B,'GET','/api/settings');assert.equal(initialB.settings.name,'Studio B');assert.equal(initialB.settings.base,'');assert.equal(initialB.settings.warn,true);
- await j(B,'PUT','/api/settings',{base:'https://photos.test.invalid/live/',name:'Studio B',warn:true});
+ const rb=await j(B,'PUT','/api/settings',{base:'https://different.test.invalid/live/',name:'Studio B',warn:true});assert.equal(rb.settings.base,'');assert.equal(rb.guestBaseUrl,base);assert.equal(rb.guestBaseLocked,true);
  for(const value of ['javascript:alert(1)','https://photos.test.invalid/e/token','https://a.test.invalid/?bad=1','https://user@a.test.invalid'])await j(A,'PUT','/api/settings',{base:value},400);
- await j(A,'PUT','/api/settings',{warn:'false'},400);assert.equal((await j(A,'GET','/api/settings')).settings.base,'https://photos.test.invalid');
+ await j(A,'PUT','/api/settings',{warn:'false'},400);assert.equal((await j(A,'GET','/api/settings')).settings.base,'');
  // Simulate a stale tab: expected A but the shared browser cookie now belongs to B.
  const stale={'x-blueflame-studio':A.uid};
  const mismatch=await j(B,'GET','/api/settings',undefined,409,stale);assert.equal(mismatch.code,'STUDIO_SESSION_CHANGED');
@@ -52,8 +52,8 @@ const ep=e=>'/api/events/'+e.id, gp=e=>'/api/e/'+e.token;
  assert.notEqual(ea.id,eb.id);assert.notEqual(ea.token,eb.token);
  const la=await j(A,'GET','/api/events'),lb=await j(B,'GET','/api/events');
  assert.deepEqual(la.events.map(e=>e.id),[ea.id]);assert.deepEqual(lb.events.map(e=>e.id),[eb.id]);
- assert.equal(la.permanent_url,'https://photos.test.invalid/live/'+A.uid);assert.equal(lb.permanent_url,'https://photos.test.invalid/live/'+B.uid);assert.notEqual(la.permanent_url,lb.permanent_url);
- assert.equal(la.events[0].guest_url,'https://photos.test.invalid/e/'+ea.token);assert.equal(lb.events[0].guest_url,'https://photos.test.invalid/e/'+eb.token);
+ assert.equal(la.permanent_url,base+'/live/'+A.uid);assert.equal(lb.permanent_url,base+'/live/'+B.uid);assert.notEqual(la.permanent_url,lb.permanent_url);
+ assert.equal(la.events[0].guest_url,base+'/e/'+ea.token);assert.equal(lb.events[0].guest_url,base+'/e/'+eb.token);
  const qa=await req(A,'GET',ep(ea)+'/qr.svg'),qb=await req(B,'GET',ep(eb)+'/qr.svg');
  assert.match(qa.headers.get('content-type'),/image\/svg/);assert.notEqual(await qa.text(),await qb.text());
  await req(null,'GET',ep(ea)+'/qr.svg',undefined,401);await req(A,'GET',ep(eb)+'/qr.svg',undefined,403);await req(B,'GET',ep(ea)+'/qr.svg',undefined,403);

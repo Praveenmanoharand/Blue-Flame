@@ -6,12 +6,12 @@ for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
  if(/\bsrc\s*=|type\s*=\s*["']application\/ld\+json/i.test(m[1])||!m[2].trim())continue;
  new vm.Script(m[2]);scripts++;
 }
-assert.ok(scripts);
+assert.ok(scripts);assert.doesNotMatch(html,/id="s_base"|Guest page URL \(where guests/);
 const nodes=new Map(),$=id=>{if(!nodes.has(id))nodes.set(id,{value:'',checked:false,hidden:false,innerHTML:'',textContent:'',attrs:{},focus(){this.focused=true},addEventListener(){},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]}});return nodes.get(id)};
 const local=new Map(),calls=[],toasts=[];let fail=false,updated=0;
 const ctx=vm.createContext({$,planFeat:()=>false,setInterval:()=>0,BACK:true,authed:true,CURRENT_UID:'uA',sessionEpoch:0,settingsReady:false,clearSocialPending(){},statsPrefetchP:null,window:{},SET:{},GUEST_BASE_LOCKED:false,GUEST_ORIGIN:'https://original.test',location:{origin:'https://admin.test'},URL,
  ST:{get:(k,v)=>local.has(k)?local.get(k):v,set:(k,v)=>local.set(k,v)},events:[{id:'e_a',name:'Same',status:'Live',multi:true,fns:['Ceremony']},{id:'e_b',name:'Same',status:'Draft',multi:true,fns:['Reception']}],
- api:async(m,p,b)=>{calls.push({m,p,b});if(fail)throw Error('mock failure');if(p==='/api/staff')return {accountId:'uA',canInvite:false,managed:[],shared:[]};if(p==='/api/auth/tokens')return m==='GET'?{tokens:[]}:{token:'vlu_test_only_token'};return {settings:b,guestBaseUrl:b?.base||'https://fixed.test',guestBaseLocked:!('base' in (b||{}))}},
+ api:async(m,p,b)=>{calls.push({m,p,b});if(fail)throw Error('mock failure');if(p==='/api/staff')return {accountId:'uA',canInvite:false,managed:[],shared:[]};if(p==='/api/auth/tokens')return m==='GET'?{tokens:[]}:{token:'vlu_test_only_token'};return {settings:b,guestBaseUrl:'https://fixed.test',guestBaseLocked:true}},
  withBusy:async(_,__,fn)=>fn(),toast:s=>toasts.push(s),handlePlanErr:e=>toasts.push(e.message),logA(){},loadEvents:async()=>{updated++},
  esc:s=>String(s),ask(){},navigator:{} });
 const run=code=>vm.runInContext(code,ctx);run('const studioContext=()=>({epoch:sessionEpoch,owner:CURRENT_UID});const assertStudio=c=>{if(!authed||c.epoch!==sessionEpoch||c.owner!==CURRENT_UID)throw Error("Account session changed")};');
@@ -20,15 +20,14 @@ run(html.slice(a,b));
 const sa=html.indexOf("let studioWatermarkLogo=''"),sb=html.indexOf('function applyBackUI(){',sa);run(html.slice(sa,sb));
 const start=html.indexOf('let qsel=0;const base='),end=html.indexOf('\n',start);run(html.slice(start,end));
 (async()=>{
- run('applySettingsResponse({settings:{name:"Studio A",base:"https://saved.test",warn:true},guestBaseUrl:"https://saved.test",guestBaseLocked:false});bLoadSet()');
+ run('applySettingsResponse({settings:{name:"Studio A",base:"https://saved.test",warn:true},guestBaseUrl:"https://fixed.test",guestBaseLocked:true});bLoadSet()');
  await new Promise(r=>setImmediate(r));
- assert.equal($('profile_initial').textContent,'S');assert.equal(run('profileInitial("","praveen@example.test")'),'P');assert.equal(run('profileInitial("தமிழ்","")'),'த');assert.equal($('s_name').value,'Studio A');assert.equal($('s_base').value,'https://saved.test');assert.equal($('s_warn').checked,true);assert.equal($('s_det').value,608);
- $('s_name').value='Changed name';$('s_det').value='416';$('s_base').value='https://changed.test/e/';$('s_warn').checked=false;
- await run('bSaveSet()');assert.equal(calls.at(-1).b.name,'Changed name');assert.equal(calls.at(-1).b.base,'https://changed.test');assert.equal(calls.at(-1).b.warn,false);assert.equal(local.get('vl_det'),416);assert.equal(run('base()'),'https://changed.test/e/');assert.equal(updated,1);
+ assert.equal($('profile_initial').textContent,'S');assert.equal(run('profileInitial("","praveen@example.test")'),'P');assert.equal(run('profileInitial("தமிழ்","")'),'த');assert.equal($('s_name').value,'Studio A');assert.equal(run('base()'),'https://fixed.test/e/');assert.equal($('s_warn').checked,true);assert.equal($('s_det').value,608);
+ $('s_name').value='Changed name';$('s_det').value='416';$('s_warn').checked=false;
+ await run('bSaveSet()');assert.equal(calls.at(-1).b.name,'Changed name');assert.equal(Object.hasOwn(calls.at(-1).b,'base'),false);assert.equal(calls.at(-1).b.warn,false);assert.equal(local.get('vl_det'),416);assert.equal(run('base()'),'https://fixed.test/e/');assert.equal(updated,1);
  $('s_det').value='512';fail=true;await run('bSaveSet()');assert.equal(local.get('vl_det'),416,'failed save must not change indexing');fail=false;
- const count=calls.length;$('s_base').value='https://changed.test/e/token';await run('bSaveSet()');assert.equal(calls.length,count);assert.equal($('s_base').attrs['aria-invalid'],'true');
  run('applySettingsResponse({settings:{name:"Studio A",base:"https://other.test",warn:true},guestBaseUrl:"https://fixed.test",guestBaseLocked:true});bLoadSet()');await new Promise(r=>setImmediate(r));
- assert.equal($('s_base').readOnly,true);assert.equal($('s_base').value,'https://fixed.test');assert.equal(run('base()'),'https://fixed.test/e/');await run('bSaveSet()');assert.equal(Object.hasOwn(calls.at(-1).b,'base'),false);
+ assert.equal(run('base()'),'https://fixed.test/e/');await run('bSaveSet()');assert.equal(Object.hasOwn(calls.at(-1).b,'base'),false);
  // Same event name, explicit selected ID and its own function.
  $('tk_event').value='e_b';$('tk_event').onchange();assert.match($('tk_fn').innerHTML,/Reception/);assert.doesNotMatch($('tk_fn').innerHTML,/Ceremony/);
  $('tk_fn').value='Reception';await $('tk_new').onclick();assert.match($('tk_out').innerHTML,/--event "e_b"/);assert.match($('tk_out').innerHTML,/--function "Reception"/);

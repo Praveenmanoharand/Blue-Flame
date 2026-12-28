@@ -638,8 +638,7 @@ function normalizeGuestBase(value){
 }
 const getBaseUrl = (req, uid) => {
   const fixed=normalizeGuestBase(GUEST_BASE);if(fixed)return fixed;
-  const u=uid&&db.users.find(x=>x.id===uid);
-  const own=normalizeGuestBase(u?.settings?.base);if(own)return own;
+  // Guest links use deployment configuration, never a tenant-supplied origin.
   const trustedProxy=process.env.TRUST_PROXY==='1'||IS_VERCEL;
   const proto=IS_VERCEL?'https':((trustedProxy&&req?.headers['x-forwarded-proto'])||(req?.socket?.encrypted?'https':'http'));
   const host=(trustedProxy&&req?.headers['x-forwarded-host'])||req?.headers.host||'localhost:'+PORT;
@@ -2120,9 +2119,9 @@ route('POST', '/api/reports/:id/resolve', { auth: 1, adminOnly: 1 }, async c => 
   });
   send(c.res, 200, { report: r });
 });
-const SKEYS = ['base', 'name', 'orig', 'ref', 'zip', 'warn', 'whiteLabel', 's3'];
+const SKEYS = ['name', 'orig', 'ref', 'zip', 'warn', 'whiteLabel', 's3'];
 const profileView=uid=>{const u=getUser(uid);if(!u)throw new HE(404,'Account not found');return {name:getUserSettings(uid).name||u.name||'',email:u.email,avatar:typeof u.avatar==='string'?u.avatar:''};};
-route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), profile:profileView(c.s.uid), guestBaseUrl:getBaseUrl(c.req,c.s.uid),guestBaseLocked:!!normalizeGuestBase(GUEST_BASE) },{'Cache-Control':'no-store'}));
+route('GET', '/api/settings', { auth: 1, adminOnly: 1 }, c => send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), profile:profileView(c.s.uid), guestBaseUrl:getBaseUrl(c.req,c.s.uid),guestBaseLocked:true },{'Cache-Control':'no-store'}));
 route('PUT','/api/profile/avatar',{auth:1,adminOnly:1},async c=>{
   const uid=c.s.uid;if(!await authLimit('profile-avatar:'+uid,12,3600000))throw new HE(429,'Too many profile updates; try again later');
   const b=await jbody(c.req,50000);if(!b||typeof b.avatar!=='string'||b.avatar.length>46000)throw new HE(400,'Invalid profile image');
@@ -2147,10 +2146,10 @@ route('PUT', '/api/settings', { auth: 1, adminOnly: 1 }, async c => {
     if (!u) throw new HE(404, 'account not found');
     if (!u.settings) u.settings = { base: '', warn: true };
     for (const k of SKEYS) {
-      if (b[k] !== undefined && !(k==='base'&&normalizeGuestBase(GUEST_BASE))) u.settings[k] = k==='base'?base:(k === 'warn' || k === 'whiteLabel') ? !!b[k] : clean(b[k], 200);
+      if (b[k] !== undefined) u.settings[k] = (k === 'warn' || k === 'whiteLabel') ? !!b[k] : clean(b[k], 200);
     }
   },{durable:true});
-  send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), profile:profileView(uid), guestBaseUrl:getBaseUrl(c.req,uid), guestBaseLocked:!!normalizeGuestBase(GUEST_BASE) },{'Cache-Control':'no-store'});
+  send(c.res, 200, { settings: getUserSettings(c.s.uid || ''), profile:profileView(uid), guestBaseUrl:getBaseUrl(c.req,uid), guestBaseLocked:true },{'Cache-Control':'no-store'});
 });
 
 /* ---------- live workflow event stream ---------- */
