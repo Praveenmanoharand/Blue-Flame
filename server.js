@@ -6,6 +6,7 @@
    - Storage: local JSON/binary files by default; PostgreSQL (pgkv) & S3/R2 (s3) when configured. */
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto'), zlib = require('zlib'), vm = require('vm');
 const billing = require('./billing');
+const quota = require('./quota');
 const growth = require('./growth');
 const retention = require('./retention');
 const ownerControl = require('./owner-control');
@@ -412,10 +413,10 @@ function catalogLane(saveFaces){
  },{chunkSize:catalogBatchSize,maxPending:512,delayMs:4});
 }
 const metadataLane=catalogLane(false),faceLane=catalogLane(true);
-function mutateCatalog(c,prepare,{saveFaces=false}={}){
+function mutateCatalog(c,prepare,{saveFaces=false,durable=false}={}){
  const plan=()=>{const current=adminOf(c.req);if(!current||current.uid!==c.s.uid)throw new HE(401,'Studio session changed; sign in again');return prepare();};
  if(kvStore&&catalogBatchEnabled)return (saveFaces?faceLane:metadataLane)(plan);
- return mutateDb(()=>plan()(null),{saveFaces});
+ return mutateDb(()=>plan()(null),{saveFaces,durable});
 }
 // PostgreSQL-only upload lane: storage bytes and catalog are committed together.
 // Validation errors and pre-write quota rejection are isolated per request.
@@ -503,6 +504,9 @@ async function recoverLiveLaptopPhotos(){
   finally{pgRecoveryRunning=false;}
 }
 const planErr = (msg, requiredPlan, currentPlan) => new HE(403, msg, { code: 'PLAN_UPGRADE_REQUIRED', requiredPlan, currentPlan });
+function quotaCall(fn){try{return fn()}catch(e){if(e.code==='MONTHLY_QUOTA_REACHED')throw new HE(403,e.message,{code:e.code,dimension:e.dimension});throw e;}}
+const checkQuota=(uid,tier,at,cost,id)=>quotaCall(()=>quota.assertAvailable(getUser(uid),tier,at,cost,id));
+const useQuota=(uid,tier,at,cost,id)=>quotaCall(()=>quota.consume(getUser(uid),tier,at,cost,id));
 const rzpClient = () => billing.createRazorpayClient({
   keyId: process.env.RAZORPAY_KEY_ID || '',
   keySecret: process.env.RAZORPAY_KEY_SECRET || ''
@@ -856,7 +860,7 @@ async function removeRetentionBatch(photos,budget){
   });
 }
 function assertRetentionOpen(e){if(!e||retention.expired(e,now()))throw new HE(410,'Event photo retention has expired');}
-function retentionDays(ent,value){const cap=ent.features.maxRetentionDays||0.25;const days=value===undefined?cap:value;if(![0.25,0.5,1].includes(days))throw new HE(400,'Retention is fixed by your plan: 6, 12 or 24 hours. Refresh the app.');if(days>cap)throw planErr('Retention exceeds your plan limit.',days===1?'studio':'pro',ent.plan);if(days!==cap)throw new HE(400,'Retention is fixed at '+cap*24+' hours for your plan.');return days;}
+function retentionDays(ent,value){const cap=ent.features.maxRetentionDays||0.25;const days=value===undefined?cap:value;if(![0.25,0.75,1].includes(days))throw new HE(400,'Retention is fixed by your plan: 6, 18 or 24 hours. Refresh the app.');if(days>cap)throw planErr('Retention exceeds your plan limit.',days===1?'studio':'pro',ent.plan);if(days!==cap)throw new HE(400,'Retention is fixed at '+cap*24+' hours for your plan.');return days;}
 function assertUploadOpen(e){assertRetentionOpen(e);if(!e.retention&&eventPhotosFor(e.id).length)throw new HE(409,'Set retention for this existing event before uploading more photos.');}
 function startRetention(e,ent){if(!e.retention)e.retention=retention.create(retentionDays(ent));retention.start(e.retention,ent.features.maxRetentionDays||0.25,now());}
 // The scheduler credential is separate from any photographer login or uploader token.
@@ -883,6 +887,33 @@ async function materializeRetentionNotices(uid){
   const candidates=()=>uid===undefined?db.events:eventIndex.group(uid);
   if(candidates().some(retentionWarningDue))await mutateDb(()=>{for(const e of candidates())if(retentionWarningDue(e))retention.notice(e,retention.due(e,now()),now());},{durable:true});
 }
+
+function stageRecords(){return db.stagedUploads ||= {};}
+function stageMatches(row){return row.namespace===s3Store?.namespace&&/^p_[a-f0-9]{16}$/.test(row.id);}
+async function cleanupStagedUploads(budget){
+ if(!s3Store)return {deleted:0,failed:0,pending:Object.keys(db.stagedUploads||{}).length};
+ const due=Object.values(db.stagedUploads||{}).some(r=>stageMatches(r)&&r.cleanupAfter<=now()&&!(r.leaseUntil>now())&&!(r.retryAt>now()));
+ if(!due)return {deleted:0,failed:0,pending:Object.keys(db.stagedUploads||{}).length};
+ const lease=rid(12),claim=await mutateDb(()=>{
+  const rows=Object.values(stageRecords()).filter(r=>stageMatches(r)&&r.cleanupAfter<=now()&&!(r.leaseUntil>now())&&!(r.retryAt>now())).sort((a,b)=>a.cleanupAfter-b.cleanupAfter).slice(0,100);
+  for(const r of rows){r.lease=lease;r.leaseUntil=now()+120000;}return rows.map(r=>r.id);
+ },{durable:true});
+ const confirmed=new Set();let failed=0,batchSupported=false;
+ if(claim.length>24&&performance.now()+5000<budget){
+  try{const result=await s3Store.delMany(claim.map(id=>'upload_'+id));if(result){batchSupported=true;for(const id of claim)if(result.has('upload_'+id))confirmed.add(id);}}catch{batchSupported=true;}
+ }
+ if(!batchSupported){
+  await mapLimit(claim,4,async id=>{if(performance.now()>=budget)return;try{await s3Store.del('upload_'+id);confirmed.add(id);}catch{}});
+ }
+ await mutateDb(()=>{
+  for(const id of claim){const r=stageRecords()[id];if(!r||r.lease!==lease||!stageMatches(r))continue;
+   if(confirmed.has(id)){delete stageRecords()[id];continue;}
+   failed++;r.lease=null;r.leaseUntil=0;r.attempts=(r.attempts||0)+1;r.retryAt=now()+Math.min(3600000,60000*2**Math.min(r.attempts,5));
+  }
+ },{durable:true});
+ return {deleted:confirmed.size,failed,pending:Object.keys(db.stagedUploads||{}).length};
+}
+
 let retentionRunning=false;
 async function runRetention(source='hosted'){
   if(retentionRunning)return {busy:true};
@@ -893,6 +924,7 @@ async function runRetention(source='hosted'){
     await refreshForRequest();
     if(process.env.DATABASE_URL&&!kvStore)throw new HE(503,'Database unavailable');
     await materializeRetentionNotices();
+    const stagingCleanup=await cleanupStagedUploads(Math.min(budget,performance.now()+6000));
     await deliverRetentionEmails(Math.min(budget,performance.now()+5000));
     const dueEvents=db.events.filter(e=>{const r=e.retention;return r&&r.state!=='purged'&&retention.expired(e,now())&&(!r.leaseUntil||r.leaseUntil<=now())&&(!r.nextAttemptAt||r.nextAttemptAt<=now());});
     let deleted=0,failed=0;
@@ -930,7 +962,7 @@ async function runRetention(source='hosted'){
     if(performance.now()<budget)await deliverRetentionEmails(budget);
     const pendingEvents=db.events.filter(e=>e.retention&&e.retention.state!=='purged'&&retention.expired(e,now())).length;
     let ticketCleanup=null;if(kvStore&&performance.now()<budget){try{ticketCleanup={deleted:await kvStore.pruneGuestTickets(),ok:true};}catch{ticketCleanup={ok:false};}}
-    const result={ok:true,source,startedAt,finishedAt:now(),deleted,failed,pendingEvents,...(ticketCleanup&&{ticketCleanup})};
+    const result={ok:true,source,startedAt,finishedAt:now(),deleted,failed,pendingEvents,stagingCleanup,...(ticketCleanup&&{ticketCleanup})};
     await saveRetentionJobStatus(source,result);
     return result;
   }catch(e){
@@ -984,7 +1016,7 @@ function ownerDays(c){const n=Number(c.q.get('days'));return [7,30,90].includes(
 route('GET','/api/super-admin/overview',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const {users,...result}=await ownerSnapshot(ownerDays(c));send(c.res,200,result);});
 route('GET','/api/super-admin/users',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const {users}=await ownerSnapshot(7);const q=clean(c.q.get('q'),100).toLowerCase(),plan=c.q.get('plan'),status=c.q.get('status'),page=Math.max(1,Math.min(100000,parseInt(c.q.get('page'))||1));const selected=users.filter(u=>(!q||[u.name,u.email,u.id].some(v=>v.toLowerCase().includes(q)))&&(!['free','pro','studio'].includes(plan)||u.plan===plan)&&(!['active','suspended'].includes(status)||u.status===status)).sort((a,b)=>b.created-a.created||a.id.localeCompare(b.id));send(c.res,200,{users:selected.slice((page-1)*25,page*25),total:selected.length,page,pageSize:25});});
 route('POST','/api/super-admin/users/:id/status',{adminOnly:1},async c=>{const ss=requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,4000);if(!['suspend','restore'].includes(b.action)||!['security','abuse','support','resolved'].includes(b.reason))throw new HE(400,'Choose an action and reason');await mutateDb(()=>{const st=ownerControl.state(db);if(!ownerSession(c.req)||!st.sessions[ss.sid])throw new HE(401,'Owner sign-in required');const u=db.users.find(x=>x.id===c.p.id);if(!u)throw new HE(404,'Account not found');if(u.firebaseAuth?.uid===ownerConfig.uid||u.email===ENV_ADMIN_EMAIL)throw new HE(403,'Protected owner account');ownerReauth(st,b.code);u.ownerSuspended=b.action==='suspend';u.sv=(u.sv||1)+1;ownerControl.audit(st,'account.'+b.action,now(),{target:u.id,reason:b.reason});},{durable:true});send(c.res,200,{ok:true});});
-route('GET','/api/super-admin/health',{adminOnly:1},async c=>{requireOwner(c);const started=now();const hosted=await readRetentionJobStatus('hosted').catch(()=>null),local=await readRetentionJobStatus('local').catch(()=>null),vercelDeployment=await latestVercelDeployment();const view=x=>x?{state:!x.ok?'failed':now()-x.finishedAt>900000?'stale':x.failed>0?'degraded':'healthy',lastRun:x.finishedAt,deleted:numberSafe(x.deleted),failed:numberSafe(x.failed),pendingEvents:numberSafe(x.pendingEvents),ticketCleanup:x.ticketCleanup||null}:{state:'never-run',lastRun:null};const scheduler={hosted:view(hosted),local:view(local)},requests=apiRequestPressure(now()),alerts=[];if(hosted?.ticketCleanup?.ok===false)alerts.push({level:'warning',title:'Guest ticket cleanup failed',detail:'The next retention run will retry expired guest session cleanup.'});const globalErrors=kvStore?await kvStore.serviceErrorTotals(now()).catch(()=>null):null;if(globalErrors?.lastHour>0)alerts.push({level:globalErrors.lastHour>=10?'critical':'warning',title:'Shared API error counter',detail:globalErrors.lastHour+' recorded unexpected errors across shared database instances in the past hour.'});const storageStatus=await storageHealthProbe(c);if(storageStatus.state==='failed')alerts.push({level:'critical',title:'Photo storage unavailable',detail:'A read-only storage health check failed.'});const indexed=indexingSummary(),workerBeat=await readRetentionJobStatus('index-worker').catch(()=>null),indexing={...indexed,worker:{state:workerBeat?(now()-workerBeat.finishedAt<120000?'recent':'stale'):'never-run',lastRun:workerBeat?.finishedAt||null}};if(indexing.failed||((indexing.pending||indexing.retrying)&&indexing.worker.state!=='recent'))alerts.push({level:'warning',title:'Photo indexing needs attention',detail:indexing.failed+' failed jobs; worker '+indexing.worker.state+'.'});if(c.kvErr)alerts.push({level:'critical',title:'Database connection failed',detail:'The protected health request could not refresh shared database state.'});if(scheduler.hosted.state==='failed'||scheduler.hosted.state==='stale'||scheduler.hosted.state==='degraded')alerts.push({level:scheduler.hosted.state==='failed'?'critical':'warning',title:'Hosted retention scheduler '+scheduler.hosted.state,detail:'Check the authorized scheduled job and its latest execution.'});else if(scheduler.hosted.state==='never-run')alerts.push({level:'warning',title:'Hosted retention scheduler has not run',detail:'Expiry cleanup and scheduled reminders need a recent worker run.'});if(vercelDeployment.state==='failed')alerts.push({level:'critical',title:'Latest production deployment failed',detail:'Check the Vercel deployment details before relying on this release.'});else if(vercelDeployment.state==='unavailable'&&process.env.VERCEL_ACCESS_TOKEN)alerts.push({level:'warning',title:'Vercel deployment check unavailable',detail:'Check the server-side token, project scope and Vercel API access.'});if(activeUploads>=Math.max(1,Math.ceil(UPLOAD_LIMIT*.8)))alerts.push({level:'warning',title:'Photo upload queue is near capacity',detail:activeUploads+' upload requests are active on this instance.'});if(activeVerifications>=Math.max(1,Math.ceil(VERIFY_LIMIT*.75)))alerts.push({level:'warning',title:'Photo verification queue is near capacity',detail:activeVerifications+' verification requests are active on this instance.'});if(ownerInstanceErrors>0)alerts.push({level:ownerInstanceErrors>=5?'critical':'warning',title:'Unhandled API errors observed',detail:ownerInstanceErrors+' unexpected API errors since this instance started.'});if(requests.count>=requests.threshold)alerts.push({level:'warning',title:'High API request volume on this instance',detail:requests.count+' requests in the approximate last minute; threshold is '+requests.threshold+'. This is a traffic signal, not proof of abuse.'});send(c.res,200,{database:c.kvErr?'unavailable':kvStore?'connected':IS_VERCEL?'unavailable':'local',storage:PG_PHOTOS?'postgres':s3Store?'object-store':'local',objectStore:s3Store?'configured':'not configured',firebase:socialConfig?'configured':'not configured',razorpay:rzpClient().configured?'configured':'not configured',paymentMode:!rzpClient().configured?'not-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_live_')?'live-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_test_')?'test-configured':'unknown',hosting:IS_VERCEL?'vercel-runtime':'local-runtime',storageStatus,vercelDeployment,scheduler,indexing,globalErrors,alerts,databaseQueue:kvStore?.diagnostics()||null,catalogWrites:{enabled:!!kvStore&&catalogBatchEnabled,distributedGuestLimits:!!kvStore&&process.env.GUEST_DISTRIBUTED_LIMITS==='1',...catalogMetrics,upload:{...pgUploadMetrics}},instance:{activeUploads,uploadLimit:UPLOAD_LIMIT,activeVerifications,apiErrors:ownerInstanceErrors,requestsLastMinute:requests.count,requestAlertThreshold:requests.threshold,startedAt:ownerInstanceStartedAt},sampleMs:now()-started,at:now()});});
+route('GET','/api/super-admin/health',{adminOnly:1},async c=>{requireOwner(c);const started=now();const hosted=await readRetentionJobStatus('hosted').catch(()=>null),local=await readRetentionJobStatus('local').catch(()=>null),vercelDeployment=await latestVercelDeployment();const view=x=>x?{state:!x.ok?'failed':now()-x.finishedAt>900000?'stale':(x.failed>0||x.stagingCleanup?.failed>0||x.ticketCleanup?.ok===false)?'degraded':'healthy',lastRun:x.finishedAt,deleted:numberSafe(x.deleted),failed:numberSafe(x.failed),pendingEvents:numberSafe(x.pendingEvents),ticketCleanup:x.ticketCleanup||null,stagingCleanup:x.stagingCleanup||null}:{state:'never-run',lastRun:null};const scheduler={hosted:view(hosted),local:view(local)},requests=apiRequestPressure(now()),alerts=[];if(hosted?.ticketCleanup?.ok===false)alerts.push({level:'warning',title:'Guest ticket cleanup failed',detail:'The next retention run will retry expired guest session cleanup.'});const globalErrors=kvStore?await kvStore.serviceErrorTotals(now()).catch(()=>null):null;if(globalErrors?.lastHour>0)alerts.push({level:globalErrors.lastHour>=10?'critical':'warning',title:'Shared API error counter',detail:globalErrors.lastHour+' recorded unexpected errors across shared database instances in the past hour.'});const storageStatus=await storageHealthProbe(c);if(storageStatus.state==='failed')alerts.push({level:'critical',title:'Photo storage unavailable',detail:'A read-only storage health check failed.'});const indexed=indexingSummary(),workerBeat=await readRetentionJobStatus('index-worker').catch(()=>null),indexing={...indexed,worker:{state:workerBeat?(now()-workerBeat.finishedAt<120000?'recent':'stale'):'never-run',lastRun:workerBeat?.finishedAt||null}};if(indexing.failed||((indexing.pending||indexing.retrying)&&indexing.worker.state!=='recent'))alerts.push({level:'warning',title:'Photo indexing needs attention',detail:indexing.failed+' failed jobs; worker '+indexing.worker.state+'.'});if(c.kvErr)alerts.push({level:'critical',title:'Database connection failed',detail:'The protected health request could not refresh shared database state.'});if(scheduler.hosted.state==='failed'||scheduler.hosted.state==='stale'||scheduler.hosted.state==='degraded')alerts.push({level:scheduler.hosted.state==='failed'?'critical':'warning',title:'Hosted retention scheduler '+scheduler.hosted.state,detail:'Check the authorized scheduled job and its latest execution.'});else if(scheduler.hosted.state==='never-run')alerts.push({level:'warning',title:'Hosted retention scheduler has not run',detail:'Expiry cleanup and scheduled reminders need a recent worker run.'});if(vercelDeployment.state==='failed')alerts.push({level:'critical',title:'Latest production deployment failed',detail:'Check the Vercel deployment details before relying on this release.'});else if(vercelDeployment.state==='unavailable'&&process.env.VERCEL_ACCESS_TOKEN)alerts.push({level:'warning',title:'Vercel deployment check unavailable',detail:'Check the server-side token, project scope and Vercel API access.'});if(activeUploads>=Math.max(1,Math.ceil(UPLOAD_LIMIT*.8)))alerts.push({level:'warning',title:'Photo upload queue is near capacity',detail:activeUploads+' upload requests are active on this instance.'});if(activeVerifications>=Math.max(1,Math.ceil(VERIFY_LIMIT*.75)))alerts.push({level:'warning',title:'Photo verification queue is near capacity',detail:activeVerifications+' verification requests are active on this instance.'});if(ownerInstanceErrors>0)alerts.push({level:ownerInstanceErrors>=5?'critical':'warning',title:'Unhandled API errors observed',detail:ownerInstanceErrors+' unexpected API errors since this instance started.'});if(requests.count>=requests.threshold)alerts.push({level:'warning',title:'High API request volume on this instance',detail:requests.count+' requests in the approximate last minute; threshold is '+requests.threshold+'. This is a traffic signal, not proof of abuse.'});send(c.res,200,{database:c.kvErr?'unavailable':kvStore?'connected':IS_VERCEL?'unavailable':'local',storage:PG_PHOTOS?'postgres':s3Store?'object-store':'local',objectStore:s3Store?'configured':'not configured',firebase:socialConfig?'configured':'not configured',razorpay:rzpClient().configured?'configured':'not configured',paymentMode:!rzpClient().configured?'not-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_live_')?'live-configured':String(process.env.RAZORPAY_KEY_ID||'').startsWith('rzp_test_')?'test-configured':'unknown',hosting:IS_VERCEL?'vercel-runtime':'local-runtime',storageStatus,vercelDeployment,scheduler,indexing,globalErrors,alerts,databaseQueue:kvStore?.diagnostics()||null,catalogWrites:{enabled:!!kvStore&&catalogBatchEnabled,distributedGuestLimits:!!kvStore&&process.env.GUEST_DISTRIBUTED_LIMITS==='1',...catalogMetrics,upload:{...pgUploadMetrics}},instance:{activeUploads,uploadLimit:UPLOAD_LIMIT,activeVerifications,apiErrors:ownerInstanceErrors,requestsLastMinute:requests.count,requestAlertThreshold:requests.threshold,startedAt:ownerInstanceStartedAt},sampleMs:now()-started,at:now()});});
 let vercelHealthCache=null;
 async function latestVercelDeployment(){const token=process.env.VERCEL_ACCESS_TOKEN,project=process.env.VERCEL_PROJECT_ID;if(!token||!project)return {state:'not-configured',createdAt:null};if(vercelHealthCache&&now()-vercelHealthCache.at<60000)return vercelHealthCache.value;const url=new URL('https://api.vercel.com/v7/deployments');url.searchParams.set('projectId',project);url.searchParams.set('target','production');url.searchParams.set('limit','5');if(process.env.VERCEL_TEAM_ID)url.searchParams.set('teamId',process.env.VERCEL_TEAM_ID);try{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),3500);let response;try{response=await fetch(url,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:controller.signal});}finally{clearTimeout(timer)}if(!response.ok){const value={state:'unavailable',createdAt:null};vercelHealthCache={at:now(),value};return value;}const body=await response.json(),deployments=(Array.isArray(body.deployments)?body.deployments:[]).filter(x=>x.target==='production');const latest=deployments[0];const status=String(latest?.readyState||latest?.state||'unknown').toUpperCase(),state=status==='READY'?'healthy':['BUILDING','QUEUED','INITIALIZING'].includes(status)?'building':['ERROR','CANCELED'].includes(status)?'failed':'unknown',value={state,createdAt:Number(latest?.createdAt)||null};vercelHealthCache={at:now(),value};return value;}catch{const value={state:'unavailable',createdAt:null};vercelHealthCache={at:now(),value};return value;}}
 function numberSafe(n){return Math.max(0,Number(n)||0);}
@@ -1035,12 +1067,13 @@ route('GET','/api/jobs/retention',{},async c=>{
 route('GET','/api/jobs/retention/status',{},async c=>{
   if(!retentionJobAuthorized(c.req))throw new HE(401,'Unauthorized');
   const hosted=await readRetentionJobStatus('hosted'),local=await readRetentionJobStatus('local');
-  const state=entry=>!entry?'never-run':!entry.ok?'failed':now()-entry.finishedAt>15*60000?'stale':entry.failed>0?'degraded':'healthy';
+  const state=entry=>!entry?'never-run':!entry.ok?'failed':now()-entry.finishedAt>15*60000?'stale':(entry.failed>0||entry.stagingCleanup?.failed>0||entry.ticketCleanup?.ok===false)?'degraded':'healthy';
   send(c.res,200,{ok:true,notificationChannel:process.env.RETENTION_EMAIL_ENABLED==='1'&&process.env.RETENTION_EMAIL_API_KEY&&process.env.RETENTION_EMAIL_FROM?'in-app-and-email':'in-app',hosted:{state:state(hosted),lastRun:hosted},local:{state:state(local),lastRun:local}});
 });
 function studioNotifications(uid,includeDismissed=false){
   const notifications=eventIndex.group(uid).flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null})));for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid&&!t.studioDeletedAt){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last)notifications.push({id:'support_'+t.id+'_'+last.at,eventId:t.id,eventName:'PicCatchy Support',kind:'support',message:'Reply to “'+t.subject+'”: '+last.body,createdAt:last.at,expiresAt:t.updatedAt+3650*86400000,readAt:t.studioReadAt>=last.at?t.studioReadAt:null});}notifications.sort((a,b)=>b.createdAt-a.createdAt);
   notifications.push(...studioAnnouncements(uid));notifications.sort((a,b)=>b.createdAt-a.createdAt); const user=db.users.find(x=>x.id===uid),dismissed=new Set(user?.dismissedNotificationIds||[]);
+ if(quota.enabled(user,getPlanEnt(uid).plan,now()))notifications.push(...(user.usageV3?.notices||[]).filter(n=>n.expiresAt>now()));notifications.sort((a,b)=>b.createdAt-a.createdAt);
  return notifications.filter(n=>includeDismissed||!dismissed.has(n.id));
 }
 route('GET','/api/notifications/retention',{auth:1,adminOnly:1},async c=>{
@@ -1053,6 +1086,7 @@ route('POST','/api/notifications/retention/read',{auth:1,adminOnly:1},async c=>{
  if(b.all!==true&&!ids.size)throw new HE(404,'Notification not found');
  for(const e of eventIndex.group(uid))for(const n of e.retention?.notices||[])if(ids.has(n.id)&&!n.readAt)n.readAt=now();
  for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last&&ids.has('support_'+t.id+'_'+last.at)&&!(t.studioReadAt>=last.at))t.studioReadAt=now();}
+ if(u){for(const n of u.usageV3?.notices||[])if(ids.has(n.id)&&!n.readAt)n.readAt=now();}
  if(u){const active=new Set((db.ownerControl?.announcements||[]).filter(n=>n.expiresAt>now()).map(n=>n.id));u.ownerAnnouncementRead=Object.fromEntries(Object.entries(u.ownerAnnouncementRead||{}).filter(([id])=>active.has(id)));for(const n of visible)if(n.kind==='announcement'&&ids.has(n.id)&&!n.readAt)u.ownerAnnouncementRead[n.id]=now();}
  },{durable:true});send(c.res,200,{ok:true});
 });
@@ -1321,6 +1355,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
           throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active events. End an existing event before creating another.`, ent.plan==='free'?'pro':'studio', ent.plan);
         }
       }
+      const at=now();checkQuota(c.s.uid,ent.plan,at,{events:1});
       const ev = {
         id: uniqueId(db.events,'e_',5),
         ownerId: c.s.uid || '',
@@ -1339,8 +1374,8 @@ for (const p of ['/api/events', '/api/admin/events']) {
         stats: { searches: 0, matches: 0, single: 0, zip: 0 },
         feedback: []
       };
-      return ()=>{getProofing(ev);db.events.unshift(ev);return ev;};
-    });
+      return ()=>{useQuota(c.s.uid,ent.plan,at,{events:1});getProofing(ev);db.events.unshift(ev);return ev;};
+    },{durable:true});
     send(c.res, 201, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
@@ -1613,6 +1648,14 @@ route('POST','/api/staff/:id/accept',{auth:1,adminOnly:1},async c=>{
 route('DELETE','/api/staff/:id',{auth:1,adminOnly:1},async c=>{
  await mutateDb(()=>{const g=staffGrants().find(x=>x.id===c.p.id&&(x.ownerId===c.s.uid||x.memberId===c.s.uid));if(!g)throw new HE(404,'Assignment unavailable');db.staffGrants=staffGrants().filter(x=>x.id!==g.id);},{durable:true});send(c.res,200,{ok:true});
 });
+
+route('GET','/api/events/:id/upload-quota',{auth:'u',adminOnly:1},c=>{
+ const ev=getEv(c.p.id),owner=authorizeEventUpload(c,ev);assertUploadOpen(ev);
+ const size=Number(c.q.get('bytes'));if(!Number.isSafeInteger(size)||size<=0||size>25000000)throw new HE(400,'Invalid photo size');
+ const ent=getPlanEnt(owner),q=quota.view(getUser(owner),ent.plan,now());
+ send(c.res,200,{allowed:!q.enabled||(q.available.photos>=1&&(q.available.bytes===null||q.available.bytes>=size)),renewsAt:q.renewsAt||null});
+});
+
 route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
@@ -1637,9 +1680,22 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
   if(!/^[a-f0-9]{64}$/.test(hash)||!Number.isSafeInteger(size))throw new HE(400,'SHA-256 hash and integer size required for direct upload');
   assertUploadOpen(e);
   const expires=e.retention?.expiresAt?Math.floor((e.retention.expiresAt-now())/1000):300;if(expires<1)throw new HE(410,'Event photo retention has expired');
-  authorizeEventUpload(c,e);const staffGrantId=c.s.uid!==uploadOwner?activeStaffGrant(e,c.s.uid,'uploader')?.id:null;
-  const uploadUrl = s3Store.presignPut('upload_'+photoId, { expires: Math.min(300,expires) });
-  const uploadTicket=signTok({scope:'photo_upload',stage:true,id:photoId,eid:e.id,uid:c.s.uid||'',ownerId:uploadOwner,staffGrantId,hash,size,mime:mime||'image/jpeg',exp:now()+10*60e3});
+  const prepared=await mutateDb(()=>{
+    const ev=getEv(c.p.id),owner=authorizeEventUpload(c,ev),tier=getPlanEnt(owner);assertUploadOpen(ev);
+    if(size>tier.features.maxUploadBytes||!tier.features.r2FullRes)throw new HE(403,'Upload plan changed');
+    const at=now(),expiry=at+10*60e3,records=stageRecords(),owned=Object.values(records).filter(r=>r.owner===owner);
+    if(records[photoId]||getPh(photoId))throw new HE(503,'Retry photo upload');
+    if(owned.filter(r=>!r.completed&&r.ticketExpiry>at).length>=128||owned.length>=20000)throw new HE(429,'Too many pending cloud transfers; wait for cleanup and retry');
+    const ttl=Math.min(300,ev.retention?.expiresAt?Math.floor((ev.retention.expiresAt-at)/1000):300);
+    if(ttl<1)throw new HE(410,'Event photo retention has expired');
+    quotaCall(()=>quota.reserve(getUser(owner),tier.plan,at,photoId,{photos:1,bytes:size},expiry));
+    records[photoId]={id:photoId,owner,eid:ev.id,namespace:s3Store.namespace,ticketExpiry:expiry,cleanupAfter:expiry+120000,completed:false};
+    const staffGrantId=c.s.uid!==owner?activeStaffGrant(ev,c.s.uid,'uploader')?.id:null;
+    const uploadUrl=s3Store.presignPut('upload_'+photoId,{expires:ttl,contentLength:quota.enabled(getUser(owner),tier.plan,at)?size:undefined});
+    const uploadTicket=signTok({scope:'photo_upload',stage:true,id:photoId,eid:ev.id,uid:c.s.uid||'',ownerId:owner,staffGrantId,hash,size,mime:mime||'image/jpeg',exp:expiry});
+    return {uploadUrl,uploadTicket};
+  },{durable:true});
+  const {uploadUrl,uploadTicket}=prepared;
   send(c.res, 200, { direct: true, photoId, uploadUrl, uploadTicket });
 });
 route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, async c => {
@@ -1674,20 +1730,25 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
     if (!e) throw new HE(404, 'no such event');
     const owner=authorizeEventUpload(c,e);
     if(c.s.uid!==owner&&ticket.staffGrantId!==activeStaffGrant(e,c.s.uid,'uploader')?.id)throw new HE(403,'Staff upload authorization changed. Restart the transfer.');
+    if(ticket.exp<now())throw new HE(403,'Upload receipt expired; start again');
+    const tracked=db.stagedUploads?.[id];if(tracked&&(!stageMatches(tracked)||tracked.owner!==owner||tracked.eid!==e.id))throw new HE(403,'Upload storage changed; start again');
     const ent = getPlanEnt(owner);
     /* R2/S3 full-res storage is available only to Pro and Studio plans */
     if (!ent.features.r2FullRes) throw planErr('Cloudflare R2 / S3 full-res storage requires the Pro or Studio plan.', 'pro', ent.plan);
     if (!s3Store) throw new HE(503,'Shared photo storage is not configured');
     const dup = eventPhotosFor(e.id).find(p => p.hash === hash);
-    if (dup) return { dup };
+    if (dup) {if(tracked)tracked.completed=true;const r=getUser(owner)?.usageV3?.reservations;if(r)delete r[id];return { dup };}
     if (ent.features.maxPhotosPerEvent !== null && eventPhotosFor(e.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached. Upgrade your plan for more.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
     assertUploadOpen(e);
+    const at=now();checkQuota(owner,ent.plan,at,{photos:1,bytes:size},id);
     try{await s3Store.copyVerified(stage,id,obj.etag)}catch(e){throw new HE(503,'Verified upload changed or could not be finalized; retry shortly.');}
     if(retention.expired(e,now())){await s3Store.del(id);throw new HE(410,'Event photo retention has expired');}
     startRetention(e,ent);
     const p = { id, eid: e.id, ownerId:e.ownerId, storage:'s3', name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), fn: fnOf(e, b.fn), created: now() };
+    useQuota(owner,ent.plan,at,{photos:1,bytes:size},id);
+    if(tracked)tracked.completed=true;
     db.photos.push(p);
     recordCameraReceipt(c, p);
     return { p, e };
@@ -1750,13 +1811,14 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
     const dup=eventPhotosFor(evNow.id).find(p=>p.hash===hash);
     if(!dup&&ent.features.maxPhotosPerEvent!==null&&eventPhotosFor(evNow.id).length>=ent.features.maxPhotosPerEvent)throw planErr('Photo limit ('+ent.features.maxPhotosPerEvent+' per event on '+ent.spec.name+') reached.',ent.plan==='free'?'pro':'studio',ent.plan);
     if(!dup&&getPh(id))throw new HE(503,'Photo identifier conflict; retry');
+    const at=now();if(!dup)checkQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});
     return async()=>{
       if(dup){let repaired;try{repaired=await repairDuplicatePg(dup,buf);}catch(e){if(e instanceof HE&&e.c===413)return {ok:false,error:e};throw e;}recordCameraReceipt(c,dup,c.req.headers['x-source']);return {ok:true,value:structuredClone(repaired?{p:dup,e:evNow}:{dup})};}
       try{await putPgPhoto(id,buf);}catch(e){if(e instanceof HE&&e.c===413)return {ok:false,error:e};throw e;}
       if(retention.expired(evNow,now())){await removePhotoFiles({id,storage});return {ok:false,error:new HE(410,'Event photo retention has expired')};}
       startRetention(evNow,ent);
       const p={id,eid:evNow.id,ownerId:evNow.ownerId,storage,name:clean(nm,120)||'photo',hash,size:buf.length,mime:mt,priv:false,blocked:false,faces:null,t:false,w:false,src:clean(c.req.headers['x-source'],24),fn:fnOf(evNow,fnHdr),created:now()};
-      db.photos.push(p);recordCameraReceipt(c,p);return {ok:true,value:structuredClone({p,e:evNow})};
+      useQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});db.photos.push(p);recordCameraReceipt(c,p);return {ok:true,value:structuredClone({p,e:evNow})};
     };
   }) : await mutateDb(async () => {
     assertUploadSession(c);const evNow = getEv(c.p.id);
@@ -1769,12 +1831,15 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
     if (ent.features.maxPhotosPerEvent !== null && eventPhotosFor(evNow.id).length >= ent.features.maxPhotosPerEvent) {
       throw planErr(`Photo limit (${ent.features.maxPhotosPerEvent} per event on ${ent.spec.name}) reached.`, ent.plan === 'free' ? 'pro' : 'studio', ent.plan);
     }
+    if(buf.length>ent.effectiveMaxUploadBytes)throw new HE(413,'Photo exceeds current plan upload limit');
+    const at=now();checkQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});
     if(storage==='postgres') await putPgPhoto(id,buf);
     else if(storage==='s3')await s3Store.put(id,buf);
     else await fs.promises.writeFile(path.join(PH,id),buf);
     if(retention.expired(evNow,now())){await removePhotoFiles({id,storage});throw new HE(410,'Event photo retention has expired');}
     startRetention(evNow,ent);
     const p = { id, eid: evNow.id, ownerId:evNow.ownerId, storage, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), fn: fnOf(evNow, fnHdr), created: now() };
+    useQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});
     db.photos.push(p);
     recordCameraReceipt(c, p);
     return { p, e: evNow };
@@ -2351,6 +2416,9 @@ route('GET', '/api/billing/status', {}, c => {
     effectiveMaxUploadBytes: ent.effectiveMaxUploadBytes,
     billing: isAdmin ? ent.subscription : { plan: ent.plan, cycle: ent.subscription.cycle, status: ent.subscription.status, currentEnd: ent.subscription.currentEnd, cancelAtCycleEnd: ent.subscription.cancelAtCycleEnd },
     plans: billing.PLANS,
+    quota: isAdmin ? quota.view(getUser(uid),ent.plan,now()) : {enabled:false},
+    addOns: isAdmin&&addonEnabled(uid)?Object.values(quota.PACKS).filter(p=>p.tier===ent.plan):[],
+    addOnOrders: isAdmin?Object.values(addonOrders(getUser(uid))).map(o=>({pack:o.pack,state:o.state,createdAt:o.createdAt,paidAt:o.paidAt,refundedPaise:o.refundedPaise||0})):[],
     usage: {
       activeEvents: myEvents.filter(x => x.status !== 'Ended' && !retention.expired(x,now())).length,
       totalEvents: myEvents.length,
@@ -2360,6 +2428,74 @@ route('GET', '/api/billing/status', {}, c => {
   });
 });
 
+
+
+function addonOrders(user){return user?.usageV3?.orders||{};}
+function addonEnabled(uid){const user=getUser(uid),tier=getPlanEnt(uid).plan;return process.env.QUOTA_V3_ADDONS_ENABLED==='1'&&tier!=='free'&&quota.enabled(user,tier,now())&&rzpClient().configured&&!!process.env.RAZORPAY_WEBHOOK_SECRET&&process.env.RAZORPAY_WEBHOOK_SECRET!==process.env.RAZORPAY_KEY_SECRET;}
+function validateAddonPayment(order,pay,allowRefund=false){
+ if(!order||!pay||pay.order_id!==order.orderId||!/^pay_[A-Za-z0-9]+$/.test(pay.id||'')||!(pay.status==='captured'||allowRefund&&pay.status==='refunded')||pay.currency!=='INR'||pay.amount!==order.amount)throw new HE(409,'Add-on payment not confirmed');
+ if(order.paymentId&&order.paymentId!==pay.id)throw new HE(409,'Payment mismatch; contact support');
+ const pack=quota.PACKS[order.pack];if(!pack||pack.amount!==order.amount)throw new HE(409,'Add-on price needs review');
+ return pack;
+}
+function noteAddonRefundTotal(user,order,pay){
+ const observed=Number(pay.amount_refunded||0);
+ if(!Number.isSafeInteger(observed)||observed<0||observed>order.amount)throw new HE(409,'Invalid refunded amount');
+ order.observedRefundedPaise=Math.max(order.observedRefundedPaise||0,observed);
+ const credit=user.usageV3?.credits?.find(c=>c.id===order.orderId);
+ if(credit)credit.suspended=order.observedRefundedPaise>(order.refundedPaise||0);
+}
+function addonPayment(user,order,pay,at,allowRefund=false){
+ const pack=validateAddonPayment(order,pay,allowRefund||!!order?.paymentId);
+ if(order.paymentId){noteAddonRefundTotal(user,order,pay);return false;}
+ if(!allowRefund&&Number(pay.amount_refunded||0)>0)throw new HE(409,'Payment has a refund awaiting reconciliation. Do not pay again.');
+ const captured=Number(pay.created_at)*1000;quota.grant(user,pack,order.orderId,at,Number.isFinite(captured)&&captured>order.createdAt-300000&&captured<=at?captured:at);
+ order.state='paid';order.paymentId=pay.id;order.paidAt=at;noteAddonRefundTotal(user,order,pay);const ledger=ownerControl.state(db);if(!ledger.payments[pay.id])ledger.payments[pay.id]={at:Number.isFinite(captured)&&captured>0&&captured<=at?captured:at,amountPaise:pay.amount,cycle:'one-time',plan:pack.tier,kind:'addon',pack:pack.id};ledger.ledgerStartedAt ||= at;return true;
+}
+function addonRefund(user,order,refund,pay,at){
+ const pack=validateAddonPayment(order,pay,true);
+ if(refund?.status!=='processed'||refund.currency!=='INR'||refund.payment_id!==pay.id||!/^rfnd_[A-Za-z0-9]+$/.test(refund.id||'')||!Number.isSafeInteger(refund.amount)||refund.amount<=0)throw new HE(409,'Invalid processed add-on refund');
+ const existing=order.refunds||{},previous=existing[refund.id];
+ if(previous){if(previous.amount!==refund.amount)throw new HE(409,'Refund amount changed; contact support');return false;}
+ const total=Object.values(existing).reduce((sum,r)=>sum+r.amount,0)+refund.amount;
+ if(total>order.amount)throw new HE(409,'Refund exceeds paid amount');
+ // A refund can arrive before the capture callback. Register the charge then
+ // reduce credits in the same durable mutation; never grant a second time.
+ addonPayment(user,order,pay,at,true);
+ quota.applyRefund(user,pack,order.orderId,total);
+ order.refunds ||= {};order.refunds[refund.id]={amount:refund.amount,at};order.refundedPaise=total;order.state=total===order.amount?'refunded':'partially_refunded';noteAddonRefundTotal(user,order,pay);
+ const ledger=ownerControl.state(db),row=ledger.payments[pay.id];if(row){row.refundedPaise=total;row.refunds=structuredClone(order.refunds);}
+ return true;
+}
+route('POST','/api/billing/addons/order',{auth:1,adminOnly:1},async c=>{
+ const uid=c.s.uid,b=await jbody(c.req,4000),pack=quota.PACKS[b.pack];if(!addonEnabled(uid)||!pack||pack.tier!==getPlanEnt(uid).plan)throw new HE(403,'Add-on not available for this plan');
+ const rzp=rzpClient(),entry=await mutateDb(()=>{
+  if(!addonEnabled(uid)||pack.tier!==getPlanEnt(uid).plan)throw new HE(403,'Add-on not available for this plan');
+  const {q}=quota.state(getUser(uid),now());
+  const pending=Object.values(q.orders).find(o=>['creating','review','created'].includes(o.state));
+  if(pending){if(pending.pack===pack.id&&pending.state==='created'&&pending.keyId===rzp.keyId)return {...pending,reuse:true};throw new HE(409,'Earlier add-on checkout needs confirmation. Contact support before paying again.');}
+  const receipt='pcadd_'+rid(12),o={receipt,pack:pack.id,amount:pack.amount,state:'creating',createdAt:now(),keyId:rzp.keyId};q.orders[receipt]=o;return {...o};
+ },{durable:true});
+ if(entry.reuse){
+  let remote;try{remote=await rzp.request("GET","/orders/"+entry.orderId);}catch(e){throw new HE(502,"Checkout status unavailable. Do not pay again.");}
+  if(remote.id!==entry.orderId||remote.amount!==entry.amount||remote.currency!=="INR")throw new HE(409,"Checkout needs review.");
+  if(remote.status==="paid"){let list;try{list=await rzp.request("GET","/orders/"+entry.orderId+"/payments");}catch(e){throw new HE(502,"Payment confirmation pending. Do not pay again.");}const pay=(list.items||[]).find(p=>p.status==="captured");await mutateDb(()=>addonPayment(getUser(uid),addonOrders(getUser(uid))[entry.receipt],pay,now()),{durable:true});return send(c.res,200,{recovered:true});}
+  if(remote.status!=="created"&&remote.status!=="attempted")throw new HE(409,"Checkout needs review.");
+ }else{
+  let remote;try{remote=await rzp.request('POST','/orders',{amount:entry.amount,currency:'INR',receipt:entry.receipt,partial_payment:false,notes:{pack:pack.id}});if(!/^order_[A-Za-z0-9]+$/.test(remote.id||'')||remote.amount!==entry.amount||remote.currency!=='INR'||remote.receipt!==entry.receipt)throw Error('Invalid order');}
+  catch(e){await mutateDb(()=>{const o=addonOrders(getUser(uid))[entry.receipt];if(o&&o.state==='creating')o.state='review';},{durable:true});throw new HE(502,'Add-on checkout needs confirmation. Contact support before paying again.');}
+  await mutateDb(()=>{const o=addonOrders(getUser(uid))[entry.receipt];if(!o||o.state!=='creating')throw new HE(409,'Checkout changed');o.state='created';o.orderId=remote.id;},{durable:true});entry.orderId=remote.id;
+ }
+ send(c.res,200,{orderId:entry.orderId,keyId:rzp.keyId,amount:entry.amount,currency:'INR',name:pack.name});
+});
+route('POST','/api/billing/addons/verify',{auth:1,adminOnly:1},async c=>{
+ const b=await jbody(c.req,5000),uid=c.s.uid,rzp=rzpClient(),order=Object.values(addonOrders(getUser(uid))).find(o=>o.orderId===b.razorpay_order_id);
+ if(!order||order.keyId!==rzp.keyId||!/^pay_[A-Za-z0-9]+$/.test(b.razorpay_payment_id||'')||!billing.verifyWebhookSignature({rawBody:Buffer.from(order.orderId+'|'+b.razorpay_payment_id),signature:b.razorpay_signature,webhookSecret:process.env.RAZORPAY_KEY_SECRET}))throw new HE(403,'Invalid add-on payment signature');
+ let pay,remote;try{[pay,remote]=await Promise.all([rzp.request('GET','/payments/'+b.razorpay_payment_id),rzp.request('GET','/orders/'+order.orderId)]);}catch(e){throw new HE(502,'Payment verification pending. Do not pay again.');}
+ if(pay.id!==b.razorpay_payment_id||remote.id!==order.orderId||remote.status!=='paid'||remote.amount!==order.amount||remote.currency!=='INR')throw new HE(409,'Payment not yet confirmed. Do not pay again.');
+ await mutateDb(()=>addonPayment(getUser(uid),addonOrders(getUser(uid))[order.receipt],pay,now()),{durable:true});
+ send(c.res,200,{ok:true,state:addonOrders(getUser(uid))[order.receipt].state});
+});
 
 function growthCall(fn){try{return fn()}catch(e){if(e.status)throw new HE(e.status,e.message);throw e}}
 function studioGrowth(uid){const u=getUser(uid);if(!u)throw new HE(404,'Studio not found');const ev=eventIndex.group(uid);return {referralCode:u.referralCode,referrals:growth.referrals(db,uid,now()),dismissed:!!u.onboardingDismissed,steps:[{id:'profile',done:!!u.onboardingProfile},{id:'event',done:ev.length>0},{id:'photos',done:ev.some(e=>eventPhotosFor(e.id).length>0)},{id:'live',done:ev.some(e=>String(e.status).toLowerCase()==='live')}]};}
@@ -2478,12 +2614,12 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
    const p=retry.p,requestedCoupon=b.couponCode?growth.codeOf(b.couponCode):'';
    if(p.tier!==tier||p.cycle!==cycle||(p.coupon?.code||'')!==requestedCoupon)throw new HE(409,'An unpaid checkout already exists. Reopen the same plan, billing cycle and coupon, or contact support before changing it.');
    if(p.coupon){if(Number(b.couponAmountPaise)!==p.coupon.amountPaise)throw new HE(409,'Coupon price changed. Apply the coupon again.');}
-   const spec=billing.PLANS[tier];await releaseCheckout(uid,attempt);return send(c.res,200,{ok:true,keyId:rzp.keyId,subscriptionId:retry.id,planId:p.razorpayPlanId,plan:tier,planName:spec.name,cycle,amountPaise:p.coupon?.amountPaise??(cycle==='annual'?spec.annualPaise:spec.monthlyPaise),currency:spec.currency,shortUrl:retry.remote.short_url||'',prefill:{name:p.name,email:p.email},...(p.coupon?{couponCode:p.coupon.code}:{})});
+   const spec=billing.PLANS[tier];const oldPlan=await rzp.fetchPlan(p.razorpayPlanId);if(!validCheckoutPlan(oldPlan,tier,cycle,p.coupon?.amountPaise??(cycle==="annual"?spec.annualPaise:spec.monthlyPaise)))throw new HE(409,"An earlier checkout has a different price. Contact support before paying again.");await releaseCheckout(uid,attempt);return send(c.res,200,{ok:true,keyId:rzp.keyId,subscriptionId:retry.id,planId:p.razorpayPlanId,plan:tier,planName:spec.name,cycle,amountPaise:p.coupon?.amountPaise??(cycle==='annual'?spec.annualPaise:spec.monthlyPaise),currency:spec.currency,shortUrl:retry.remote.short_url||'',prefill:{name:p.name,email:p.email},...(p.coupon?{couponCode:p.coupon.code}:{})});
   }
   if(attempts.length>=25)throw new HE(409,'Too many unresolved checkouts. Contact support before paying again.');
   if(b.couponCode)return await subscribeCoupon(c,b,rzp,tier,cycle,name,email,attempt);
   const envPlanKey = `RAZORPAY_PLAN_${tier.toUpperCase()}_${cycle.toUpperCase()}`;
-  const planCacheKey = `${tier}_${cycle}`;
+  const planCacheKey = tier==="studio"&&cycle==="monthly"?"studio_monthly_349900":`${tier}_${cycle}`;
   const bill = billing.ensureBillingState(db);
   const spec = billing.PLANS[tier];
   const amountPaise = cycle === 'annual' ? spec.annualPaise : spec.monthlyPaise;
@@ -2675,7 +2811,8 @@ route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
 route('POST', '/api/billing/webhook/?', {}, async c => {
   const rawBuf = await body(c.req, 256e3);
   const sig = String(c.req.headers['x-razorpay-signature'] || '');
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET || '';
+  const secret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+  if (!secret) throw new HE(503, 'Webhook secret not configured');
   if (!billing.verifyWebhookSignature({ rawBody: rawBuf, signature: sig, webhookSecret: secret })) {
     throw new HE(401, 'invalid webhook signature');
   }
@@ -2709,6 +2846,13 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
       billing.recordBillingHistory(st,{event:evt||'webhook',plan:st.plan,cycle:st.cycle,subscriptionId:sub.id,paymentId:pay?.id||'',status:st.status});
       ownerControl.recordCharge(db,{evt,pay,sub,owner,at:now()});
     },{durable:true});
+  } else if(evt==='refund.processed'){
+    const refund=payload.payload?.refund?.entity;
+    // Razorpay normally includes payment. If omitted, fetch it before matching.
+    let refundPay=pay;if(!refundPay){if(!/^pay_[A-Za-z0-9]+$/.test(refund?.payment_id||''))throw new HE(400,'Invalid refund payment');try{refundPay=await rzpClient().request('GET','/payments/'+refund.payment_id);}catch(e){throw new HE(502,'Refund confirmation pending');}}
+    if(refundPay?.order_id)await mutateDb(()=>{for(const user of db.users||[]){const o=Object.values(addonOrders(user)).find(o=>o.orderId===refundPay.order_id);if(o){addonRefund(user,o,refund,refundPay,now());break;}}},{durable:true});
+  } else if(evt==='payment.captured'&&pay?.order_id){
+    await mutateDb(()=>{for(const user of db.users||[]){const o=Object.values(addonOrders(user)).find(o=>o.orderId===pay.order_id);if(o){addonPayment(user,o,pay,now());break;}}},{durable:true});
   } else if(evt==='payment.failed'&&pay?.subscription_id){
     await mutateDb(()=>{
       const owner=(db.users||[]).find(u=>{const st=billing.ensureBillingState(u);return st.subscriptionId===pay.subscription_id||!!st.pending[pay.subscription_id]});

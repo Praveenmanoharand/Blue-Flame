@@ -1,7 +1,7 @@
 # PicCatchy event photo retention (V2)
 
 ## Policy
-- Free: **6 hours**. Pro: **12 hours**. Studio: **24 hours**.
+- Free: **6 hours**. Pro: **18 hours**. Studio: **24 hours**.
 - The duration is fixed by plan (6/12/24 hours); the persisted days field retains backward compatibility (0.25, 0.5, 1). The clock starts at the first accepted original upload, not event creation or the event date. All timestamps are UTC milliseconds.
 - The owner may apply the current plan to a draft or extend an ongoing event after an upgrade. Existing started events retain their original deadlines. Extensions are anchored to the original start, not the extension date. Active periods cannot be shortened; manual deletion remains available. Subscription expiry does not confiscate a previously approved period; a pending event is capped to the effective plan at its first accepted upload.
 - Before expiry: in-app warnings (no email required) at the 3-hour and 1-hour thresholds (legacy multi-day events keep their longer warning thresholds). If the scheduler was unavailable, the next run issues the current most urgent warning, not obsolete ones. A new deadline supersedes old notices. The expiry and successful purge are also notified. Dashboard notifications are owner-scoped.

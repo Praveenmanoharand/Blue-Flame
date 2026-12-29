@@ -3,6 +3,9 @@
 const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-')), PORT = 18080, B = `http://localhost:${PORT}`;
 const offline = process.argv.includes('--offline');
+// Test processes must never inherit a real provider, catalog, scheduler or quota configuration.
+for(const k of Object.keys(process.env))if(/^(?:DATABASE_URL$|VERCEL|APP_MODE$|S3_|AWS_|RAZORPAY_|PHOTO_STORAGE$|RETENTION_|CRON_SECRET$|QUOTA_V3_|FIREBASE_|SUPER_ADMIN_|PUBLIC_GUEST_URL$|PUBLIC_SITE_URL$|ROOT_IS_GUEST$|ADMIN_KEY$|CONTACT_|COOKIE_SECURE$|TRUST_PROXY$)/.test(k))delete process.env[k];
+process.env.PHOTO_STORAGE='local';
 let handler;
 const onlineFetch=global.fetch;
 const fetch=(...a)=>offline?require('./offline-transport').createTransport(handler)(...a):onlineFetch(...a);
@@ -79,19 +82,19 @@ const vec = (base, noise = 0) => Array.from({ length: 128 }, (_, i) => Math.sin(
     const r = await fetch(`${B}/api/e/${tok}/zip`, { method: 'POST', headers: H({ 'Content-Type': 'application/json' }), body: JSON.stringify({ k, ids: [p1.id] }) });
     assert.equal(r.status, 200); const buf = Buffer.from(await r.arrayBuffer()); fs.writeFileSync(path.join(DATA, 't.zip'), buf);
     assert.equal(buf.readUInt32LE(0), 0x04034b50);
-    const py = process.platform === 'win32' ? 'python' : 'python3';
-    const out = require('child_process').spawnSync(py, ['-c', `import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;n=z.namelist();assert len(n)==1,n;print(len(z.read(n[0])),n[0])`, path.join(DATA, 't.zip')]);
-    if (out.status === 0) {
-      assert.equal(+String(out.stdout).split(' ')[0], jpeg('A').length);
-    } else {
-      const fnLen = buf.readUInt16LE(26);
-      const fn = buf.toString('utf8', 30, 30 + fnLen);
-      assert.ok(fn.includes('IMG 0001') || fn.includes('001_'));
-      const dataOffset = 30 + fnLen;
-      const fileData = buf.subarray(dataOffset, dataOffset + jpeg('A').length);
-      assert.equal(fileData.length, jpeg('A').length);
-    }
-  });
+    const end = buf.length - 22; assert.equal(buf.readUInt32LE(end), 0x06054b50);
+    assert.equal(buf.readUInt16LE(end + 8), 1); assert.equal(buf.readUInt16LE(end + 10), 1); assert.equal(buf.readUInt16LE(end + 20), 0);
+    const central = buf.readUInt32LE(end + 16); assert.equal(buf.readUInt32LE(end + 12), end - central); assert.equal(buf.readUInt32LE(central), 0x02014b50);
+    const fnLen = buf.readUInt16LE(26), extraLen = buf.readUInt16LE(28), expected = jpeg('A');
+    const name = buf.toString('utf8', 30, 30 + fnLen); assert.ok(name.includes('IMG_0001') || name.includes('001_'));
+    assert.equal(buf.readUInt16LE(8), 0); assert.equal(buf.readUInt16LE(central + 10), 0); assert.equal(buf.readUInt32LE(central + 42), 0);
+    assert.equal(buf.readUInt32LE(central + 20), expected.length); assert.equal(buf.readUInt32LE(central + 24), expected.length);
+    const cnLen = buf.readUInt16LE(central + 28); assert.equal(buf.toString('utf8', central + 46, central + 46 + cnLen), name);
+    assert.equal(central + 46 + cnLen + buf.readUInt16LE(central + 30) + buf.readUInt16LE(central + 32), end);
+    assert.deepEqual(buf.subarray(30 + fnLen + extraLen, 30 + fnLen + extraLen + expected.length), expected);
+    let crc = 0xffffffff; for (const b of expected) { crc ^= b; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (-(crc & 1) & 0xedb88320); }
+    assert.equal(buf.readUInt32LE(central + 16), (crc ^ 0xffffffff) >>> 0);
+    });
   await ok('private photos are excluded from matching', async () => {
     await J('PATCH', `/api/photos/${p1.id}`, { priv: true }); assert.equal((await guest('POST', `/api/e/${tok}/match`, { d: vec(1) })).j.photos.length, 0);
     await J('PATCH', `/api/photos/${p1.id}`, { priv: false }); assert.equal((await guest('POST', `/api/e/${tok}/match`, { d: vec(1) })).j.photos.length, 1);

@@ -112,7 +112,8 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
   if (ev.status !== 'Live') log('Note: the event is not Live yet. Photos upload fine; set it Live in the admin before guests scan.');
 
   const seen = new Map(), queue = []; let active = 0, up = 0, dup = 0, fail = 0;
-  let foldersWereAvailable=true, serverOnline=true;
+  let foldersWereAvailable=true, serverOnline=true,quotaPausedBytes=0;
+  function pauseQuota(bytes){if(!quotaPausedBytes)log("Monthly allowance reached. Upload queue paused; originals retained. Automatically checks for available allowance.");quotaPausedBytes=Math.max(quotaPausedBytes,bytes);}
   function retryPending(){for(const s of seen.values())if(!s.queued)s.retryAt=0;}
   function markNetwork(ok){if(serverOnline===ok)return;serverOnline=ok;if(ok){retryPending();log('Connection restored - resuming pending uploads.');}else log('Connection unavailable - reconnecting automatically; originals retained.');}
   function closeEvent(){log('Event ended or unavailable; automatic upload stopped. Originals retained.');stop(3); }
@@ -167,14 +168,15 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
         if(eventClosed({status:r.status,code:errorBody?.code})){closeEvent();return;}
         const duplicate=r.status===409&&errorBody?.error==='duplicate';
         if (r.status === 201 || duplicate) { markNetwork(true); r.status === 201 ? up++ : dup++; state.done[key] = 1; if(r.status===201)await receipt(name,(await r.json().catch(()=>null))?.photo?.id,buf); log(`${r.status === 201 ? 'Uploaded' : 'Duplicate'}  ${name}  [${label}]  (${(buf.length / 1e6).toFixed(1)} MB)`); return; }
+        if(errorBody?.code==='MONTHLY_QUOTA_REACHED'){pauseQuota(buf.length);return;}
         if(r.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(2);return;}
         if ([400, 403, 404, 413, 415].includes(r.status)) { fail++; log(`Rejected ${name}: HTTP ${r.status}; original retained, will retry`); return; }
         throw Object.assign(new Error('HTTP '+r.status),{status:r.status,retryAfter:Number(r.headers.get('retry-after'))||0});
-      } catch (e) { if(eventClosed(e)){closeEvent();return;} if(e.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(2);return;} if ([403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } if(!e.status||e.status>=500||e.status===429)markNetwork(false); const wait = Math.min(60, Math.max(2 ** n, e.retryAfter||0)) + Math.random()*0.25; log(`Upload problem for ${name} (${e.message}). Retrying in ${wait.toFixed(1)}s`); await sleep(wait * 1000); }
+      } catch (e) { if(eventClosed(e)){closeEvent();return;} if(e.code==='MONTHLY_QUOTA_REACHED'){pauseQuota(buf.length);return;} if(e.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(2);return;} if ([403,404,413,415].includes(e.status)) { log(`Upload blocked for ${name}: ${e.message}; original retained`); return; } if(!e.status||e.status>=500||e.status===429)markNetwork(false); const wait = Math.min(60, Math.max(2 ** n, e.retryAfter||0)) + Math.random()*0.25; log(`Upload problem for ${name} (${e.message}). Retrying in ${wait.toFixed(1)}s`); await sleep(wait * 1000); }
     }
     fail++; log(`Gave up on ${name}`);
   }
-  const pump = () => { while (active < CONC && queue.length) { const j = queue.shift(); active++; send(j).catch(e=>log('File error: '+e.message)).finally(() => { const st=seen.get(j.fp); if(st && st.key===j.key){st.queued=false;st.retryAt=Date.now()+15000;} active--; saveState(); pump(); }); } };
+  const pump = () => { while (!quotaPausedBytes && active < CONC && queue.length) { const j = queue.shift(); active++; send(j).catch(e=>log('File error: '+e.message)).finally(() => { const st=seen.get(j.fp); if(st && st.key===j.key){st.queued=false;st.retryAt=Date.now()+15000;} active--; saveState(); pump(); }); } };
   if (!state.initialized && !opt.backfill) Object.assign(state.baseline,startupBaseline);
   state.initialized=true; if(saveState()){try{fs.unlinkSync(startupFile)}catch{}}
   log('Delivery quality: '+QUALITY+'; originals are never modified.');
@@ -185,6 +187,7 @@ const saveState = () => { try { fs.writeFileSync(STATE+'.tmp', JSON.stringify(st
     try{const foldersOk=folders.every(folderAvailable);
       await api('POST','/api/ingest/heartbeat',{eventId:ev.id,foldersOk,queued:Math.min(10000,queue.length+active)},8000);
       markNetwork(true);
+      if(quotaPausedBytes){const requested=quotaPausedBytes;const q=await api('GET','/api/events/'+encodeURIComponent(ev.id)+'/upload-quota?bytes='+requested,undefined,8000);if(q.allowed===true&&quotaPausedBytes===requested){quotaPausedBytes=0;retryPending();log('Monthly allowance available - resuming queued uploads.');pump();}}
       const current=await api('GET','/api/health',undefined,8000);if(current.dbOk!==false)health=current;else markNetwork(false);
     }catch(e){if(eventClosed(e)){closeEvent();return;}if(e.status===401){log('Uploader token revoked or unauthorized; stopping. Originals retained.');stop(2);return;}if(![404,405].includes(e.status)){markNetwork(false);log('Uploader status unavailable: '+e.message);}}finally{heartbeatBusy=false;}
   }

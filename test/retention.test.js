@@ -17,12 +17,12 @@ async function req(method,url,b,expected=200,auth=true){
 const j=async(...args)=>(await req(...args)).json();
 async function login(){const r=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});cookie=r.headers.get('set-cookie').split(';')[0];}
 (async()=>{
- assert.deepEqual(R.choices(0.25),[0.25]);assert.deepEqual(R.choices(0.5),[0.5]);assert.deepEqual(R.choices(1),[1]);
+ assert.deepEqual(R.choices(0.25),[0.25]);assert.deepEqual(R.choices(0.75),[0.75]);assert.deepEqual(R.choices(1),[1]);
  const draft=R.create(30);R.start(draft,0.25,clock);assert.equal(draft.days,0.25);assert.equal(draft.expiresAt,clock+0.25*R.DAY);R.start(draft,1,clock+1000);assert.equal(draft.expiresAt,clock+0.25*R.DAY);
  await login();
  await j('GET','/api/jobs/retention/status',undefined,401,false);
  const initialJob=await j('GET','/api/jobs/retention/status');assert.equal(initialJob.hosted.state,'never-run');assert.equal(initialJob.notificationChannel,'in-app');
- await j('POST','/api/events',{name:'Invalid',retentionDays:0.5},403);
+ await j('POST','/api/events',{name:'Invalid',retentionDays:0.75},403);
  await j('POST','/api/events',{name:'Invalid',retentionDays:1},403);
  await j('POST','/api/events',{name:'Invalid',retentionDays:8},400);
  const {event}=await j('POST','/api/events',{name:'Free wedding',retentionDays:0.25},201);
@@ -39,7 +39,7 @@ async function login(){const r=await req('POST','/api/auth/login',{email:process
  await j('PATCH',p,{status:'Live'});
  const match=await j('POST',guest+'/match',{d});assert.equal(match.photos.length,1);
  await req('GET',match.photos[0].full);
- await j('PUT',p+'/retention',{days:0.5},403);
+ await j('PUT',p+'/retention',{days:0.75},403);
  clock=deadline-3*3600000;await login();
  await j('POST',p+'/photos',jpeg('second'),201);
  assert.equal((await j('GET','/api/events')).events[0].retention.expiresAt,deadline);

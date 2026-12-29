@@ -1,6 +1,13 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../public/vowlens.html'),'utf8');
+const guestInitStart=html.indexOf('const GUEST_DEMO='),guestInitEnd=html.indexOf('const DEMO_MATCHES=',guestInitStart);
+assert.ok(guestInitStart>=0&&guestInitEnd>guestInitStart);
+function guestInit(protocol,search,config){return vm.runInNewContext(html.slice(guestInitStart,guestInitEnd)+'\n;({demo:GUEST_DEMO,event:EVENT,contact:CONTACT})',{location:{protocol,search},URLSearchParams,localStorage:{getItem:()=>JSON.stringify(config)}})}
+const staleGuestConfig={event:{name:'Stale event',date:'Yesterday'},contact:{name:'Stale contact'}};
+for(const [protocol,search] of [['https:',''],['http:','?x=1']]){const s=guestInit(protocol,search,staleGuestConfig);assert.equal(s.event.name,'Guest photos');assert.equal(s.event.date,'');assert.equal(s.contact.name,'')}
+for(const [protocol,search] of [['https:','?demo=1'],['file:','']]){const s=guestInit(protocol,search,staleGuestConfig);assert.equal(s.event.name,'Stale event');assert.equal(s.contact.name,'Stale contact')}
+assert.equal(guestInit('https:','?demo=1',null).event.name,'Priya & Arun Wedding');
 const lines=html.split('\n').filter(x=>/^const I=|^I.ta=|^Object.assign\(I.en|^Object.assign\(I.ta/.test(x));
 const ctx=vm.createContext({});vm.runInContext(lines.join('\n')+'\nthis.dict=I',ctx);
 for(const k of Object.keys(ctx.dict.en)){assert.ok(ctx.dict.ta[k],'Missing Tamil key '+k);assert.deepEqual((ctx.dict.ta[k].match(/\{\w+\}/g)||[]).sort(),(ctx.dict.en[k].match(/\{\w+\}/g)||[]).sort(),'Placeholder mismatch '+k);}

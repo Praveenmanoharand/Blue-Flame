@@ -47,3 +47,8 @@ globalThis.guideCount=guideCount;
 `,sandbox);
 console.log('PASS public 93-model compatibility parity, corrected Sony/Canon/Nikon/Fujifilm paths, other-camera fallback and '+sandbox.guideCount+' beginner guide checkpoints.');
 assert.ok(sandbox.globalCount>200);assert.ok(!source.includes('events=ST.get("vl_events_cache"'));assert.ok(!source.includes('lastOvSt=ST.get("vl_stats_cache"'));console.log('PASS '+sandbox.globalCount+' model/method/step render checks; simulated/partial/deleted receipts cannot enable verified finish; per-studio history isolation.');
+// Dialogs and toasts resolve localized messages before rendering.
+const dialogLines=source.split('\n'),askDef=dialogLines.find(line=>line.includes('let cfcb=null;function ask(')),toastDef=dialogLines.find(line=>line.startsWith('function toast(m)')),langDefs=source.slice(source.indexOf('const T=(en,ta)=>'),source.indexOf('const UI={'));
+assert.ok(askDef&&toastDef&&langDefs.includes('const tr='));
+for(const lang of ['en','ta']){const els={};const node=id=>els[id]||(els[id]={textContent:'',classList:{add(){},remove(){}}});const ctx=vm.createContext({ST:{get:()=>lang},$:node,setTimeout:()=>1,clearTimeout:()=>{}});vm.runInContext(langDefs+'\n'+askDef+'\n'+toastDef+'\nask(T("End event","Tamil end"),()=>{});toast(T("Live now","Tamil live"));',ctx);assert.equal(els.cf_m.textContent,lang==='ta'?'Tamil end':'End event');assert.equal(els.toast.textContent,lang==='ta'?'Tamil live':'Live now');vm.runInContext('ask("Plain message",()=>{});toast("Plain notice")',ctx);assert.equal(els.cf_m.textContent,'Plain message');assert.equal(els.toast.textContent,'Plain notice');}
+console.log('PASS localized dialog and toast text');

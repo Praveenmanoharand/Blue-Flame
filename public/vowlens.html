@@ -552,9 +552,10 @@ body{font-size:17px}.scr.on .rv{opacity:1;transform:none}.lb-preview-status{back
 
 <script>
 /* ============ CONFIG (edit me) ============ */
-const EVENT={name:"Priya & Arun Wedding",date:"14 Nov 2026",downloadQuality:"original",watermark:false,whiteLabel:false,studioName:"",multi:false,fns:[]};
+const GUEST_DEMO=location.protocol==="file:"||new URLSearchParams(location.search).get("demo")==="1";
+const EVENT={name:GUEST_DEMO?"Priya & Arun Wedding":"Guest photos",date:GUEST_DEMO?"14 Nov 2026":"",downloadQuality:"original",watermark:false,whiteLabel:false,studioName:"",multi:false,fns:[]};
 const CONTACT={name:"",phone:"",whatsapp:"",email:"",instagram:"",website:""};
-try{const c=JSON.parse(localStorage.getItem("blueflame_config")||"null");if(c){Object.assign(EVENT,c.event||{});Object.assign(CONTACT,c.contact||{})}}catch(e){} // set by admin (same origin)
+if(GUEST_DEMO)try{const c=JSON.parse(localStorage.getItem("blueflame_config")||"null");if(c){Object.assign(EVENT,c.event||{});Object.assign(CONTACT,c.contact||{})}}catch(e){} // set by admin (same origin)
 const DEMO_MATCHES=14; // DEMO: set 0 to preview the "no match" state
 
 /* ============ i18n ============ */

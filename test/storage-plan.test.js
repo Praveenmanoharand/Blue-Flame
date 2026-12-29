@@ -4,6 +4,7 @@ const {createTransport}=require('./offline-transport');
 const data=fs.mkdtempSync(path.join(os.tmpdir(),'bf-plan-storage-'));
 Object.assign(process.env,{DATA_DIR:data,ADMIN_EMAIL:'storage@test.io',ADMIN_PASSWORD:'storage-password-123',S3_BUCKET:'mock-bucket',S3_ACCESS_KEY:'mock-access',S3_SECRET_KEY:'mock-secret',S3_ENDPOINT:'https://storage.invalid',S3_REGION:'auto',RETENTION_JOB_SECRET:'r2-retention-test-secret'});
 for(const k of ['DATABASE_URL','VERCEL','APP_MODE'])delete process.env[k];
+Object.assign(process.env,{QUOTA_V3_ENABLED:'1',QUOTA_V3_START_AT:new Date(Date.now()-1000).toISOString()});
 const objects=new Map();let tamperCopy=false, failDelete=false,batchFailedKey='',batchCalls=0;
 global.fetch=createTransport(async(req,res)=>{
  const k=req.url.split('?')[0];const chunks=[];for await(const chunk of req)chunks.push(chunk);
@@ -29,7 +30,7 @@ async function run(plan){
  const f=createTransport(require('../server').handle);let cookie='';
  const req=async(method,url,b)=>f('http://app.test'+url,{method,headers:{cookie,'x-requested-with':'blueflame','content-type':Buffer.isBuffer(b)?'application/octet-stream':'application/json','x-filename':'test.jpg'},body:b===undefined?undefined:Buffer.isBuffer(b)?b:JSON.stringify(b)});
  const login=await req('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});assert.equal(login.status,200);cookie=login.headers.get('set-cookie').split(';')[0];
- const cap={free:1,pro:4,studio:15}[plan],duration={free:0.25,pro:0.5,studio:1}[plan];
+ const cap={free:1,pro:4,studio:15}[plan],duration={free:0.25,pro:0.75,studio:1}[plan];
  const ent=(await (await req('GET','/api/billing/status')).json()).features;
  assert.equal(ent.maxActiveEvents,cap);assert.equal(ent.maxPhotosPerEvent,{free:250,pro:2000,studio:10000}[plan]);assert.equal(ent.maxRetentionHours,duration*24);
  const ev=(await (await req('POST','/api/events',{name:'Storage '+plan,retentionDays:duration})).json()).event;
@@ -51,7 +52,8 @@ async function run(plan){
  const bytes=jpeg(plan+'-direct'),hash=crypto.createHash('sha256').update(bytes).digest('hex');
  const pre=await (await req('POST',route+'/presign',{size:bytes.length,mime:'image/jpeg',hash})).json();
  if(plan==='free'){assert.equal(pre.direct,false);return}
- assert.equal(pre.direct,true);assert.ok(pre.uploadTicket);
+ assert.equal(pre.direct,true);assert.ok(pre.uploadTicket);assert.equal(new URL(pre.uploadUrl).searchParams.get("X-Amz-SignedHeaders"),"content-length;host");
+ const readQuota=async()=> (await (await req("GET","/api/billing/status")).json()).quota;assert.equal((await readQuota()).reserved.photos,1);assert.equal((await readQuota()).used.photos,1);
  const payload={photoId:pre.photoId,uploadTicket:pre.uploadTicket,size:bytes.length,mime:'image/jpeg',hash,name:'verified.jpg'};
  assert.equal((await req('POST',route+'/complete',{...payload,uploadTicket:'invalid'})).status,403);
  assert.equal((await req('POST',route+'/complete',payload)).status,503);
@@ -60,11 +62,23 @@ async function run(plan){
  await global.fetch(pre.uploadUrl,{method:'PUT',body:bytes});
  tamperCopy=true;assert.equal((await req('POST',route+'/complete',payload)).status,503);assert.equal(objects.has('/mock-bucket/'+pre.photoId),false);
  await global.fetch(pre.uploadUrl,{method:'PUT',body:bytes});
- const comp=await req('POST',route+'/complete',payload);assert.equal(comp.status,201);
+ const comp=await req('POST',route+'/complete',payload);assert.equal(comp.status,201);assert.equal((await readQuota()).reserved.photos,0);assert.equal((await readQuota()).used.photos,2);
  // Reusing a still-valid upload URL cannot modify the finalized photo.
  await global.fetch(pre.uploadUrl,{method:'PUT',body:jpeg('replayed')});assert.equal((await req('POST',route+'/complete',payload)).status,409);
  const downloaded=await req('GET','/api/photos/'+pre.photoId+'/file');assert.equal(downloaded.status,200);
  assert.deepEqual(Buffer.from(await downloaded.arrayBuffer()),bytes);
+ const abandoned=jpeg('abandon-'+plan),abMeta={size:abandoned.length,mime:'image/jpeg',hash:crypto.createHash('sha256').update(abandoned).digest('hex')};
+ const ab=await (await req('POST',route+'/presign',abMeta)).json();await global.fetch(ab.uploadUrl,{method:'PUT',body:abandoned});
+ const stageKey='/mock-bucket/upload_'+ab.photoId,replayKey='/mock-bucket/upload_'+pre.photoId,untracked='/mock-bucket/upload_p_0000000000000000';
+ objects.set(untracked,jpeg('untracked'));const stageJob=()=>f('http://app.test/api/jobs/retention',{headers:{authorization:'Bearer '+process.env.RETENTION_JOB_SECRET}});
+ assert.equal((await (await stageJob()).json()).stagingCleanup.deleted,0);assert.ok(objects.has(stageKey));
+ const clock=Date.now;let stageNow=clock()+13*60000;Date.now=()=>stageNow;
+ try{failDelete=true;let job=await (await stageJob()).json();assert.equal(job.stagingCleanup.failed,2);assert.ok(objects.has(stageKey));failDelete=false;stageNow+=3*60000;
+ job=await (await stageJob()).json();assert.equal(job.stagingCleanup.deleted,2);assert.equal(objects.has(stageKey),false);assert.equal(objects.has(replayKey),false);assert.ok(objects.has(untracked));assert.ok(objects.has('/mock-bucket/'+pre.photoId));
+ assert.equal((await req('POST',route+'/complete',{...abMeta,photoId:ab.photoId,uploadTicket:ab.uploadTicket})).status,403);
+ }finally{Date.now=clock;failDelete=false;objects.delete(untracked);}
+ console.log('PASS abandoned and replayed staging cleanup, expiry gate, retry, unrelated key and accepted original preserved.');
+
  const d=Array(128).fill(.1);for(const id of [photo.id,pre.photoId])assert.equal((await req('POST','/api/photos/'+id+'/faces',{faces:[{d}]})).status,200);
  assert.equal((await req('PATCH','/api/events/'+ev.id,{status:'Live'})).status,200);
  const match=await (await req('POST','/api/e/'+ev.token+'/match',{d})).json();assert.equal(match.photos.length,2);

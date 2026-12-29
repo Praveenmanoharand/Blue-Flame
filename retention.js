@@ -1,6 +1,6 @@
 'use strict';
 const DAY=86400000, HOUR=3600000;
-const choices=cap=>[0.25,0.5,1].filter(d=>d===cap);
+const choices=cap=>[0.25,0.75,1].filter(d=>d===cap);
 function create(days){return {days,startedAt:null,expiresAt:null,state:'pending',notices:[]};}
 function start(r,cap,at){if(!r.startedAt){r.days=cap;r.startedAt=at;r.expiresAt=at+r.days*DAY;r.state='active';}return r;}
 const expired=(e,at)=>!!(e?.retention&&(['cleaning','purged'].includes(e.retention.state)||(e.retention.expiresAt&&e.retention.expiresAt<=at)));

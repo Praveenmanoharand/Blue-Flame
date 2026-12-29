@@ -12,3 +12,9 @@ start-guest-tunnel.ps1
 
 .vowlens-watch-lock-*
 .vowlens-watch-binding-*
+# Local backups and incidental runtime files are not release assets.
+Python/
+piccatchy-brand-backup-*/
+piccatchy-guest-backup-*/
+public/backuphtml/
+public/guest-cookies-back.html

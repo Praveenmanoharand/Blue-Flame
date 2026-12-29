@@ -14,20 +14,22 @@ function sign({ method, url, region = 'us-east-1', accessKey, secretKey, body = 
   const k = hm(hm(hm(hm('AWS4' + secretKey, d), region), service), 'aws4_request'), sig = hm(k, sts, 'hex');
   return { ...hd, authorization: `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signed}, Signature=${sig}` };
 }
-function presignUrl({ method = 'GET', url, region = 'us-east-1', accessKey, secretKey, expires = 300, extraQuery = {}, date = new Date(), service = 's3' }) {
+function presignUrl({ method = 'GET', url, region = 'us-east-1', accessKey, secretKey, expires = 300, extraQuery = {}, contentLength, date = new Date(), service = 's3' }) {
   const u = new URL(url), t = date.toISOString().replace(/[:-]|\.\d{3}/g, ''), d = t.slice(0, 8);
   const scope = `${d}/${region}/${service}/aws4_request`;
   u.searchParams.set('X-Amz-Algorithm', 'AWS4-HMAC-SHA256');
   u.searchParams.set('X-Amz-Credential', `${accessKey}/${scope}`);
   u.searchParams.set('X-Amz-Date', t);
   u.searchParams.set('X-Amz-Expires', String(Math.max(1, Math.min(604800, expires))));
-  u.searchParams.set('X-Amz-SignedHeaders', 'host');
+  const hasLength=Number.isSafeInteger(contentLength)&&contentLength>0&&method.toUpperCase()==='PUT';
+  const signedHeaders=hasLength?'content-length;host':'host';
+  u.searchParams.set('X-Amz-SignedHeaders', signedHeaders);
   for (const [k, v] of Object.entries(extraQuery || {})) {
     if (v !== undefined && v !== null) u.searchParams.set(k, String(v));
   }
   const uri = u.pathname.split('/').map(s => rfc(decodeURIComponent(s))).join('/') || '/';
   const q = [...u.searchParams.entries()].map(([k, v]) => [rfc(k), rfc(v)]).sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1)).map(x => x.join('=')).join('&');
-  const cr = [method.toUpperCase(), uri, q, `host:${u.host}\n`, 'host', 'UNSIGNED-PAYLOAD'].join('\n');
+  const cr = [method.toUpperCase(), uri, q, (hasLength?`content-length:${contentLength}\n`:'')+`host:${u.host}\n`, signedHeaders, 'UNSIGNED-PAYLOAD'].join('\n');
   const sts = `AWS4-HMAC-SHA256\n${t}\n${scope}\n${sha(cr)}`;
   const k = hm(hm(hm(hm('AWS4' + secretKey, d), region), service), 'aws4_request'), sig = hm(k, sts, 'hex');
   return `${u.origin}${uri}?${q}&X-Amz-Signature=${sig}`;
@@ -40,6 +42,7 @@ function createStore(c) {
   };
   return {
     kind: 's3',
+    namespace: sha(base),
     endpointOrigin: new URL(c.endpoint).origin,
     async put(n, b) { const r = await req('PUT', n, b, { 'content-type': 'application/octet-stream' }); if (!r.ok) throw new Error('S3 put ' + r.status + ' ' + (await r.text()).slice(0, 200)); },
     async open(n) { const r = await req('GET', n); if (r.status === 404) return null; if (!r.ok) throw new Error('S3 get ' + r.status); return { stream: Readable.fromWeb(r.body), size: +r.headers.get('content-length') || 0, etag:r.headers.get('etag') }; },
@@ -90,7 +93,7 @@ function createStore(c) {
       return presignUrl({ method: 'GET', url: base + encodeURIComponent(n), region: c.region || 'us-east-1', accessKey: c.accessKey, secretKey: c.secretKey, expires: opts.expires || 300, extraQuery });
     },
     presignPut(n, opts = {}) {
-      return presignUrl({ method: 'PUT', url: base + encodeURIComponent(n), region: c.region || 'us-east-1', accessKey: c.accessKey, secretKey: c.secretKey, expires: opts.expires || 300 });
+      return presignUrl({ method: 'PUT', url: base + encodeURIComponent(n), region: c.region || 'us-east-1', accessKey: c.accessKey, secretKey: c.secretKey, expires: opts.expires || 300, contentLength:opts.contentLength });
     },
   };
 }

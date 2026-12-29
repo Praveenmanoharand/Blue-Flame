@@ -1,0 +1,18 @@
+'use strict';
+// Read-only production connectivity check. No data writes, no customer rows, no scheduler invocation.
+const fs=require('node:fs'),path=require('node:path');
+const e=process.env,site='https://blue-flame-rho.vercel.app';
+if(!e.DATABASE_URL||Buffer.byteLength(e.RETENTION_JOB_SECRET||e.CRON_SECRET||'')<16){console.error('Database and retention status credentials required (no values printed).');process.exit(1);}
+if(process.argv[2]==='--check'){console.log('PASS read-only hosted check configuration; no network request');process.exit(0);}
+if(process.argv[2]!=='--run'){console.error('Use --run for read-only provider connectivity.');process.exit(1);}
+(async()=>{let failed=false,client;
+try{
+ const u=new URL(e.DATABASE_URL);if(!['postgres:','postgresql:'].includes(u.protocol))throw Error('Invalid database URL');
+ u.searchParams.delete('ssl');u.searchParams.set('sslmode','verify-full');const hostname=u.hostname.toLowerCase();
+ if((hostname.endsWith('.pooler.supabase.com')||/^db\.[a-z0-9-]+\.supabase\.co$/.test(hostname))&&!u.searchParams.has('sslrootcert')){const ca=path.resolve(__dirname,'../certs/supabase-ca.crt');if(fs.existsSync(ca))u.searchParams.set('sslrootcert',ca);}
+ const {Client}=require('pg');client=new Client({connectionString:u.toString(),ssl:{rejectUnauthorized:true},connectionTimeoutMillis:12000,statement_timeout:10000,query_timeout:12000});await client.connect();await client.query('BEGIN READ ONLY');
+ const r=await client.query("SELECT 1 AS connected, to_regclass('vl_kv') IS NOT NULL AS catalog_exists");if(r.rows[0]?.connected!==1||r.rows[0]?.catalog_exists!==true)throw Error('Catalog not found');await client.query('ROLLBACK');console.log('PASS PostgreSQL TLS and read-only catalog connectivity; no customer records read');
+}catch{console.error('FAIL PostgreSQL read-only connectivity (credentials omitted)');failed=true;}finally{if(client)await client.end().catch(()=>{});}
+try{const r=await fetch(site+'/api/health',{redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Health HTTP '+r.status);const j=await r.json();if(!j.ok||!j.pgConnected||!j.dbOk)throw Error('Unhealthy database');console.log('PASS hosted health, PostgreSQL connected');const mode=['postgres','local','shared','unavailable'].includes(j.photoStorage)?j.photoStorage:'unknown';if(j.s3){console.log('PASS hosted shared storage enabled (configuration only)');}else{console.error('FAIL hosted shared storage not enabled; reported photo storage: '+mode+(mode==='postgres'?' (check PHOTO_STORAGE=postgres override)':' (check production S3 configuration)'));failed=true;}}catch(err){console.error('FAIL hosted health'+(/^Health HTTP \d{3}$/.test(err.message)?': '+err.message:''));failed=true;}
+try{const r=await fetch(site+'/api/jobs/retention/status',{headers:{Authorization:'Bearer '+(e.RETENTION_JOB_SECRET||e.CRON_SECRET)},redirect:'error',signal:AbortSignal.timeout(15000)});if(!r.ok){console.error('FAIL hosted retention status HTTP '+r.status+(r.status===401?' (scheduler secret mismatch or missing production secret)':''));failed=true;}else{const j=await r.json();const state=['healthy','never-run','failed','stale','degraded'].includes(j.hosted?.state)?j.hosted.state:'invalid-response';if(j.ok&&state==='healthy'){console.log('PASS hosted retention scheduler status healthy; no cleanup triggered');}else{const last=j.hosted?.lastRun?.finishedAt;const age=Number.isFinite(last)?Math.max(0,Math.round((Date.now()-last)/60000)):null;console.error('FAIL hosted retention scheduler: '+state+(age!==null?' (last run '+age+' minutes ago)':''));failed=true;}}}catch{console.error('FAIL hosted retention scheduler status (request or response error)');failed=true;}
+if(failed)process.exitCode=1;})();
