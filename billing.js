@@ -150,6 +150,7 @@ function publicBillingSummary(db, nowMs = Date.now()) {
     currentEnd: b.currentEnd || 0,
     cancelAtCycleEnd: !!b.cancelAtCycleEnd,
     previousCancellationPending: !!b.previousCancellationPending,
+    pendingCheckoutCount: Object.keys(b.pending).length,
     updatedAt: b.updatedAt || 0,
     history: (b.history || []).slice(0, 12)
   };
@@ -171,7 +172,7 @@ function getEntitlements(db, opts = {}) {
 }
 
 function safeTimingEqualHex(aHex, bHex) {
-  if (typeof aHex !== 'string' || typeof bHex !== 'string' || !aHex || aHex.length !== bHex.length) return false;
+  if (typeof aHex !== 'string' || typeof bHex !== 'string' || !/^[a-f0-9]{64}$/i.test(aHex) || !/^[a-f0-9]{64}$/i.test(bHex)) return false;
   try {
     const a = Buffer.from(aHex, 'hex');
     const b = Buffer.from(bHex, 'hex');
@@ -183,6 +184,7 @@ function safeTimingEqualHex(aHex, bHex) {
 
 function verifyCheckoutSignature({ paymentId, subscriptionId, signature, keySecret }) {
   if (!paymentId || !subscriptionId || !signature || !keySecret) return false;
+  // Razorpay Subscriptions use payment_id|subscription_id, unlike Orders.
   const expected = crypto.createHmac('sha256', keySecret).update(`${paymentId}|${subscriptionId}`).digest('hex');
   return safeTimingEqualHex(String(signature).trim(), expected);
 }

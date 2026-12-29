@@ -22,6 +22,8 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     const goodSig = crypto.createHmac('sha256', sec).update('pay_1|sub_1').digest('hex');
     assert.equal(billing.verifyCheckoutSignature({ paymentId: 'pay_1', subscriptionId: 'sub_1', signature: goodSig, keySecret: sec }), true);
     assert.equal(billing.verifyCheckoutSignature({ paymentId: 'pay_1', subscriptionId: 'sub_1', signature: '0'.repeat(64), keySecret: sec }), false);
+    const reversedSig = crypto.createHmac('sha256', sec).update('sub_1|pay_1').digest('hex');
+    assert.equal(billing.verifyCheckoutSignature({paymentId:'pay_1',subscriptionId:'sub_1',signature:reversedSig,keySecret:sec}),false);
 
     const whBody = Buffer.from('{"event":"subscription.activated"}');
     const whSig = crypto.createHmac('sha256', sec).update(whBody).digest('hex');
@@ -230,6 +232,23 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     assert.equal((await J('GET','/api/billing/status')).j.plan,'free');
     assert.equal((await J('POST','/api/billing/verify',{razorpay_payment_id:'pay_pro_1',razorpay_subscription_id:subPro.j.subscriptionId,razorpay_signature:proSig})).r.status,403);
     assert.equal((await J('POST','/api/billing/cancel',{})).r.status,400);
+    const recoveryUser=await J('POST','/api/auth/signup',{name:'Recovery studio',email:'recovery@studio.test',password:'strong-pass-word-3'});
+    assert.equal(recoveryUser.r.status,201);cookie=recoveryUser.r.headers.get('set-cookie').split(';')[0];
+    const recoverOrder=(await J('POST','/api/billing/subscribe',{plan:'pro',cycle:'monthly',name:'Other studio',email:'other@studio.test'})).j;
+    assert.equal((await J('GET','/api/billing/status')).j.billing.pendingCheckoutCount,1);
+    assert.equal((await J('POST','/api/billing/subscribe',{plan:'pro',cycle:'monthly',name:'Other studio',email:'other@studio.test'})).j.subscriptionId,recoverOrder.subscriptionId);
+    const recoverRemote=subsStore.get(recoverOrder.subscriptionId);
+    assert.equal((await J('POST','/api/billing/sync',{subscriptionId:subPro.j.subscriptionId})).j.billing.plan,'free');
+    recoverRemote.status='active';recoverRemote.paid_count=0;
+    assert.equal((await J('POST','/api/billing/sync')).j.billing.plan,'free');
+    recoverRemote.paid_count=1;
+    assert.equal((await J('POST','/api/billing/verify',{razorpay_payment_id:'pay_recover',razorpay_subscription_id:recoverOrder.subscriptionId,razorpay_signature:'0'.repeat(64)})).r.status,400);
+    assert.equal((await J('POST','/api/billing/subscribe',{plan:'pro',cycle:'monthly',name:'Other studio',email:'other@studio.test'})).r.status,409);
+    const originalPlan=recoverRemote.plan_id;recoverRemote.plan_id='plan_wrong';
+    assert.equal((await J('POST','/api/billing/sync')).r.status,409);recoverRemote.plan_id=originalPlan;
+    const recovered=await J('POST','/api/billing/sync');assert.equal(recovered.r.status,200);assert.equal(recovered.j.recovered,true);assert.equal(recovered.j.billing.plan,'pro');assert.equal(recovered.j.billing.subscriptionId,recoverOrder.subscriptionId);
+    const recoveredAgain=await J('POST','/api/billing/sync');assert.equal(recoveredAgain.j.billing.currentEnd,recovered.j.billing.currentEnd);assert.equal(recoveredAgain.j.billing.history.filter(x=>x.event==='checkout_recovered').length,1);
+    console.log('  ok  Lost checkout callback recovered only from an owned, matching, paid provider subscription; retry/replay safe');
     cookie=ownerCookie;
     const replay=await J('POST','/api/billing/verify',{razorpay_payment_id:'pay_pro_1',razorpay_subscription_id:subPro.j.subscriptionId,razorpay_signature:proSig});
     assert.equal(replay.r.status,200);

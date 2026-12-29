@@ -1037,6 +1037,29 @@ document.querySelectorAll('[data-i]').forEach(el => {
   el.textContent = T(k);
 });
 </script>
+<!-- premium layer: delete this block to restore the old look -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap">
+<style id="premium">
+body,body *:not(code):not(pre):not(kbd):not(samp){font-family:'Plus Jakarta Sans','Noto Sans Tamil',system-ui,sans-serif!important}
+body{background-image:radial-gradient(1100px 600px at 85% -10%,rgba(201,162,84,.2),transparent 65%)!important;background-attachment:fixed!important}
+body h1,body h2,body h3,body h4{font-weight:700!important;letter-spacing:-.03em}
+body .hero h1 em{color:#a8823c!important;-webkit-text-fill-color:#a8823c!important;font-style:normal;font-weight:700}
+body .lg:not(.nav):not(.gb):not(.tinted),body .cam-card,body main>section:not(.hero).card404,body .card{border:1px solid rgba(168,130,60,.24);box-shadow:0 1px 2px rgba(23,20,15,.04),0 18px 44px -26px rgba(90,66,20,.3)}
+body .cam-card,body .pl,body .card{transition:transform .35s ease,border-color .35s,box-shadow .35s!important}
+body .cam-card:hover,body .pl:hover,body .card:hover{transform:translateY(-4px);border-color:#b8914a}
+body .pl.ft{outline:1.5px solid #b8914a}
+body .gb,body .btn-primary{font-weight:600;transition:background-position .7s ease,transform .25s,box-shadow .3s!important}
+body .gb:hover{border-color:#a8823c;transform:translateY(-2px)}
+body .gb.pr,body .btn-primary,body .big.tinted{background:linear-gradient(110deg,#17140f 40%,#6d5426 48%,#e9d29a 50%,#6d5426 52%,#17140f 60%) 100% 0/260% 100%!important;color:#fbf6ea!important;border-color:#8a6a2f!important;box-shadow:0 10px 26px -12px rgba(90,66,20,.55)}
+body .gb.pr:hover,body .btn-primary:hover,body .big.tinted:hover{background-position:0 0!important}
+body input:focus,body select:focus,body textarea:focus{border-color:#a8823c!important;box-shadow:0 0 0 4px rgba(184,145,74,.18)!important}
+body::after{content:"";position:fixed;top:0;left:0;right:0;height:2px;background:linear-gradient(100deg,#a8823c,#f3dfa9 45%,#b8914a);z-index:130;pointer-events:none}
+::selection{background:#ecd9a8;color:#17140f}
+@keyframes pmUp{from{opacity:0;transform:translateY(16px)}}
+body .hero>*{animation:pmUp .7s ease both!important}
+body .hero>:nth-child(n+2){animation-delay:.12s!important}
+@media(prefers-reduced-motion:reduce){body .hero>*{animation:none!important}}
+</style>
 </body>
 </html>
 

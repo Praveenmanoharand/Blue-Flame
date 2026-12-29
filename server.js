@@ -2347,6 +2347,15 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   const effective=getPlanEnt(c.s.uid).plan;
   if(effective===tier)throw new HE(409,'This plan is already active. Manage your current subscription instead.');
   if(billing.PLAN_ORDER[effective]>billing.PLAN_ORDER[tier])throw new HE(409,'Cancel your current plan and wait until its paid period ends before purchasing a lower plan.');
+  // Never discard an unresolved checkout: it may have been paid after the browser closed.
+  if(!b.couponCode&&Object.keys(own.pending).length){
+    const attempts=await Promise.all(Object.entries(own.pending).map(async ([id,p])=>({p,remote:await rzp.fetchSubscription(id),id})));
+    if(attempts.some(({p,remote,id})=>remote.id!==id||remote.plan_id!==p.razorpayPlanId))throw new HE(409,'An earlier checkout does not match. Contact support.');
+    if(attempts.some(({remote})=>['active','authenticated','pending'].includes(remote.status)))throw new HE(409,'An earlier checkout may have a payment. Use Refresh status before paying again.');
+    const retry=attempts.find(({p,remote})=>!p.coupon&&p.tier===tier&&p.cycle===cycle&&remote.status==='created');
+    if(retry){const spec=billing.PLANS[tier];return send(c.res,200,{ok:true,keyId:rzp.keyId,subscriptionId:retry.id,planId:retry.p.razorpayPlanId,plan:tier,planName:spec.name,cycle,amountPaise:cycle==='annual'?spec.annualPaise:spec.monthlyPaise,currency:spec.currency,shortUrl:retry.remote.short_url||'',prefill:{name:retry.p.name,email:retry.p.email}});}
+    if(attempts.length>=25)throw new HE(409,'Too many unresolved checkouts. Contact support before paying again.');
+  }
   const name = clean(b.name || (getUserSettings(c.s.uid || '').name) || 'PicCatchy Studio', 80) || 'PicCatchy Studio';
   const email = clean(b.email || c.s.email || (db.admin && db.admin.email) || '', 120).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HE(400, 'Please enter a valid work email address');
@@ -2384,9 +2393,7 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
   await mutateDb(() => {
     const st = billing.ensureBillingState(billingAccount(c.s.uid));
     st.pending[sub.id] = { tier, cycle, razorpayPlanId: sub.plan_id || rzpPlanId, name, email, createdAt: now() };
-    const keys = Object.keys(st.pending).filter(id=>!st.pending[id].coupon);
-    while (keys.length > 25) delete st.pending[keys.shift()];
-  });
+  },{durable:true});
 
   const spec = billing.PLANS[tier];
   const amountPaise = cycle === 'annual' ? spec.annualPaise : spec.monthlyPaise;
@@ -2408,31 +2415,47 @@ route('POST', '/api/billing/subscribe', { auth: 1, adminOnly: 1 }, async c => {
 route('POST', '/api/billing/verify', { auth: 1, adminOnly: 1 }, async c => {
   const b=await jbody(c.req,2e4);
   const paymentId=clean(b.razorpay_payment_id,80),subscriptionId=clean(b.razorpay_subscription_id,80);
-  if(!billing.verifyCheckoutSignature({paymentId,subscriptionId,signature:clean(b.razorpay_signature,200),keySecret:process.env.RAZORPAY_KEY_SECRET||''}))throw new HE(400,'Invalid Razorpay signature.');
   const own=billing.ensureBillingState(billingAccount(c.s.uid));
+  // Only verify against the subscription ID persisted by this studio's checkout.
+  const ownId=own.subscriptionId===subscriptionId?own.subscriptionId:Object.keys(own.pending).find(id=>id===subscriptionId);
+  if(!ownId)throw new HE(403,'This checkout does not belong to your studio.');
+  if(!billing.verifyCheckoutSignature({paymentId,subscriptionId:ownId,signature:typeof b.razorpay_signature==='string'?b.razorpay_signature:'',keySecret:process.env.RAZORPAY_KEY_SECRET||''}))throw new HE(400,'Invalid Razorpay signature. If payment succeeded, use Refresh status before paying again.');
   if(own.subscriptionId===subscriptionId && billing.getEffectiveTier(billingAccount(c.s.uid))!=='free')return send(c.res,200,{ok:true,billing:billing.publicBillingSummary(billingAccount(c.s.uid)),entitlements:getPlanEnt(c.s.uid)});
   if(!own.pending[subscriptionId])throw new HE(403,'This checkout does not belong to your studio.');
   const rzp=rzpClient();
   let remote;try{remote=await rzp.fetchSubscription(subscriptionId)}catch(e){throw new HE(503,'Payment provider unavailable. Check your subscription status before retrying.')}
   const pending=own.pending[subscriptionId];
+  if(!pending && own.subscriptionId===subscriptionId&&billing.getEffectiveTier(billingAccount(c.s.uid))!=='free')return send(c.res,200,{ok:true,billing:billing.publicBillingSummary(billingAccount(c.s.uid)),entitlements:getPlanEnt(c.s.uid)});
+  if(!pending)throw new HE(409,'Checkout changed; refresh billing status.');
   if(remote.id!==subscriptionId||remote.plan_id!==pending.razorpayPlanId)throw new HE(409,'Subscription does not match the selected plan.');
   if(remote.status!=='active'||!Number.isFinite(Number(remote.current_end))||Number(remote.current_end)*1000<=now())throw new HE(409,'Payment is not active yet. Wait for confirmation and check billing status.');
+  const activated=await activateConfirmedCheckout(c.s.uid,remote,paymentId,'checkout_verified',rzp);
+  send(c.res,200,{ok:true,billing:activated.summary,entitlements:getPlanEnt(c.s.uid),previousCancellationPending:activated.previousCancellationPending});
+});
+
+// Shared activation path for signed callbacks and independently confirmed provider recovery.
+async function activateConfirmedCheckout(uid,remote,paymentId,event,rzp){
+  const subscriptionId=remote.id;
   let oldSubToCancel='';
-  const summary=await mutateDb(()=>{
-    const account=billingAccount(c.s.uid),st=billing.ensureBillingState(account),pend=st.pending[subscriptionId];
+  await mutateDb(()=>{
+    const account=billingAccount(uid),st=billing.ensureBillingState(account),pend=st.pending[subscriptionId];
     if(st.subscriptionId===subscriptionId && billing.getEffectiveTier(account)!=='free')return billing.publicBillingSummary(account);
     if(!pend||pend.razorpayPlanId!==remote.plan_id)throw new HE(403,'Checkout no longer belongs to your studio.');
-    if(st.subscriptionId&&st.subscriptionId!==subscriptionId&&['active','authenticated'].includes(st.status))oldSubToCancel=st.subscriptionId;
+    if(remote.status!=='active'||!Number.isFinite(Number(remote.current_end))||!(Number(remote.current_end)*1000>now()))throw new HE(409,'Payment is not active yet.');
+    const current=billing.getEffectiveTier(account);
+    if(current!=='free'&&billing.PLAN_ORDER[pend.tier]<=billing.PLAN_ORDER[current])throw new HE(409,'Another paid subscription is already active. Contact support before paying again.');
+    if(st.previousCancellationPending)throw new HE(409,'Resolve the previous subscription cancellation first.');
+    if(st.subscriptionId&&st.subscriptionId!==subscriptionId&&['active','authenticated'].includes(st.status)){oldSubToCancel=st.subscriptionId;st.previousCancellationPending=oldSubToCancel;}
     billing.applyRemoteSubscription(st,remote,{tier:pend.tier,cycle:pend.cycle,razorpayPlanId:pend.razorpayPlanId,paymentId,name:pend.name,email:pend.email});
-    if(pend.coupon)growth.activate(db,c.s.uid,subscriptionId,now());
+    if(pend.coupon)growth.activate(db,uid,subscriptionId,now());
     delete st.pending[subscriptionId];
-    billing.recordBillingHistory(st,{event:'checkout_verified',plan:st.plan,cycle:st.cycle,subscriptionId,paymentId,status:st.status});
+    billing.recordBillingHistory(st,{event,plan:st.plan,cycle:st.cycle,subscriptionId,paymentId,status:st.status});
     return billing.publicBillingSummary(account);
   },{durable:true});
   let previousCancellationPending=false;
-  if(oldSubToCancel){try{await rzp.cancelSubscription(oldSubToCancel,{atCycleEnd:false})}catch(e){previousCancellationPending=true;await mutateDb(()=>{const st=billing.ensureBillingState(billingAccount(c.s.uid));st.previousCancellationPending=oldSubToCancel;});}}
-  send(c.res,200,{ok:true,billing:summary,entitlements:getPlanEnt(c.s.uid),previousCancellationPending});
-});
+  if(oldSubToCancel){try{await rzp.cancelSubscription(oldSubToCancel,{atCycleEnd:false});await mutateDb(()=>{const st=billing.ensureBillingState(billingAccount(uid));if(st.previousCancellationPending===oldSubToCancel)delete st.previousCancellationPending;},{durable:true});}catch(e){previousCancellationPending=true;}}
+  return {summary:billing.publicBillingSummary(billingAccount(uid)),previousCancellationPending};
+}
 
 route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
   const me = getUser(c.s.uid || '');
@@ -2488,7 +2511,8 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
 
 route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
   const st0 = billing.ensureBillingState(billingAccount(c.s.uid));
-  if (!st0.subscriptionId) return send(c.res, 200, { ok: true, billing: billing.publicBillingSummary(billingAccount(c.s.uid)), entitlements: getPlanEnt(c.s && c.s.uid) });
+  if (!st0.subscriptionId && !Object.keys(st0.pending).length) return send(c.res, 200, { ok: true, billing: billing.publicBillingSummary(billingAccount(c.s.uid)), entitlements: getPlanEnt(c.s && c.s.uid) });
+  if (!rl('bill_sync:'+c.s.uid,15,60000))throw new HE(429,'Too many billing refreshes. Please wait a minute.');
   const rzp = rzpClient();
   if (!rzp.configured) throw new HE(503, 'Razorpay keys are not configured');
   if(st0.previousCancellationPending){
@@ -2496,6 +2520,24 @@ route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
     try{await rzp.cancelSubscription(old,{atCycleEnd:false});}catch(e){if(!/already cancelled/i.test(e.message||''))throw new HE(502,'Previous subscription cancellation is still unconfirmed. Retry Refresh Billing or contact support.');}
     await mutateDb(()=>{const st=billing.ensureBillingState(billingAccount(c.s.uid));if(st.previousCancellationPending===old)delete st.previousCancellationPending;});
   }
+  // A lost/invalid browser callback must not strand a genuine paid subscription.
+  // Fetch only server-persisted IDs, never IDs or status supplied by the browser.
+  const pendingEntries=Object.entries(st0.pending).filter(([id])=>id!==st0.subscriptionId);
+  const checked=await Promise.all(pendingEntries.map(async ([id,p])=>{
+    const remote=await rzp.fetchSubscription(id);
+    if(remote.id!==id||remote.plan_id!==p.razorpayPlanId)throw new HE(409,'Pending subscription does not match the original checkout. Contact support.');
+    return {remote,p};
+  }));
+  const paid=checked.filter(({remote})=>remote.status==='active'&&Number.isSafeInteger(Number(remote.paid_count))&&Number(remote.paid_count)>=1&&Number.isFinite(Number(remote.current_end))&&Number(remote.current_end)*1000>now());
+  const current=billing.getEffectiveTier(billingAccount(c.s.uid));
+  const eligible=paid.filter(({p})=>billing.PLAN_ORDER[p.tier]>billing.PLAN_ORDER[current]);
+  if(eligible.length){
+    if(eligible.some(({p})=>p.tier!==eligible[0].p.tier||p.cycle!==eligible[0].p.cycle||p.razorpayPlanId!==eligible[0].p.razorpayPlanId))throw new HE(409,'Multiple different paid checkouts found. Contact support before paying again.');
+    eligible.sort((a,b)=>Number(a.p.createdAt)-Number(b.p.createdAt));
+    const activated=await activateConfirmedCheckout(c.s.uid,eligible[0].remote,'','checkout_recovered',rzp);
+    return send(c.res,200,{ok:true,billing:activated.summary,entitlements:getPlanEnt(c.s.uid),recovered:true,previousCancellationPending:activated.previousCancellationPending,duplicatePaidCheckouts:paid.length>1});
+  }
+  if(!st0.subscriptionId)return send(c.res,200,{ok:true,billing:billing.publicBillingSummary(billingAccount(c.s.uid)),entitlements:getPlanEnt(c.s.uid),duplicatePaidCheckouts:paid.length>0});
   const remoteSub = await rzp.fetchSubscription(st0.subscriptionId);
   const summary = await mutateDb(() => {
     const st = billing.ensureBillingState(billingAccount(c.s.uid));
@@ -2504,7 +2546,7 @@ route('POST', '/api/billing/sync', { auth: 1, adminOnly: 1 }, async c => {
     billing.applyRemoteSubscription(st, remoteSub, { tier: st.plan, cycle: st.cycle });
     return billing.publicBillingSummary(billingAccount(c.s.uid));
   });
-  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
+  send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid), duplicatePaidCheckouts:paid.length>0 });
 });
 
 route('POST', '/api/billing/webhook/?', {}, async c => {

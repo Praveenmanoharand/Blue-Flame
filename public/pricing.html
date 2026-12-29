@@ -437,7 +437,17 @@ h1{font-weight:200!important}
                   if(vJson.previousCancellationPending){okEl.textContent='New plan active. Previous subscription cancellation is unconfirmed. Open Billing and use Refresh Billing.';resolve();return;}
                   setTimeout(() => { location.href = '/admin#/app/billing'; }, 900);
                   resolve();
-                } catch (er) { reject(er); }
+                } catch (er) {
+                  try {
+                    const sRes=await fetch('/api/billing/sync',{method:'POST',credentials:'same-origin',headers:{'X-Requested-With':'blueflame'}});
+                    const recovered=await sRes.json();
+                    if(sRes.ok&&recovered.billing?.plan===order.plan&&(recovered.billing.subscriptionId===order.subscriptionId||recovered.duplicatePaidCheckouts)){
+                      okEl.textContent=recovered.duplicatePaidCheckouts?'Plan active. Multiple paid checkouts found. Contact support before paying again.':recovered.previousCancellationPending?'Plan active. Previous subscription cancellation is unconfirmed. Open Billing and use Refresh status.':'Payment confirmed. Your plan is active.';
+                      okEl.hidden=false;await refreshBilling();resolve();return;
+                    }
+                  }catch(_syncError){}
+                  reject(new Error('Payment confirmation is pending. Open Billing and use Refresh status. Do not pay again until confirmed.'));
+                }
               },
               modal: { ondismiss: () => { if (!done) { done = true; resolve(); } } }
             });

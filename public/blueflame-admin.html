@@ -3225,7 +3225,15 @@ async function startRazorpaySub({plan,cycle,name,email,btn,coupon}){
             await loadBilling(true);
             toast(`🎉 ${order.planName} subscription activated!`);
             resolve(ver);
-          }catch(er){reject(er)}
+          }catch(er){
+            try{
+              const recovered=await api("POST","/api/billing/sync");
+              if(recovered.billing?.plan===order.plan&&(recovered.billing.subscriptionId===order.subscriptionId||recovered.duplicatePaidCheckouts)){
+                await loadBilling(true);resolve(recovered);return;
+              }
+            }catch(_syncError){}
+            reject(new Error("Payment confirmation is pending. Open Billing and use Refresh status. Do not pay again until confirmed."));
+          }
         },
         modal:{ondismiss:()=>{if(!settled){settled=true;resolve({dismissed:true})}}}
       });
@@ -3281,7 +3289,8 @@ if($("pl_go"))$("pl_go").onclick=()=>{
    if($("pl_coupon").value.trim()&&(!couponQuote||couponQuote.plan!==plan||couponQuote.cycle!==cycle)){err.textContent="Apply the coupon code before continuing, or clear it.";return}
    startRazorpaySub({plan,cycle,name,email,btn:$("pl_go"),coupon:couponQuote}).then(r=>{
      if(r&&!r.dismissed){
-       ok.textContent=`Subscription active for ${plan.toUpperCase()} (${cycle})!`;ok.hidden=false;
+       ok.textContent=r.duplicatePaidCheckouts?"Plan active. Multiple paid checkouts found; contact support before paying again.":r.previousCancellationPending?"Plan active. Previous subscription cancellation is unconfirmed. Open Billing and use Refresh status.":`Subscription active for ${plan.toUpperCase()} (${cycle})!`;ok.hidden=false;
+       if(r.duplicatePaidCheckouts||r.previousCancellationPending)return;
        setTimeout(()=>{
          $("mod_plan").classList.remove("on");
          if(document.body.dataset.r==="app")route();
@@ -3305,7 +3314,7 @@ async function renderBilling(){
  const u=(BILLING&&BILLING.usage)||{activeEvents:events.filter(x=>x.status!=="Ended").length,tokens:0,photos:0};
  const endStr=b.currentEnd?new Date(b.currentEnd).toLocaleDateString():"—";
  const cancelBtn=(!b.planOverride&&b.subscriptionId&&["active","authenticated","resumed"].includes(b.status)&&p!=="free")?`<button type="button" class="gb dg sm" id="bill_cancel_btn">Cancel at period end</button>`:"";
- const syncBtn=(!b.planOverride&&BACK&&b.subscriptionId)?`<button type="button" class="gb sm" id="bill_sync_btn">Refresh status</button>`:"";
+ const syncBtn=(!b.planOverride&&BACK&&(b.subscriptionId||b.pendingCheckoutCount))?`<button type="button" class="gb sm" id="bill_sync_btn">Refresh status</button>`:"";
  sumEl.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px">
    <div><span class="tag ${p==="studio"?"ez":p==="pro"?"ok":""}">${p.toUpperCase()} · ${esc(String(b.status||"free").toUpperCase())}</span>
    <h3 class="pf" style="margin:8px 0 4px">Active Plan: ${p==="studio"?"Studio":p==="pro"?"Pro":"Free"}</h3>
@@ -3314,7 +3323,7 @@ async function renderBilling(){
    ${b.planOverride?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Permanent admin grant · no renewal or cancellation required.</p>`:(b.subscriptionId?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Razorpay ID: <code>${esc(b.subscriptionId)}</code> · ${b.cancelAtCycleEnd?"Ends on":"Next billing"}: <b>${endStr}</b></p>`:"")}</div>
    <div class="row" style="gap:8px">${syncBtn}${cancelBtn}</div>
  </div>`;
- if($("bill_sync_btn"))$("bill_sync_btn").onclick=()=>withBusy($("bill_sync_btn"),"Syncing…",async()=>{try{await api("POST","/api/billing/sync");await renderBilling();toast("Billing status refreshed")}catch(er){toast(er.message)}});
+ if($("bill_sync_btn"))$("bill_sync_btn").onclick=()=>withBusy($("bill_sync_btn"),"Syncing…",async()=>{try{const result=await api("POST","/api/billing/sync");await renderBilling();toast(result.duplicatePaidCheckouts?"Multiple paid checkouts found. Contact support before paying again.":result.previousCancellationPending?"Previous subscription cancellation is unconfirmed.":result.recovered?"Payment confirmed. Plan activated!":"Billing status refreshed")}catch(er){toast(er.message)}});
  if($("bill_cancel_btn"))$("bill_cancel_btn").onclick=()=>ask("Cancel subscription at the end of your current billing cycle? You keep paid features until "+endStr+".",()=>withBusy($("bill_cancel_btn"),"Cancelling…",async()=>{try{await api("POST","/api/billing/cancel",{immediate:false});await renderBilling();toast("Subscription set to cancel at cycle end")}catch(er){toast(er.message)}}));
  const renderCards=()=>{
   if($("ab_bm")&&$("ab_by")){
@@ -4540,5 +4549,53 @@ initFlame(1);
   <section id="pc-pwa-update-view" class="pc-pwa-install-options" hidden><h3 style="margin:0">Update available</h3><p class="pc-pwa-desc">Finish and save any active uploads, downloads or edits before applying this update. The studio will reload.</p><div class="pc-pwa-actions"><button type="button" class="pc-pwa-primary" id="pc-pwa-confirm-update">Update and reload</button><button type="button" class="gb" data-pwa-close>Later</button></div><p class="pc-pwa-status" id="pc-pwa-update-status" role="status" aria-live="polite"></p></section>
  </div>
 </dialog>
+<!-- premium layer: delete this block to restore the old look -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<style id="premium">
+:root{--ink:#17140f;--tx:#17140f;--ink2:#5e574c;--ac:#8a6a2f;--bg:#f7f4ee;--card:#fffdf9;--in:#fffdf9;--gd:linear-gradient(135deg,#17140f,#2e271c);--gold:linear-gradient(100deg,#a8823c,#f3dfa9 45%,#b8914a)}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;font-size:16px;background:radial-gradient(1100px 600px at 85% -10%,#efe2c4 0,transparent 65%) fixed,#f7f4ee}
+body h1,body h2,body h3,body .pf,body .al h1,body .al h2,body .al h3,body .pl .pr1{font-family:'Plus Jakarta Sans',sans-serif!important;font-weight:700!important;letter-spacing:-.03em}
+body .al h1{font-size:clamp(44px,6.4vw,94px);line-height:1.04}
+body .al h2{font-size:clamp(36px,5vw,70px);line-height:1.08}
+body .al p{font-size:18px}
+body .al .b,body .al .btn,body .gb{font-family:'Plus Jakarta Sans',sans-serif;font-weight:600;letter-spacing:.02em}
+body .al .col b,body .al .st span{font-family:'Plus Jakarta Sans',sans-serif}
+/* cards */
+body .lg{border:1px solid rgba(168,130,60,.22);box-shadow:0 1px 2px rgba(23,20,15,.04),0 18px 44px -24px rgba(90,66,20,.28)}
+body .lg.side,body .lg.nav,body .lg.top{border-color:rgba(168,130,60,.3)}
+body .cd,body .pl,body .al .taps li{transition:transform .35s ease,box-shadow .35s ease,border-color .35s!important}
+body .cd:hover,body .pl:hover,body .al .taps li:hover{transform:translateY(-5px);border-color:#b8914a;box-shadow:0 26px 50px -24px rgba(120,88,28,.4)}
+body .pl.ft{outline:1.5px solid #b8914a}
+body .gb{border-color:rgba(138,106,47,.35);transition:background-position .7s ease,transform .25s,box-shadow .3s,color .2s!important}
+body .gb:hover{transform:translateY(-2px);background-color:#17140f;color:#f7f4ee}
+/* shine buttons */
+body .gb.pr,body .big.tinted,body .al .b.d,body .al .btn,body .bill-tog button.on{background:linear-gradient(110deg,#17140f 40%,#6d5426 48%,#e9d29a 50%,#6d5426 52%,#17140f 60%) 100% 0/260% 100%;color:#fbf6ea;border-color:#8a6a2f;box-shadow:0 10px 26px -10px rgba(90,66,20,.55)}
+body .gb.pr:hover,body .big.tinted:hover,body .al .b.d:hover,body .al .btn:hover{background-position:0 0}
+body .al .b{transition:background-position .7s ease,transform .25s,box-shadow .3s!important}
+body .al .b:not(.d):hover{border-color:#8a6a2f;box-shadow:0 10px 24px -12px rgba(138,106,47,.6)}
+body .al .dk{background:radial-gradient(800px 420px at 80% 0,#3a2e18,transparent 70%),#15120d}
+body .al .col b{color:#e3c88a}
+body input:focus,body select:focus,body textarea:focus{border-color:#a8823c;box-shadow:0 0 0 4px rgba(184,145,74,.18)}
+::selection{background:#ecd9a8;color:#17140f}
+/* headline shine */
+body .al .cv h1{background:linear-gradient(100deg,#17140f 42%,#c29a4e 50%,#17140f 58%) 0 0/250% 100% no-repeat!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;padding-bottom:.08em;animation:pmShine 2.4s .3s ease both!important}
+@keyframes pmShine{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes pmUp{from{opacity:0;transform:translateY(18px)}}
+@keyframes pmIn{from{opacity:0}}
+@keyframes pmFloat{50%{translate:0 -10px}}
+body .al .cv>div:first-child>:not(h1){animation:pmUp .8s ease both!important}
+body .al .cv>div:first-child>:nth-child(n+3){animation-delay:.18s!important}
+body .al .mob{animation:pmFloat 6s ease-in-out infinite!important}
+body .pg.on{animation:pmIn .45s ease!important}
+body::after{content:"";position:fixed;top:0;left:0;right:0;height:2px;background:var(--gold);z-index:130;pointer-events:none}
+@media(prefers-reduced-motion:reduce){body .al *,body .pg.on{animation:none!important}}
+/* one font on every page */
+body,body *:not(code):not(pre):not(kbd):not(samp){font-family:'Plus Jakarta Sans',system-ui,sans-serif!important}
+body h4,body h5,body .al .col b,body .al .st span{font-weight:700!important}
+body p,body li,body td,body input,body select,body textarea,body .al p,body .al .feed div{font-weight:400}
+body .al h1{font-size:clamp(40px,5.8vw,84px)}
+body .al h2{font-size:clamp(32px,4.4vw,60px)}
+body .al p{font-size:17px}
+</style>
 </body>
 </html>
