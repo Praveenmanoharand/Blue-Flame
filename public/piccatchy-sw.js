@@ -2,7 +2,7 @@
 // This worker deliberately never caches authenticated HTML, photos, API
 // responses, downloads, OAuth, payments or third-party resources.
 const CACHE_PREFIX='piccatchy-studio-offline-';
-const CACHE=CACHE_PREFIX+'v3'; // Replace old dark offline shells with the self-contained light theme.
+const CACHE=CACHE_PREFIX+'v4'; // Replace old dark offline shells with the self-contained light theme.
 const OFFLINE='/piccatchy-offline.html';
 const ICON='/piccatchy-app-192.png';
 const STATIC=[OFFLINE,ICON];
@@ -14,7 +14,7 @@ self.addEventListener('install',event=>{
     try{
       await cache.addAll(STATIC.map(p=>new Request(new URL(p,self.location.origin),{cache:'reload',credentials:'omit'})));
     }catch(e){await caches.delete(CACHE);throw e;}
-    // Never force an update while a photographer is uploading.
+    // Never force an update while a photographer is uploading. Only a client that requests activation may reload itself.
   })());
 });
 self.addEventListener('activate',event=>{

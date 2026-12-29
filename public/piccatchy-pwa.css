@@ -28,3 +28,12 @@
 .pc-pwa-title,.pc-pwa-os h3{font-family:Manrope,sans-serif;font-weight:300}
 .pc-pwa-primary,.pc-pwa-close,.pc-pwa-badge{font-family:Manrope,sans-serif}
 .pc-pwa-entry,.pc-pwa-dialog,.pc-pwa-dialog *{transition:none!important;animation:none!important}
+.pc-notice-filters{margin:12px 0;flex-wrap:wrap;gap:8px}
+.pc-notice-filters [aria-pressed="true"]{background:#26231e;color:#fff;border-color:#26231e}
+.pc-notice-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #e5ded3}
+.pc-notice-row>div{min-width:0;overflow-wrap:anywhere}.pc-notice-row p{margin:5px 0}.pc-notice-row small{color:#655d52}.pc-notice-row button{flex:none}
+.pc-update-settings{margin-bottom:16px;display:grid;gap:12px}.pc-update-settings p{margin:4px 0;color:#655d52}.pc-update-settings summary{cursor:pointer}
+.pc-update-versions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pc-update-versions>div{padding:12px;border:1px solid #e5ded3;border-radius:14px;overflow-wrap:anywhere}.pc-update-versions small,.pc-update-toggle small{display:block;color:#655d52}.pc-update-versions b{display:block;margin-top:4px}
+.pc-update-toggle{display:flex;align-items:center;gap:12px;padding:10px 0}.pc-update-toggle input{width:20px;height:20px;accent-color:#2d2a26;flex:none}.pc-update-settings [hidden]{display:none!important}
+
+.pc-update-toggle input[type="checkbox"]{appearance:none;width:44px;height:25px;position:relative;padding:0;margin:0;border:1px solid #bcb1a1;border-radius:999px;background:#e9e2d8;cursor:pointer;box-shadow:none}.pc-update-toggle input[type="checkbox"]:checked{background:#27231d;border-color:#27231d}.pc-update-toggle input[type="checkbox"]::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0002;transition:transform .15s}.pc-update-toggle input[type="checkbox"]:checked::after{transform:translateX(19px)}.pc-update-toggle input[type="checkbox"]:focus-visible{outline:2px solid #8a6a2f;outline-offset:3px}

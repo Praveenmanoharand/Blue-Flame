@@ -1008,13 +1008,35 @@ route('GET','/api/jobs/retention/status',{},async c=>{
   const state=entry=>!entry?'never-run':!entry.ok?'failed':now()-entry.finishedAt>15*60000?'stale':entry.failed>0?'degraded':'healthy';
   send(c.res,200,{ok:true,notificationChannel:process.env.RETENTION_EMAIL_ENABLED==='1'&&process.env.RETENTION_EMAIL_API_KEY&&process.env.RETENTION_EMAIL_FROM?'in-app-and-email':'in-app',hosted:{state:state(hosted),lastRun:hosted},local:{state:state(local),lastRun:local}});
 });
+function studioNotifications(uid,includeDismissed=false){
+  const notifications=eventIndex.group(uid).flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null})));for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last)notifications.push({id:'support_'+t.id+'_'+last.at,eventId:t.id,eventName:'PicCatchy Support',kind:'support',message:'Reply to “'+t.subject+'”: '+last.body,createdAt:last.at,expiresAt:t.updatedAt+3650*86400000,readAt:t.studioReadAt>=last.at?t.studioReadAt:null});}notifications.sort((a,b)=>b.createdAt-a.createdAt);
+  notifications.push(...studioAnnouncements(uid));notifications.sort((a,b)=>b.createdAt-a.createdAt); const user=db.users.find(x=>x.id===uid),dismissed=new Set(user?.dismissedNotificationIds||[]);
+ return notifications.filter(n=>includeDismissed||!dismissed.has(n.id));
+}
 route('GET','/api/notifications/retention',{auth:1,adminOnly:1},async c=>{
-  await materializeRetentionNotices(c.s.uid||'');
-  const uid=c.s.uid||'',notifications=eventIndex.group(uid).flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null})));for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last)notifications.push({id:'support_'+t.id+'_'+last.at,eventId:t.id,eventName:'PicCatchy Support',kind:'support',message:'Reply to “'+t.subject+'”: '+last.body,createdAt:last.at,expiresAt:t.updatedAt+3650*86400000,readAt:t.studioReadAt>=last.at?t.studioReadAt:null});}notifications.sort((a,b)=>b.createdAt-a.createdAt);
-  notifications.push(...studioAnnouncements(c.s.uid));notifications.sort((a,b)=>b.createdAt-a.createdAt);send(c.res,200,{notifications,unread:notifications.filter(n=>!n.readAt).length,channel:'in-app'});
+ await materializeRetentionNotices(c.s.uid||'');const notifications=studioNotifications(c.s.uid);
+ send(c.res,200,{notifications,unread:notifications.filter(n=>!n.readAt).length,channel:'in-app'});
 });
 route('POST','/api/notifications/retention/read',{auth:1,adminOnly:1},async c=>{
-  const b=await jbody(c.req,2e4);await mutateDb(()=>{for(const e of eventIndex.group(c.s.uid||''))for(const n of e.retention?.notices||[])if(b.all===true||b.id===n.id)n.readAt=now();for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===c.s.uid&&(b.all===true||b.id===('support_'+t.id+'_'+(t.messages||[]).filter(m=>m.from==='owner').at(-1)?.at))&&(t.messages||[]).some(m=>m.from==='owner'))t.studioReadAt=now();const u=db.users.find(x=>x.id===c.s.uid);if(u){const visible=studioAnnouncements(c.s.uid);u.ownerAnnouncementRead=Object.fromEntries(visible.filter(n=>n.readAt||b.all===true||b.id===n.id).map(n=>[n.id,n.readAt||now()]));}},{durable:true});send(c.res,200,{ok:true});
+ const b=await jbody(c.req,2e4);await mutateDb(()=>{
+ const uid=c.s.uid,u=db.users.find(x=>x.id===uid),visible=studioNotifications(uid),ids=new Set(visible.filter(n=>b.all===true||b.id===n.id).map(n=>n.id));
+ if(b.all!==true&&!ids.size)throw new HE(404,'Notification not found');
+ for(const e of eventIndex.group(uid))for(const n of e.retention?.notices||[])if(ids.has(n.id)&&!n.readAt)n.readAt=now();
+ for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last&&ids.has('support_'+t.id+'_'+last.at)&&!(t.studioReadAt>=last.at))t.studioReadAt=now();}
+ if(u){const active=new Set((db.ownerControl?.announcements||[]).filter(n=>n.expiresAt>now()).map(n=>n.id));u.ownerAnnouncementRead=Object.fromEntries(Object.entries(u.ownerAnnouncementRead||{}).filter(([id])=>active.has(id)));for(const n of visible)if(n.kind==='announcement'&&ids.has(n.id)&&!n.readAt)u.ownerAnnouncementRead[n.id]=now();}
+ },{durable:true});send(c.res,200,{ok:true});
+});
+route('POST','/api/notifications/retention/dismiss',{auth:1,adminOnly:1},async c=>{
+ const b=await jbody(c.req,2e4);const count=await mutateDb(()=>{
+ const uid=c.s.uid,u=db.users.find(x=>x.id===uid);if(!u)throw new HE(401,'Sign in required');
+ const visible=studioNotifications(uid),selected=visible.filter(n=>b.allRead===true?!!n.readAt:n.id===b.id);
+ if(b.allRead!==true&&!selected.length){if(typeof b.id==='string'&&(u.dismissedNotificationIds||[]).includes(b.id))return 0;throw new HE(404,'Notification not found');}
+ if(selected.some(n=>!n.readAt))throw new HE(409,'Mark the notification as read first');
+ const retained=new Set(studioNotifications(uid,true).map(n=>n.id));
+ for(const n of db.ownerControl?.announcements||[])if(n.expiresAt>now())retained.add(n.id);
+ const dismissed=new Set((u.dismissedNotificationIds||[]).filter(id=>retained.has(id)));
+ for(const n of selected)dismissed.add(n.id);u.dismissedNotificationIds=[...dismissed];return selected.length;
+ },{durable:true});send(c.res,200,{ok:true,count});
 });
 route('PUT','/api/events/:id/retention',{auth:1,adminOnly:1},async c=>{
  const b=await jbody(c.req,1e4);const e=await mutateDb(()=>{const ev=ownedEv(c);assertRetentionOpen(ev);const ent=getPlanEnt(c.s.uid),days=retentionDays(ent,b.days);
@@ -1023,6 +1045,16 @@ route('PUT','/api/events/:id/retention',{auth:1,adminOnly:1},async c=>{
  else{if(days<ev.retention.days)throw new HE(409,'Active retention cannot be shortened');ev.retention.days=days;ev.retention.expiresAt=ev.retention.startedAt+days*retention.DAY;}
  return ev;},{durable:true});send(c.res,200,{event:await evPubWithCounts(e,getBaseUrl(c.req,c.s.uid))});
 });
+// Stable release identity for each deployment, and local source builds.
+const appRelease=(()=>{
+ const hash=crypto.createHash('sha256');hash.update(String(process.env.VERCEL_GIT_COMMIT_SHA||'')+'|'+String(process.env.VERCEL_DEPLOYMENT_ID||process.env.VERCEL_URL||''));
+ for(const dir of [ROOT,PUB])for(const name of fs.readdirSync(dir).sort()){
+   if(!/\.(?:js|html|css|webmanifest)$/.test(name))continue;
+   const file=path.join(dir,name);if(fs.statSync(file).isFile()){hash.update(name);hash.update(fs.readFileSync(file));}
+ }
+ const id=hash.digest('hex').slice(0,16),installer=path.join(PUB,'piccatchy-connect-setup.exe');
+ return {id,version:'1.0 · '+id.slice(0,8),connectRelease:fs.existsSync(installer)?crypto.createHash('sha256').update(fs.readFileSync(installer)).digest('hex'):null,changes:['Manage read notifications individually or in bulk.','Check for studio updates and choose when to reload.','Automatic updates wait until the studio is idle.']};
+})();
 const has = f => fs.existsSync(path.join(PUB, f));
 route('GET', '/api/health', {}, c => {
   const ent = getPlanEnt(c.s && c.s.uid);
@@ -3458,12 +3490,12 @@ function serveStatic(req, res, pn) {
   if(f==='piccatchy-offline.html')h['X-Robots-Tag']='noindex, nofollow';
   if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}
   if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
-  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')).digest('hex').slice(0,12) : '';
+  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(f==='blueflame-admin.html'?appRelease.id:'')).digest('hex').slice(0,12) : '';
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
   if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
   const cacheKey=fp+variant;
-  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = fs.readFileSync(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
+  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = fs.readFileSync(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); if(f==='blueflame-admin.html')raw=Buffer.from(raw.toString('utf8').replace('</head>','<meta name="piccatchy-release" content="'+appRelease.id+'">\n</head>')); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
   const ae = String(req.headers['accept-encoding'] || ''); let bodyBuf = c.raw; h.Vary = 'Accept-Encoding';
   if (/\bbr\b/.test(ae)) { c.br = c.br || zlib.brotliCompressSync(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
   else if (/\bgzip\b/.test(ae)) { c.gz = c.gz || zlib.gzipSync(c.raw, { level: 8 }); bodyBuf = c.gz; h['Content-Encoding'] = 'gzip'; }
@@ -3488,6 +3520,8 @@ async function handle(req, res, overrideUrl) {
   if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js|-premium\.css|-fx\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
   if (APP_MODE!=='guest' && /^\/(?:download|install|piccatchy-download\.html)\/?$/.test(pn) && (req.method==='GET'||req.method==='HEAD')) {res.writeHead(302,{Location:'/admin/download','Cache-Control':'no-cache',...SEC});return res.end();}
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
+  // Release checks are public, read-only and do not require a database connection.
+  if(req.method==='GET'&&pn==='/api/app/version')return APP_MODE==='guest'?send(res,404,{error:'not found'}):send(res,200,appRelease);
   apiRequestPressure(now(),true);
   // Reject untrusted scheduler requests before opening a database connection.
   if ((pn==='/api/jobs/retention'||pn==='/api/jobs/retention/status')&&!retentionJobAuthorized(req))return send(res,401,{error:'Unauthorized'});

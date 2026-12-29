@@ -58,8 +58,9 @@ async function login(){const r=await req('POST','/api/auth/login',{email:process
  delete process.env.RETENTION_EMAIL_ENABLED;delete process.env.RETENTION_EMAIL_API_KEY;delete process.env.RETENTION_EMAIL_FROM;global.fetch=originalFetch;
  let n=await j('GET','/api/notifications/retention');assert.equal(n.unread,1);assert.equal(n.notifications[0].kind,'3d');
  // Other photographer cannot read or alter owner notifications or retention.
+ const noticeId=n.notifications[0].id;await j('POST','/api/notifications/retention/dismiss',{id:noticeId},409);
  const ownerCookie=cookie;const signup=await req('POST','/api/auth/signup',{email:'other@test.io',name:'Other',password:'other-password-123'},201);
- cookie=signup.headers.get('set-cookie').split(';')[0];
+ cookie=signup.headers.get('set-cookie').split(';')[0];await j('POST','/api/notifications/retention/dismiss',{id:noticeId},404);
  assert.equal((await j('GET','/api/notifications/retention')).unread,0);
  await j('PUT',p+'/retention',{days:7},403);cookie=ownerCookie;
  await j('POST','/api/notifications/retention/read',{all:true});assert.equal((await j('GET','/api/notifications/retention')).unread,0);
@@ -80,11 +81,12 @@ async function login(){const r=await req('POST','/api/auth/login',{email:process
  const done=(await j('GET','/api/events')).events[0];assert.equal(done.retention.state,'purged');assert.equal(done.retention.deleted,2);assert.equal(done.stats.searches,1);
  assert.equal(fs.existsSync(path.join(folder,'photos',photo.id)),false);assert.equal(fs.existsSync(source),true);
  assert.equal((await j('GET','/api/notifications/retention')).notifications.filter(n=>n.kind==='purged').length,1);
+ await j('POST','/api/notifications/retention/read',{id:noticeId});await j('POST','/api/notifications/retention/dismiss',{id:noticeId});assert.equal((await j('POST','/api/notifications/retention/dismiss',{id:noticeId})).count,0);assert.ok(!(await j('GET','/api/notifications/retention')).notifications.some(n=>n.id===noticeId));await j('POST','/api/notifications/retention/read',{all:true});await j('POST','/api/notifications/retention/dismiss',{allRead:true});assert.equal((await j('GET','/api/notifications/retention')).notifications.length,0);
  await j('GET','/api/jobs/retention');
  // Reload from disk to verify durable expiry, notices, faces and history.
  await new Promise(resolve=>setTimeout(resolve,300)); // drain the previous server's deferred disk saves before simulating restart
  delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);
- assert.equal((await j('GET','/api/events')).events[0].retention.state,'purged');assert.equal((await j('GET','/api/stats')).faces,0);
+ assert.equal((await j('GET','/api/notifications/retention')).notifications.length,0,'dismissed notices stay dismissed after restart');assert.equal((await j('GET','/api/events')).events[0].retention.state,'purged');assert.equal((await j('GET','/api/stats')).faces,0);
  const status=await j('GET','/api/jobs/retention/status');assert.equal(status.hosted.state,'healthy');assert.equal(status.hosted.lastRun.ok,true);assert.equal(status.notificationChannel,'in-app');
  // Legacy photos are not deleted on installation; explicit enrollment starts a fresh window.
  const catalog=JSON.parse(fs.readFileSync(path.join(folder,'db.json'),'utf8'));const old=catalog.events.find(e=>e.id===event.id);

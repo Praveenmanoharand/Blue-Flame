@@ -25,6 +25,11 @@ const tick=()=>new Promise(r=>setImmediate(r));
  assert.equal($('retention_notices').hidden,true,'mark read cannot reopen');assert.match($('retention_list').innerHTML,/No notifications yet/);
  $('retention_bell').onclick();pending.shift()({unread:0,notifications:[]});await tick();$('retention_notices').keydown({key:'Escape'});assert.equal($('retention_notices').hidden,true);
  $('retention_bell').onclick();vm.runInContext('resetRetentionPanel()',ctx);pending.shift()(data);await tick();assert.equal($('retention_notices').hidden,true);assert.equal($('retention_bell').textContent,'Notifications');
+ vm.runInContext('refreshRetentionNotices()',ctx);pending.shift()({unread:1,notifications:[...data.notifications,{id:'n2',eventName:'Read notice',message:'Old notification',readAt:1,createdAt:1}]});await tick();
+ assert.match($('retention_list').innerHTML,/Mark read/);assert.match($('retention_list').innerHTML,/Delete/);
+ $('retention_done').onclick();assert.match($('retention_list').innerHTML,/Read notice/);assert.doesNotMatch($('retention_list').innerHTML,/Expiry warning/);
+ $('retention_unread').onclick();assert.match($('retention_list').innerHTML,/Expiry warning/);assert.doesNotMatch($('retention_list').innerHTML,/Read notice/);
+ const clear=$('retention_clear').onclick();pending.shift()({ok:true,count:1});await tick();pending.shift()(data);await clear;assert.equal($('retention_clear').disabled,true);
  console.log('PASS notification panel: default hidden, manual open, close, Escape, background refresh, late responses, mark read and logout.');
 })().catch(e=>{console.error(e);process.exitCode=1});
 
