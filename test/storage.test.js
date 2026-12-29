@@ -27,7 +27,7 @@ const {createTransport}=require('./offline-transport');
   // 2. S3 createStore integration test against a local mock S3 HTTP server
   {
     let uploadedData = null;
-    let deletedPath = null;
+    let deletedPath = null, batchResponse=200;
     const mockS3 = http.createServer((req, res) => {
       const u = req.url;
       if (req.method === 'PUT') {
@@ -46,6 +46,11 @@ const {createTransport}=require('./offline-transport');
           res.writeHead(404);
           res.end('Not Found');
         }
+      } else if(req.method==='POST'){
+        const chunks=[];req.on('data',c=>chunks.push(c));req.on('end',()=>{
+          const body=Buffer.concat(chunks).toString();assert.equal(u,'/test-bucket?delete=');assert.ok(body.includes('<Key>events/p_1234567890abcdef</Key>'));
+          res.writeHead(batchResponse);res.end(batchResponse===200?'<DeleteResult><Deleted><Key>events/p_1234567890abcdef</Key></Deleted><Error><Key>events/p_1234567890abcdef.t</Key><Code>AccessDenied</Code></Error></DeleteResult>':'');
+        });
       } else if (req.method === 'DELETE') {
         deletedPath = u;
         uploadedData = null;
@@ -90,6 +95,11 @@ const {createTransport}=require('./offline-transport');
       const objAfter = await store.open('p_1234.jpg');
       assert.equal(objAfter, null);
       console.log('  ok  S3 store del successfully deletes object');
+      const names=['p_1234567890abcdef','p_1234567890abcdef.t'];
+      assert.deepEqual(await store.delMany(names),new Set([names[0]]));
+      batchResponse=501;assert.equal(await store.delMany(names),null);
+      assert.equal(await store.delMany(['unmanaged-photo']),null);
+      console.log('  ok  S3 batch delete scopes keys to prefix, reports per-object failure, rejects unmanaged keys and supports fallback');
     } finally {
       global.fetch=originalFetch;mockS3.close();
     }

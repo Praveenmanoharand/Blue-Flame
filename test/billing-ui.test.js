@@ -27,9 +27,9 @@ function fixture({verify=active,sync=[free],action='success',stale=false}={}){
  f=fixture({stale:true});await f.click();assert.equal(f.ctx.BILLING.plan,'free');assert.deepEqual(f.renders,[]);assert.equal(f.calls.filter(x=>x.endsWith('/sync')).length,0);
  f=fixture();await f.run();Object.assign(f.ctx,{planKey:()=>f.ctx.BILLING.plan,events:[],esc:v=>String(v),abCycle:'monthly',formatGrowthMoney:v=>String(v)});
  const render=html.slice(html.indexOf('async function renderBilling('),html.indexOf('/* ===== auth ===== */'));
- f.ctx.BILLING.features={maxActiveEvents:null,maxPhotosPerEvent:5000,maxUploaderTokens:2,maxUploadBytes:10000000};f.ctx.BILLING.usage={activeEvents:0,tokens:0};
+ f.ctx.BILLING.features={maxActiveEvents:4,maxPhotosPerEvent:2000,maxUploaderTokens:2,maxUploadBytes:10000000};f.ctx.BILLING.usage={activeEvents:0,tokens:0};
  vm.runInContext(render,f.ctx);await vm.runInContext('renderBilling(false)',f.ctx);
- assert.match(f.$('bill_summary').innerHTML,/Active Plan: Pro/);assert.match(f.$('bill_summary').innerHTML,/5000/);assert.match(f.$('bill_cards').innerHTML,/Current Plan/);assert.equal(f.calls.filter(x=>x.endsWith('/status')).length,0);
+ assert.match(f.$('bill_summary').innerHTML,/Active Plan: Pro/);assert.match(f.$('bill_summary').innerHTML,/2000/);assert.match(f.$('bill_cards').innerHTML,/Current Plan/);assert.equal(f.calls.filter(x=>x.endsWith('/status')).length,0);
  f.ctx.BILLING.billing={...active.billing,status:'cancelled',currentEnd:Date.now()+86400000,cancelAtCycleEnd:true,cancellationRequest:{state:'review'}};await vm.runInContext('renderBilling(false)',f.ctx);
  assert.match(f.$('bill_summary').innerHTML,/CANCELLATION PENDING/);assert.match(f.$('bill_summary').innerHTML,/Retry cancellation/);assert.match(f.$('bill_summary').innerHTML,/Paid access until/);
  f.ctx.BILLING.billing.cancellationRequest.state='confirmed';await vm.runInContext('renderBilling(false)',f.ctx);assert.match(f.$('bill_summary').innerHTML,/CANCELLED/);assert.match(f.$('bill_summary').innerHTML,/Ends on/);assert.doesNotMatch(f.$('bill_summary').innerHTML,/Retry cancellation/);

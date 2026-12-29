@@ -362,7 +362,7 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     // Studio gates must still reject on Pro!
     assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '5678' })).r.status, 403);
     assert.equal((await J('PUT', `/api/events/${ev1.id}/guest`, { event: { whiteLabel: true } })).r.status, 403);
-    console.log('  ok  Pro plan unlocks unlimited events, 2nd token, watermark, WhatsApp & Lightroom while gating Studio features');
+    console.log('  ok  Pro plan unlocks four active events, 2nd token, watermark, WhatsApp & Lightroom while gating Studio features');
 
     // Upgrade to STUDIO via Razorpay Checkout flow
     const subStudio = await J('POST', '/api/billing/subscribe', { plan: 'studio', cycle: 'annual', name: 'Studio Alpha', email: 'owner@studio.test' });

@@ -825,25 +825,40 @@ const rmFiles = (id, storage=db.photos.find(p=>p.id===id)?.storage) => {
     if ((!storage || storage==='postgres') && kvStore) kvStore.delBlob(id + x).catch(() => {});
   });
 };
-async function removePhotoFiles(p) {
+async function removePhotoFiles(p,cloudAlreadyDeleted=false) {
   for(const [key,entry] of wmPreviewCache)if(JSON.parse(key)[0]===p.id){wmCachedBytes-=entry.buf.length;wmPreviewCache.delete(key);}
   if(!/^p_[a-f0-9]{16}$/.test(p.id))throw new Error('Invalid managed photo ID');
   if(p.storage==='postgres'&&!kvStore)throw new HE(503,'PostgreSQL photo storage is unavailable');
   if(p.storage==='s3'&&!s3Store)throw new HE(503,'Object storage is unavailable');
+  // A failed staging-object removal must also be retried on managed photo deletion.
+  if(p.storage==='s3'&&s3Store&&!cloudAlreadyDeleted)await s3Store.del('upload_'+p.id);
   // Only managed copies; never camera source files or migrated laptop backups.
   for(const suffix of ['', '.t', '.w']){
     if((!p.storage||p.storage==='postgres')&&kvStore)await kvStore.delBlob(p.id+suffix);
-    if((!p.storage||p.storage==='s3')&&s3Store)await s3Store.del(p.id+suffix);
+    if((!p.storage||p.storage==='s3')&&s3Store&&!cloudAlreadyDeleted)await s3Store.del(p.id+suffix);
     if(p.storage!=='postgres') {
       if(IS_VERCEL&&p.storage==='local')throw new HE(503,'Managed laptop copies require the laptop cleanup worker');
       try{await fs.promises.unlink(path.join(PH,p.id+suffix));}catch(e){if(e.code!=='ENOENT')throw e;}
     }
   }
 }
+const managedCloudKeys=p=>['upload_'+p.id,p.id,p.id+'.t',p.id+'.w'];
+async function removeRetentionBatch(photos,budget){
+  let confirmed=null;
+  if(photos.length>24&&s3Store&&photos.every(p=>p.storage==='s3'&&/^p_[a-f0-9]{16}$/.test(p.id))){
+    if(performance.now()+5000>budget)return photos.map(()=>undefined);
+    try{confirmed=await s3Store.delMany(photos.flatMap(managedCloudKeys));}catch{return photos.map(()=>null);}
+  }
+  return mapLimit(photos,4,async p=>{
+    if(performance.now()>budget)return undefined;
+    if(confirmed&&managedCloudKeys(p).some(k=>!confirmed.has(k)))return null;
+    try{await removePhotoFiles(p,confirmed!==null);return p.id;}catch{return null;}
+  });
+}
 function assertRetentionOpen(e){if(!e||retention.expired(e,now()))throw new HE(410,'Event photo retention has expired');}
-function retentionDays(ent,value){const cap=ent.features.maxRetentionDays||7;const days=value===undefined?cap:value;if(![7,15,30].includes(days))throw new HE(400,'Choose 7, 15 or 30 days');if(days>cap)throw planErr('Retention exceeds your plan limit.',days===30?'studio':'pro',ent.plan);return days;}
+function retentionDays(ent,value){const cap=ent.features.maxRetentionDays||0.25;const days=value===undefined?cap:value;if(![0.25,0.5,1].includes(days))throw new HE(400,'Retention is fixed by your plan: 6, 12 or 24 hours. Refresh the app.');if(days>cap)throw planErr('Retention exceeds your plan limit.',days===1?'studio':'pro',ent.plan);if(days!==cap)throw new HE(400,'Retention is fixed at '+cap*24+' hours for your plan.');return days;}
 function assertUploadOpen(e){assertRetentionOpen(e);if(!e.retention&&eventPhotosFor(e.id).length)throw new HE(409,'Set retention for this existing event before uploading more photos.');}
-function startRetention(e,ent){if(!e.retention)e.retention=retention.create(retentionDays(ent));retention.start(e.retention,ent.features.maxRetentionDays||7,now());}
+function startRetention(e,ent){if(!e.retention)e.retention=retention.create(retentionDays(ent));retention.start(e.retention,ent.features.maxRetentionDays||0.25,now());}
 // The scheduler credential is separate from any photographer login or uploader token.
 function retentionJobAuthorized(req){
   const secret=process.env.RETENTION_JOB_SECRET||process.env.CRON_SECRET||'',provided=String(req.headers.authorization||'');
@@ -889,19 +904,23 @@ async function runRetention(source='hosted'){
         retention.notice(e,k,now());const r=e.retention;
         if(!retention.expired(e,now())||r.leaseUntil>now()||r.nextAttemptAt>now())return null;
         const all=eventPhotosFor(e.id);
-        const photos=all.filter(p=>!IS_VERCEL||p.storage!=='local').slice(0,24);
+        const eligible=all.filter(p=>!IS_VERCEL||p.storage!=='local');
+        const cloud=eligible.filter(p=>p.storage==='s3');
+        // Prefer large cloud-only claims, do not mix local/legacy files in multi-delete.
+        const photos=cloud.length>24&&s3Store?cloud.slice(0,200):eligible.slice(0,24);
         r.lastAttemptAt=now();
         if(all.length&&!photos.length)return null;
         e.status='Ended';r.state='cleaning';r.lease=rid(12);r.leaseUntil=now()+120000;
         return {eid:e.id,lease:r.lease,photos:photos.map(p=>({...p}))};
       },{durable:true});
       if(!claim)continue;
-      const results=await mapLimit(claim.photos,4,async p=>{if(performance.now()>budget)return undefined;try{await removePhotoFiles(p);return p.id;}catch{return null;}});
+      const results=await removeRetentionBatch(claim.photos,budget);
       const ids=new Set(results.filter(Boolean));deleted+=ids.size;failed+=results.filter(x=>x===null).length;
       await mutateDb(()=>{
         const e=getEv(claim.eid);if(!e||e.retention.lease!==claim.lease)return;
         const r=e.retention;db.photos=db.photos.filter(p=>p.eid!==e.id||!ids.has(p.id));FACES=FACES.filter(f=>f.eid!==e.id||!ids.has(f.pid));reindex();
         r.deleted=(r.deleted||0)+ids.size;r.leaseUntil=0;r.lease=null;
+        if(!eventPhotosFor(e.id).length&&e.deletionRequestedAt){finishEventDeletion(e);return;}
         if(!eventPhotosFor(e.id).length){FACES=FACES.filter(f=>f.eid!==e.id);reindex();r.state='purged';r.purgedAt=now();const pf=getProofing(e);pf.selectedIds=[];pf.photoNotes={};retention.notice(e,'purged',now());}
         else if(results.some(x=>x===null)){r.attempts=(r.attempts||0)+1;r.nextAttemptAt=now()+Math.min(3600000,60000*2**Math.min(r.attempts,6));}
         else{r.attempts=0;r.nextAttemptAt=0;}
@@ -920,7 +939,7 @@ async function runRetention(source='hosted'){
     throw e;
   }finally{retentionRunning=false;}
 }
-const retentionLabels={'3d':'3 days remaining','24h':'24 hours remaining','1h':'1 hour remaining',expired:'Photo access expired',purged:'Managed photos deleted'};
+const retentionLabels={'3h':'3 hours remaining','3d':'3 days remaining','24h':'24 hours remaining','1h':'1 hour remaining',expired:'Photo access expired',purged:'Managed photos deleted'};
 async function deliverRetentionEmails(budget){
   // PicCatchy uses dashboard notifications by default. Email is explicitly opt-in.
   if(process.env.RETENTION_EMAIL_ENABLED!=='1')return;
@@ -1299,7 +1318,7 @@ for (const p of ['/api/events', '/api/admin/events']) {
       if (ent.features.maxActiveEvents !== null) {
         const activeCount = eventIndex.group(c.s.uid||'').filter(x => x.status !== 'Ended' && !retention.expired(x,now())).length;
         if (activeCount >= ent.features.maxActiveEvents) {
-          throw planErr(`Free plan allows ${ent.features.maxActiveEvents} active event at a time. End the current event or upgrade to Pro for unlimited events.`, 'pro', ent.plan);
+          throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active events. End an existing event before creating another.`, ent.plan==='free'?'pro':'studio', ent.plan);
         }
       }
       const ev = {
@@ -1335,7 +1354,7 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
         if(b.status!=='Ended')assertRetentionOpen(ev);
         if(ev.status!==b.status&&b.status!=='Ended'){
           const ent=getPlanEnt(c.s.uid),othersActive=eventIndex.group(c.s.uid).filter(x=>x.id!==ev.id&&x.status!=='Ended'&&!retention.expired(x,now())).length;
-          if(ent.features.maxActiveEvents!==null&&othersActive>=ent.features.maxActiveEvents)throw planErr(ent.spec.name+' plan allows '+ent.features.maxActiveEvents+' active event at a time. Upgrade to Pro for unlimited active events.','pro',ent.plan);
+          if(ent.features.maxActiveEvents!==null&&othersActive>=ent.features.maxActiveEvents)throw planErr(ent.spec.name+' plan allows '+ent.features.maxActiveEvents+' active events. End an existing event first.',ent.plan==='free'?'pro':'studio',ent.plan);
         }
       }
       const name=b.name!==undefined?clean(b.name,80)||ev.name:ev.name,changeFns=b.multi!==undefined||b.fns!==undefined,
@@ -1350,21 +1369,40 @@ for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
     send(c.res, 200, { event: await evPubWithCounts(e, getBaseUrl(c.req, c.s && c.s.uid)) });
   });
 }
+// A deletion request closes access before any potentially slow object operations.
+// For large galleries the durable retention worker completes the purge in batches.
+function finishEventDeletion(e){
+  db.photos=db.photos.filter(p=>p.eid!==e.id);
+  FACES=FACES.filter(f=>f.eid!==e.id);
+  db.reports=db.reports.filter(r=>r.eid!==e.id);
+  db.events=db.events.filter(x=>x!==e);
+  db.staffGrants=(db.staffGrants||[]).filter(g=>g.eid!==e.id);
+  reindex();
+}
 for (const p of ['/api/events/:id', '/api/admin/events/:id']) {
   route('DELETE', p, { auth: 1, adminOnly: 1 }, async c => {
-    await mutateDb(async () => {
-      const e = getEv(c.p.id);
-      if (!e) throw new HE(404, 'no such event');
-      if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
-      for(const photo of db.photos.filter(p => p.eid === e.id)) await removePhotoFiles(photo);
-      db.photos = db.photos.filter(p => p.eid !== e.id);
-      FACES = FACES.filter(f => f.eid !== e.id);
-      db.reports = db.reports.filter(r => r.eid !== e.id);
-      db.events = db.events.filter(x => x !== e);
-      db.staffGrants=(db.staffGrants||[]).filter(g=>g.eid!==e.id);
-      reindex();
-    }, { saveFaces: true });
-    send(c.res, 200, { ok: true });
+    const count=await mutateDb(()=>{
+      const e=getEv(c.p.id);
+      if(!e)throw new HE(404,'no such event');
+      if((e.ownerId||'')!==(c.s.uid||''))throw new HE(403,'you do not own this event');
+      e.deletionRequestedAt=e.deletionRequestedAt||now();
+      e.status='Ended';
+      e.retention=e.retention||retention.create(getPlanEnt(c.s.uid).features.maxRetentionDays);
+      e.retention.state='cleaning';
+      e.retention.expiresAt=Math.min(e.retention.expiresAt||now(),now());
+      return eventPhotosFor(e.id).length;
+    },{durable:true});
+    if(count>24)return send(c.res,202,{ok:true,cleanupPending:true});
+    const pending=await mutateDb(async()=>{
+      const e=getEv(c.p.id);
+      if(!e)return false;
+      if((e.ownerId||'')!==(c.s.uid||'')||!e.deletionRequestedAt)throw new HE(403,'you do not own this event');
+      if(IS_VERCEL&&eventPhotosFor(e.id).some(p=>p.storage==='local'))return true;
+      if(e.retention.leaseUntil>now())return true;
+      for(const photo of eventPhotosFor(e.id))await removePhotoFiles(photo);
+      finishEventDeletion(e);return false;
+    },{durable:true,saveFaces:true});
+    send(c.res,pending?202:200,{ok:true,cleanupPending:pending});
   });
 }
 for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
@@ -1380,7 +1418,7 @@ for (const p of ['/api/events/:id/go-live', '/api/admin/events/:id/go-live']) {
         const ent = getPlanEnt(c.s && c.s.uid);
         const othersActive = db.events.filter(x => (x.ownerId || '') === (c.s.uid || '') && x.id !== evTarget.id && x.status !== 'Ended' && !retention.expired(x,now()) && !(exclusive && x.status === 'Live')).length;
         if (ent.features.maxActiveEvents !== null && othersActive >= ent.features.maxActiveEvents) {
-          throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active event at a time. Upgrade to Pro for unlimited active events.`, 'pro', ent.plan);
+          throw planErr(`${ent.spec.name} plan allows ${ent.features.maxActiveEvents} active events. End an existing event first.`, ent.plan==='free'?'pro':'studio', ent.plan);
         }
       }
       if (exclusive) {

@@ -60,6 +60,29 @@ function createStore(c) {
       if(!r.ok||/<(?:\w+:)?Error(?:\s|>)/i.test(body))throw new Error('S3 verified copy '+r.status);
     },
     async del(n) { const r = await req('DELETE', n); if (!r.ok && r.status !== 404) throw new Error('S3 delete ' + r.status); },
+    // Verbose multi-delete: confirm each exact key, never trust HTTP 200 alone.
+    // Unsupported providers/prefixes fall back to the existing individual DELETE path.
+    async delMany(names) {
+      if(!Array.isArray(names)||!names.length||names.length>1000)throw Error('Invalid S3 delete batch');
+      const prefix=c.prefix||'';
+      if(!/^[A-Za-z0-9._/-]*$/.test(prefix)||names.some(n=>!/^(?:upload_)?p_[a-f0-9]{16}(?:\.t|\.w)?$/.test(n)))return null;
+      const keys=new Map(names.map(n=>[prefix+n,n]));
+      const body=Buffer.from('<Delete xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'+[...keys.keys()].map(k=>'<Object><Key>'+k+'</Key></Object>').join('')+'</Delete>');
+      const u=c.endpoint.replace(/\/$/,'')+'/'+c.bucket+'?delete=';
+      const h=sign({method:'POST',url:u,region:c.region||'us-east-1',accessKey:c.accessKey,secretKey:c.secretKey,body,headers:{'content-type':'application/xml','content-md5':crypto.createHash('md5').update(body).digest('base64')}});delete h.host;
+      const r=await fetch(u,{method:'POST',headers:h,body,signal:AbortSignal.timeout(5000)});
+      if([400,404,405,501].includes(r.status))return null;
+      if(!r.ok)throw Error('S3 batch delete '+r.status);
+      const xml=await r.text();
+      if(!/<(?:\w+:)?DeleteResult(?:\s|>)/.test(xml)||!/<\/(?:\w+:)?DeleteResult\s*>/.test(xml))return null;
+      const confirmed=new Set(),errors=new Set();
+      for(const m of xml.matchAll(/<(?:\w+:)?(Deleted|Error)(?:\s[^>]*)?>([\s\S]*?)<\/(?:\w+:)?\1>/g)){
+        const k=/<(?:\w+:)?Key>([^<]*)<\/(?:\w+:)?Key>/.exec(m[2]);
+        if(k&&keys.has(k[1]))(m[1]==='Deleted'?confirmed:errors).add(keys.get(k[1]));
+      }
+      for(const n of errors)confirmed.delete(n);
+      return confirmed.size||errors.size?confirmed:null;
+    },
     presignGet(n, opts = {}) {
       const extraQuery = {};
       if (opts.disposition) extraQuery['response-content-disposition'] = opts.disposition;
