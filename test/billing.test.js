@@ -54,6 +54,8 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
   const RZP_KEY = 'rzp_test_local123';
   const cancelledSubs = [];
   const subsStore = new Map();
+  const plansStore = new Map();
+  let loseNextSubscription = false;
   let planCounter = 0;
   let subCounter = 0;
 
@@ -71,9 +73,12 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
       }
       if (req.method === 'POST' && req.url === '/v1/plans') {
         const id = 'plan_test_' + (++planCounter);
+        plansStore.set(id,{id,...body});
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify({ id, ...body }));
       }
+      const planGet = /^\/v1\/plans\/([^/]+)$/.exec(req.url);
+      if(req.method==='GET'&&planGet){const p=plansStore.get(planGet[1]);res.writeHead(p?200:404,{'Content-Type':'application/json'});return res.end(JSON.stringify(p||{}));}
       if (req.method === 'POST' && req.url === '/v1/subscriptions') {
         const id = 'sub_test_' + (++subCounter);
         const sub = {
@@ -86,6 +91,7 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
           current_end: Math.floor(Date.now() / 1000) + 30 * 86400
         };
         subsStore.set(id, sub);
+        if(loseNextSubscription){loseNextSubscription=false;res.writeHead(502);return res.end('{}');}
         res.writeHead(200, { 'Content-Type': 'application/json' });
         return res.end(JSON.stringify(sub));
       }
@@ -203,7 +209,15 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     console.log('  ok  Free tier strictly enforces 1-event, 1-token, watermark, social card, PIN & Lightroom gates');
 
     // Upgrade to PRO via Razorpay Checkout flow
-    const subPro = await J('POST', '/api/billing/subscribe', { plan: 'pro', cycle: 'monthly', name: 'Studio Alpha', email: 'owner@studio.test' });
+    const proReq={plan:'pro',cycle:'monthly',name:'Studio Alpha',email:'owner@studio.test'};
+    const simultaneous=await Promise.all([J('POST','/api/billing/subscribe',proReq),J('POST','/api/billing/subscribe',proReq)]);
+    assert.deepEqual(simultaneous.map(x=>x.r.status).sort(),[200,409]);assert.equal(subCounter,1);
+    const subPro=simultaneous.find(x=>x.r.status===200);
+    assert.equal((await J('POST','/api/billing/subscribe',proReq)).j.subscriptionId,subPro.j.subscriptionId);
+    assert.equal((await J('POST','/api/billing/subscribe',{...proReq,cycle:'annual'})).r.status,409);
+    assert.equal((await J('POST','/api/billing/subscribe',{...proReq,couponCode:'OTHER'})).r.status,409);
+    assert.equal(subCounter,1);
+    console.log('  ok  Concurrent checkout, mismatched billing cycle/coupon and repeated click cannot create duplicate subscriptions');
     assert.equal(subPro.r.status, 200);
     assert.equal(subPro.j.keyId, RZP_KEY);
     assert.ok(subPro.j.subscriptionId.startsWith('sub_test_'));
@@ -232,6 +246,17 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     assert.equal((await J('GET','/api/billing/status')).j.plan,'free');
     assert.equal((await J('POST','/api/billing/verify',{razorpay_payment_id:'pay_pro_1',razorpay_subscription_id:subPro.j.subscriptionId,razorpay_signature:proSig})).r.status,403);
     assert.equal((await J('POST','/api/billing/cancel',{})).r.status,400);
+    const ambiguousBefore=subCounter;loseNextSubscription=true;
+    const ambiguousReq={...proReq,email:'other@studio.test'};
+    assert.equal((await J('POST','/api/billing/subscribe',ambiguousReq)).r.status,502);
+    const review=(await J('GET','/api/billing/status')).j.billing.checkoutReview;
+    assert.equal(review.state,'attention');assert.ok(review.reference);
+    const persisted=JSON.parse(fs.readFileSync(path.join(DATA,'db.json'),'utf8')).users.find(u=>u.email==='other@studio.test');
+    assert.equal(persisted.billing.checkoutAttempt.id,review.reference);assert.equal(persisted.billing.checkoutAttempt.phase,'attention');
+    assert.equal(subsStore.get('sub_test_'+(ambiguousBefore+1)).notes.checkout_attempt,review.reference);
+    assert.equal((await J('POST','/api/billing/subscribe',ambiguousReq)).r.status,409);
+    assert.equal((await J('POST','/api/billing/sync')).r.status,409);assert.equal(subCounter,ambiguousBefore+1);
+    console.log('  ok  Provider created subscription but response lost: further checkout blocked with support reference');
     const recoveryUser=await J('POST','/api/auth/signup',{name:'Recovery studio',email:'recovery@studio.test',password:'strong-pass-word-3'});
     assert.equal(recoveryUser.r.status,201);cookie=recoveryUser.r.headers.get('set-cookie').split(';')[0];
     const recoverOrder=(await J('POST','/api/billing/subscribe',{plan:'pro',cycle:'monthly',name:'Other studio',email:'other@studio.test'})).j;

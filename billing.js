@@ -151,6 +151,7 @@ function publicBillingSummary(db, nowMs = Date.now()) {
     cancelAtCycleEnd: !!b.cancelAtCycleEnd,
     previousCancellationPending: !!b.previousCancellationPending,
     pendingCheckoutCount: Object.keys(b.pending).length,
+    checkoutReview: b.checkoutAttempt && b.checkoutAttempt.phase !== 'preparing' ? { reference: b.checkoutAttempt.id, state: b.checkoutAttempt.phase } : null,
     updatedAt: b.updatedAt || 0,
     history: (b.history || []).slice(0, 12)
   };
@@ -254,7 +255,7 @@ function createRazorpayClient({
     });
   }
 
-  async function createSubscription({ planId, tier, cycle, name, email }) {
+  async function createSubscription({ planId, tier, cycle, name, email, checkoutAttempt }) {
     return request('POST', '/subscriptions', {
       plan_id: planId,
       total_count: cycle === 'annual' ? 10 : 60,
@@ -264,13 +265,17 @@ function createRazorpayClient({
         tier,
         cycle,
         studio: String(name || '').slice(0, 80),
-        email: String(email || '').slice(0, 120)
+        email: String(email || '').slice(0, 120),
+        ...(checkoutAttempt ? { checkout_attempt: checkoutAttempt } : {})
       }
     });
   }
 
   async function fetchSubscription(subscriptionId) {
     return request('GET', `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+  }
+  async function fetchPlan(planId) {
+    return request('GET', `/plans/${encodeURIComponent(planId)}`);
   }
 
   async function cancelSubscription(subscriptionId, { atCycleEnd = true } = {}) {
@@ -285,6 +290,7 @@ function createRazorpayClient({
     request,
     createPlan,
     createSubscription,
+    fetchPlan,
     fetchSubscription,
     cancelSubscription
   };

@@ -51,7 +51,8 @@ const j=async(...args)=>(await req(...args)).json(),ck=r=>r.headers.get('set-coo
  await req('POST','/api/billing/subscribe',{...subReq,couponAmountPaise:1},409,referred);assert.equal(providerCalls,0);
  const [a,z]=await Promise.all([req('POST','/api/billing/subscribe',subReq,200,referred),req('POST','/api/billing/subscribe',{...subReq,email:'referred-social@example.test'},409,social)]);
  const order=await a.json();assert.equal(order.amountPaise,119920);assert.equal(providerPlans.get(order.planId).item.amount,119920);assert.equal(providerCalls,2);
- const retry=await j('POST','/api/billing/subscribe',subReq,200,referred);assert.equal(retry.subscriptionId,order.subscriptionId);assert.equal(providerCalls,2);
+ const retry=await j('POST','/api/billing/subscribe',subReq,200,referred);assert.equal(retry.subscriptionId,order.subscriptionId);assert.equal(providerCalls,3);
+ await req('POST','/api/billing/subscribe',{plan:'pro',cycle:'monthly',name:subReq.name,email:subReq.email},409,referred);assert.equal(providerSubs.size,1);
  const remote=providerSubs.get(order.subscriptionId);remote.status='active';remote.current_start=Math.floor(at/1000);remote.current_end=Math.floor(at/1000)+86400;
  const paymentId='pay_growth',sig=crypto.createHmac('sha256',process.env.RAZORPAY_KEY_SECRET).update(paymentId+'|'+order.subscriptionId).digest('hex');
  const verification={razorpay_payment_id:paymentId,razorpay_subscription_id:order.subscriptionId,razorpay_signature:sig};
