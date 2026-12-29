@@ -9,10 +9,11 @@
   mac:{name:'MacBook',steps:['Open this page on your Mac in Safari, Chrome or Edge.','Safari (macOS Sonoma or later): File → Add to Dock. Chrome or Edge: open the browser install icon or website installation menu.','Confirm adding the app, then open PicCatchy from the Dock or Applications.']}
  };
  let current=detected,installed=mode.matches||navigator.standalone===true,busy=false,registrationFailed=false;
+ const inAppScope=location.pathname==='/studio-app/install'||location.pathname==='/studio-app/install/';
  const secure=window.isSecureContext&&/^https?:$/.test(location.protocol);
  function paint(){
   go.disabled=busy;
-  go.textContent=installed?'Open Dashboard':mobile?'Continue in browser':busy?'Waiting for browser…':current!==detected?'View '+os[current].name+' installation steps':'Install for '+os[current].name;
+  go.textContent=installed?'Open Dashboard':mobile?'Continue in browser':busy?'Waiting for browser…':current!==detected?'View '+os[current].name+' installation steps':(!inAppScope?'Continue to '+os[current].name+' setup':'Install for '+os[current].name);
  }
  function select(k){
   current=k;
@@ -44,9 +45,11 @@
  mode.addEventListener?.('change',()=>{if(mode.matches){installed=true;paint()}});
  go.addEventListener('click',async()=>{
   if(busy)return;
-  if(installed||mobile){location.assign('/admin#/app/overview');return}
+  if(mobile){location.assign('/admin#/app/overview');return}
+  if(installed){location.assign('/studio-app/#/app/overview');return}
   if(!secure){manual('Open PicCatchy on HTTPS (or localhost for testing) to install the desktop app.');return}
   if(current!==detected){manual('Use these steps on your '+os[current].name+'. Installation must happen on that device.');return}
+  if(!inAppScope){location.assign('/studio-app/install');return;}
   const pending=window.pcDownloadPrompt;
   if(!pending){manual(registrationFailed?'The automatic installer is unavailable. Use the browser installation steps below.':'Use the browser installation steps below. The install option appears in supported browsers; no setup file is needed.');return}
   window.pcDownloadPrompt=null;busy=true;paint();msg.textContent='Confirm installation in your browser.';
@@ -59,12 +62,13 @@
   }catch{if(!installed)manual('The install prompt could not open. Use the browser menu steps below.')}
   finally{busy=false;paint()}
  });
- if(secure&&'serviceWorker' in navigator){
-  navigator.serviceWorker.register('/piccatchy-sw.js',{scope:'/admin',updateViaCache:'none'}).catch(()=>{registrationFailed=true;if(!installed&&!window.pcDownloadPrompt)msg.textContent='Automatic installation may be unavailable. The browser menu instructions still work.'});
+ if(secure&&inAppScope&&'serviceWorker' in navigator){
+  navigator.serviceWorker.register('/studio-app/piccatchy-sw.js',{scope:'/studio-app/',updateViaCache:'none'}).catch(()=>{registrationFailed=true;if(!installed&&!window.pcDownloadPrompt)msg.textContent='Automatic installation may be unavailable. The browser menu instructions still work.'});
  }
  select(current);ready();
  if(mobile)msg.textContent='Guests can use PicCatchy directly in a browser. Install the desktop app from a Windows or Mac computer.';
  else if(!secure)msg.textContent='Desktop installation requires HTTPS or localhost.';
+ else if(!inAppScope&&!installed)msg.textContent='Continue to the dedicated desktop installation page. Regular website links remain in your browser.';
  else if(!window.pcDownloadPrompt&&!installed)msg.textContent='If your browser does not show an install prompt, use the Windows or Mac guide below.';
 
 })();

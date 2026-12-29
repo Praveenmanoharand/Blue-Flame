@@ -975,7 +975,7 @@ route('POST','/api/super-admin/revenue/export',{adminOnly:1},async c=>{requireOw
 route('POST','/api/super-admin/reports/export',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-export:'+ownerConfig.uid,10,60000))throw new HE(429,'Too many requests');const b=await jbody(c.req,2000),days=[7,30,90].includes(b.days)?b.days:30,d=await ownerSnapshot(days);await mutateDb(()=>{if(!ownerSession(c.req))throw new HE(401,'Owner sign-in required');ownerControl.audit(ownerControl.state(db),'usage_report.export',now(),{reason:days+' days'});},{durable:true});send(c.res,200,{days,timezone:'UTC',coverageSince:d.revenue.coverageSince,rows:d.series.map(r=>({date:r.date,newStudios:r.registrations,eventsCreated:r.events,currentlyRetainedPhotosUploaded:r.uploads,consentGuestPageViews:r.guestVisits,guestMatchAnalyticsEvents:r.searchEvents,guestDownloadAnalyticsEvents:r.downloadEvents,verifiedCapturedAmountPaise:r.recordedRevenuePaise}))});});
 route('GET','/api/super-admin/audit',{adminOnly:1},c=>{requireOwner(c);send(c.res,200,{entries:(db.ownerControl?.audit||[]).slice(0,100)});});
 const cleanSupportText=(v,n)=>String(v==null?'':v).replace(/\r\n?/g,'\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,'').trim().slice(0,n);
-function supportTicketView(t){return {id:t.id,subject:t.subject,category:t.category,status:t.status,createdAt:t.createdAt,updatedAt:t.updatedAt,messages:(t.messages||[]).map(m=>({from:m.from,body:m.body,at:m.at}))};}
+function supportTicketView(t){return {id:t.id,subject:t.subject,category:t.category,status:t.status,createdAt:t.createdAt,updatedAt:t.updatedAt,deletedAt:t.studioDeletedAt||null,canDelete:!t.accountDeletion&&!t.studioDeletedAt,messages:(t.messages||[]).map(m=>({from:m.from,body:m.body,at:m.at}))};}
 // Public contact inbox. No customer-supplied recipient, no auto-reply, no arbitrary headers.
 route('POST','/api/contact',{},async c=>{
  const req=c.req;
@@ -990,10 +990,21 @@ route('POST','/api/contact',{},async c=>{
  catch{throw new HE(503,'Unable to confirm delivery right now. Please email piccatchy@gmail.com directly or try again later.');}
  send(c.res,201,{ok:true});
 });
-route('GET','/api/support/tickets',{auth:1,adminOnly:1},async c=>{if(!await authLimit('support-read:'+c.s.uid,60,60000))throw new HE(429,'Too many requests');const items=(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===c.s.uid).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,50);send(c.res,200,{tickets:items.map(supportTicketView)});});
+route('GET','/api/support/tickets',{auth:1,adminOnly:1},async c=>{if(!await authLimit('support-read:'+c.s.uid,60,60000))throw new HE(429,'Too many requests');const items=(db.ownerControl?.supportTickets||[]).filter(t=>t.ownerId===c.s.uid&&!t.studioDeletedAt).sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,50);send(c.res,200,{tickets:items.map(supportTicketView)});});
 route('POST','/api/support/tickets',{auth:1,adminOnly:1},async c=>{if(!await authLimit('support-create:'+c.s.uid,5,3600000))throw new HE(429,'Support request limit reached. Try again later.');const b=await jbody(c.req,12000),subject=clean(b.subject,100),message=cleanSupportText(b.message,2000),category=['account','billing','upload','guest','other'].includes(b.category)?b.category:'other';if(subject.length<4||message.length<10)throw new HE(400,'Add a subject and at least 10 characters of detail.');const ticket=await mutateDb(()=>{const st=ownerControl.state(db);const open=st.supportTickets.filter(t=>t.ownerId===c.s.uid&&t.status!=='closed').length;if(open>=10)throw new HE(409,'Close or update an existing request before opening another.');if(st.supportTickets.length>=10000)throw new HE(503,'Support inbox is full. Try again later.');const at=now(),row={id:'sup_'+rid(8),ownerId:c.s.uid,subject,category,status:'open',createdAt:at,updatedAt:at,studioReadAt:at,messages:[{from:'studio',body:message,at}]};st.supportTickets.unshift(row);ownerControl.audit(st,'support.ticket.created',at,{target:row.id,reason:category});return row;},{durable:true});send(c.res,201,{ticket:supportTicketView(ticket)});});
+// Studio deletion closes and hides an ordinary ticket while retaining the private support/audit record.
+route('DELETE','/api/support/tickets/:id',{auth:1,adminOnly:1},async c=>{
+ if(!await authLimit('support-delete:'+c.s.uid,30,60000))throw new HE(429,'Too many requests');
+ await mutateDb(()=>{const st=ownerControl.state(db),t=st.supportTickets.find(x=>x.id===c.p.id&&x.ownerId===c.s.uid);
+  if(!t)throw new HE(404,'Support request not found');
+  if(t.accountDeletion)throw new HE(409,'Manage account deletion requests in Account privacy.');
+  if(t.studioDeletedAt)return;
+  const at=now();t.studioDeletedAt=at;t.status='closed';t.updatedAt=at;t.studioReadAt=at;
+  ownerControl.audit(st,'support.ticket.deleted_by_studio',at,{target:t.id,reason:'Closed and removed from studio request history'});
+ },{durable:true});send(c.res,200,{ok:true});
+});
 route('GET','/api/super-admin/tickets',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-read:'+ownerConfig.uid,120,60000))throw new HE(429,'Too many requests');const tickets=(db.ownerControl?.supportTickets||[]).slice().sort((a,b)=>b.updatedAt-a.updatedAt).slice(0,100).map(t=>{const u=db.users.find(x=>x.id===t.ownerId);const email=String(u?.email||''),at=email.indexOf('@');return {...supportTicketView(t),studio:String(u?.settings?.name||u?.name||'Studio').slice(0,100),email:at>0?email.slice(0,1)+'***@'+email.slice(at+1):'Unavailable'};});send(c.res,200,{tickets});});
-route('POST','/api/super-admin/tickets/:id/reply',{adminOnly:1},async c=>{const ss=requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,12000),message=cleanSupportText(b.message,2000),status=['open','in_progress','answered','closed'].includes(b.status)?b.status:'answered';if(message.length<2)throw new HE(400,'Reply must contain at least 2 characters.');await mutateDb(()=>{const st=ownerControl.state(db);if(!ownerSession(c.req)||!st.sessions[ss.sid])throw new HE(401,'Owner sign-in required');const t=st.supportTickets.find(x=>x.id===c.p.id);if(!t)throw new HE(404,'Support request not found');ownerReauth(st,b.code);const at=now();t.messages.push({from:'owner',body:message,at});t.messages=t.messages.slice(-40);t.status=status;t.updatedAt=at;t.studioReadAt=0;ownerControl.audit(st,'support.ticket.replied',at,{target:t.id,reason:status});},{durable:true});send(c.res,200,{ok:true});});
+route('POST','/api/super-admin/tickets/:id/reply',{adminOnly:1},async c=>{const ss=requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,12000),message=cleanSupportText(b.message,2000),status=['open','in_progress','answered','closed'].includes(b.status)?b.status:'answered';if(message.length<2)throw new HE(400,'Reply must contain at least 2 characters.');await mutateDb(()=>{const st=ownerControl.state(db);if(!ownerSession(c.req)||!st.sessions[ss.sid])throw new HE(401,'Owner sign-in required');const t=st.supportTickets.find(x=>x.id===c.p.id);if(!t)throw new HE(404,'Support request not found');if(t.studioDeletedAt)throw new HE(409,'This request was closed and removed by the studio.');ownerReauth(st,b.code);const at=now();t.messages.push({from:'owner',body:message,at});t.messages=t.messages.slice(-40);t.status=status;t.updatedAt=at;t.studioReadAt=0;ownerControl.audit(st,'support.ticket.replied',at,{target:t.id,reason:status});},{durable:true});send(c.res,200,{ok:true});});
 route('GET','/api/super-admin/announcements',{adminOnly:1},c=>{requireOwner(c);send(c.res,200,{announcements:(db.ownerControl?.announcements||[]).slice(0,100)});});
 route('POST','/api/super-admin/announcements',{adminOnly:1},async c=>{requireOwner(c);if(!await authLimit('owner-action:'+ownerConfig.uid,8))throw new HE(429,'Too many attempts');const b=await jbody(c.req,4000),title=clean(b.title,80),message=clean(b.message,500);if(!title||!message||!['all','free','pro','studio'].includes(b.audience)||![1,3,7,14].includes(b.days))throw new HE(400,'Invalid announcement');await mutateDb(()=>{if(!ownerSession(c.req))throw new HE(401,'Owner sign-in required');const st=ownerControl.state(db);ownerReauth(st,b.code);const at=now(),id='announcement_'+rid(12);st.announcements=st.announcements.filter(n=>n.expiresAt>at);if(st.announcements.length>=100)throw new HE(409,'Too many active announcements');st.announcements.unshift({id,title,message,audience:b.audience,createdAt:at,expiresAt:at+b.days*86400000});ownerControl.audit(st,'announcement.publish',at,{target:id,reason:b.audience});},{durable:true});send(c.res,201,{ok:true});});
 function studioAnnouncements(uid){const u=db.users.find(x=>x.id===uid);if(!u)return [];const plan=getPlanEnt(uid).plan;return (db.ownerControl?.announcements||[]).filter(n=>n.expiresAt>now()&&(n.audience==='all'||n.audience===plan)).map(n=>({id:n.id,eventName:n.title,kind:'announcement',message:n.message,createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:u.ownerAnnouncementRead?.[n.id]||null}));}
@@ -1009,7 +1020,7 @@ route('GET','/api/jobs/retention/status',{},async c=>{
   send(c.res,200,{ok:true,notificationChannel:process.env.RETENTION_EMAIL_ENABLED==='1'&&process.env.RETENTION_EMAIL_API_KEY&&process.env.RETENTION_EMAIL_FROM?'in-app-and-email':'in-app',hosted:{state:state(hosted),lastRun:hosted},local:{state:state(local),lastRun:local}});
 });
 function studioNotifications(uid,includeDismissed=false){
-  const notifications=eventIndex.group(uid).flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null})));for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last)notifications.push({id:'support_'+t.id+'_'+last.at,eventId:t.id,eventName:'PicCatchy Support',kind:'support',message:'Reply to “'+t.subject+'”: '+last.body,createdAt:last.at,expiresAt:t.updatedAt+3650*86400000,readAt:t.studioReadAt>=last.at?t.studioReadAt:null});}notifications.sort((a,b)=>b.createdAt-a.createdAt);
+  const notifications=eventIndex.group(uid).flatMap(e=>(e.retention?.notices||[]).filter(n=>n.expiresAt===e.retention.expiresAt).map(n=>({id:n.id,eventId:e.id,eventName:e.name,kind:n.kind,message:retentionLabels[n.kind],createdAt:n.createdAt,expiresAt:n.expiresAt,readAt:n.readAt||null})));for(const t of db.ownerControl?.supportTickets||[])if(t.ownerId===uid&&!t.studioDeletedAt){const last=(t.messages||[]).filter(m=>m.from==='owner').at(-1);if(last)notifications.push({id:'support_'+t.id+'_'+last.at,eventId:t.id,eventName:'PicCatchy Support',kind:'support',message:'Reply to “'+t.subject+'”: '+last.body,createdAt:last.at,expiresAt:t.updatedAt+3650*86400000,readAt:t.studioReadAt>=last.at?t.studioReadAt:null});}notifications.sort((a,b)=>b.createdAt-a.createdAt);
   notifications.push(...studioAnnouncements(uid));notifications.sort((a,b)=>b.createdAt-a.createdAt); const user=db.users.find(x=>x.id===uid),dismissed=new Set(user?.dismissedNotificationIds||[]);
  return notifications.filter(n=>includeDismissed||!dismissed.has(n.id));
 }
@@ -2637,7 +2648,7 @@ route('POST', '/api/analytics', {}, async c => {
   const allowedEvents = new Set(['pageview','plan_free','open_plan_modal','plan_submit','plan_success','cta_click','guest_view','guest_match','guest_download']);
   const evName=allowedEvents.has(b.event)?b.event:'other';
   const rawPath=String(b.path||'/').split(/[?#]/)[0].replace(/\/+$/, '')||'/';
-  const publicPaths=new Set(['/','/admin','/pricing','/privacy','/terms','/cookies','/support','/contact','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/live','/guest','/proof','/guest-event','/proof-event']);
+  const publicPaths=new Set(['/','/admin','/studio-app','/studio-app/install','/pricing','/privacy','/terms','/cookies','/support','/contact','/guest/privacy','/guest/terms','/guest/cookies','/guest/support','/live','/guest','/proof','/guest-event','/proof-event']);
   const pth=publicPaths.has(rawPath)?rawPath:/^\/(e|live)\//.test(rawPath)?'/guest-event':/^\/(proof|select)\//.test(rawPath)?'/proof-event':'/other';
   const day = new Date().toISOString().slice(0, 10);
   await mutateDb(() => {
@@ -3401,7 +3412,7 @@ function resolveStaticFile(pn) {
   }
   if(p==='/super-admin'||p==='/super-admin/'||p==='/super-admin.html')return APP_MODE==='guest'?null:'super-admin.html';
   if(/^\/(?:super-admin\.(?:css|js)|super-admin-premium\.css|super-admin-fx\.js)$/.test(p))return APP_MODE==='guest'?null:p.slice(1);
-  if (p === '/admin' || p === '/blueflame-admin' || p === '/blueflame-admin.html' || p === '/vowlens-admin' || p === '/vowlens-admin.html') {
+  if (p === '/admin' || p === '/studio-app' || p === '/blueflame-admin' || p === '/blueflame-admin.html' || p === '/vowlens-admin' || p === '/vowlens-admin.html') {
     if (APP_MODE === 'guest') return null;
     return adminHtml;
   }
@@ -3413,7 +3424,8 @@ function resolveStaticFile(pn) {
     if (APP_MODE === 'admin') return null;
     return 'proof.html';
   }
-  if (p === '/admin/download' || p === '/piccatchy-download.html') return APP_MODE==='guest'?null:'piccatchy-download.html';
+  if (p === '/studio-app/piccatchy-sw.js') return APP_MODE==='guest'?null:'piccatchy-sw.js';
+  if (p === '/admin/download' || p === '/studio-app/install' || p === '/piccatchy-download.html') return APP_MODE==='guest'?null:'piccatchy-download.html';
   if (p === '/piccatchy-download.js') return APP_MODE==='guest'?null:'piccatchy-download.js';
   if (p === '/camera-compatibility' || p === '/camera-compatibility.html') return 'camera-compatibility.html';
   if (p === '/pricing' || p === '/pricing.html') return 'pricing.html';
@@ -3486,11 +3498,11 @@ function serveStatic(req, res, pn) {
   if(/^piccatchy-(?:sw\.js|pwa\.(?:js|css)|offline\.html)$/.test(f)||f==='piccatchy.webmanifest')h['Cache-Control']='no-cache';
   if(f==='piccatchy-download.js'||f==='piccatchy-connect-setup.exe'||f==='blueflame-camera-uploader.zip')h['Cache-Control']='no-cache';
   if(f==='piccatchy-connect-setup.exe'||f==='blueflame-camera-uploader.zip')h['Content-Disposition']='attachment; filename="'+f+'"';
-  if(f==='piccatchy-sw.js'){h['Service-Worker-Allowed']='/admin';h['Content-Security-Policy']="default-src 'none'; script-src 'self'; connect-src 'self'";}
+  if(f==='piccatchy-sw.js'){h['Service-Worker-Allowed']=pn==='/studio-app/piccatchy-sw.js'?'/studio-app/':'/admin';h['Content-Security-Policy']="default-src 'none'; script-src 'self'; connect-src 'self'";}
   if(f==='piccatchy-offline.html')h['X-Robots-Tag']='noindex, nofollow';
   if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}
   if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
-  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(f==='blueflame-admin.html'?appRelease.id:'')).digest('hex').slice(0,12) : '';
+  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(f==='blueflame-admin.html'?appRelease.id+'|'+pn:'')).digest('hex').slice(0,12) : '';
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
   if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
@@ -3519,6 +3531,7 @@ async function handle(req, res, overrideUrl) {
   const pn = u.pathname;
   if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js|-premium\.css|-fx\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
   if (APP_MODE!=='guest' && /^\/(?:download|install|piccatchy-download\.html)\/?$/.test(pn) && (req.method==='GET'||req.method==='HEAD')) {res.writeHead(302,{Location:'/admin/download','Cache-Control':'no-cache',...SEC});return res.end();}
+  if(APP_MODE!=='guest'&&pn==='/studio-app'&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(302,{Location:'/studio-app/'+u.search,'Cache-Control':'no-cache',...SEC});return res.end();}
   if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
   // Release checks are public, read-only and do not require a database connection.
   if(req.method==='GET'&&pn==='/api/app/version')return APP_MODE==='guest'?send(res,404,{error:'not found'}):send(res,200,appRelease);

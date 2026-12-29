@@ -1,6 +1,13 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../public/blueflame-admin.html'),'utf8');
+// Hover must not push a full-width camera row into the scrollbar or change its hit target.
+assert.match(source,/\.cx-ml\{[^}]*overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable/);
+assert.match(source,/\.cx-ml button\{[^}]*flex:0 0 auto;min-width:0;max-width:100%[^}]*overflow-wrap:anywhere/);
+assert.match(source,/\.cx-ml button:hover\{[^}]*transform:none/);
+assert.doesNotMatch(source,/\.cx-ml button:hover\{[^}]*translate/);
+assert.match(source,/\.cx-ml button:focus-visible\{[^}]*outline-offset:-2px/);
+console.log('PASS camera model list: stable vertical scrollbar, no horizontal scroll or hover-induced movement, visible keyboard focus.');
 const code=source.slice(source.indexOf('const T=(en,ta)=>'),source.indexOf('const CAM0='));
 const nodes={},st=new Map(),esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sandbox={assert,TextEncoder,ST:{get:(k,d)=>st.get(k)??d,set:(k,v)=>st.set(k,v)},IC:{cam:'',bolt:''},esc,location:{origin:'https://test.example'},HEALTH:{s3:false},events:[{id:'e_test',name:'Sample event',status:'Draft'}],$:(id)=>nodes[id]||(nodes[id]={innerHTML:'',open:false,querySelector:()=>null}),setTimeout,clearTimeout,syncCamNode(){}};

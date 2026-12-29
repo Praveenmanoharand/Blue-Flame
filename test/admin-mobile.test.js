@@ -3,6 +3,23 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),asse
 const html=fs.readFileSync(path.join(__dirname,'../public/blueflame-admin.html'),'utf8');
 const sidebar=html.match(/<aside[^>]+id="side"[\s\S]*?<\/aside>/)[0];
 assert.deepEqual([...sidebar.matchAll(/data-v="(\w+)"/g)].map(m=>m[1]),['overview','events','proofing','photos','connect','qr','guest','downloads','mod','settings','billing','help']);
+for(const id of ['profile_trigger','side_profile_name','side_profile_update'])assert.ok(sidebar.includes('id="'+id+'"'),id+' should be in sidebar');
+for(const id of ['plan_pill','hdtag','lo']){assert.ok(!sidebar.includes('id="'+id+'"'),id+' should not clutter sidebar');assert.equal(html.split('id="'+id+'"').length,2,id+' must stay available in account settings');}
+assert.doesNotMatch(sidebar,/retention_bell|View website|side-utility/,'website and notifications belong only in the header');
+assert.doesNotMatch(sidebar,/data-pwa-install|data-pwa-update/);
+assert.match(html,/#side\.lg\{background:#fff!important/);
+assert.match(sidebar,/<nav class="side-menu"[\s\S]*data-v="overview"[\s\S]*data-v="help"[\s\S]*<\/nav>\s*<section class="side-account"/);
+assert.match(html,/#side\.lg\{[^\r\n]+overflow:hidden!important/);
+assert.match(html,/\.side-menu\{[^\r\n]+overflow-y:auto[^\r\n]+overscroll-behavior:none/);
+assert.match(html,/html:has\(body\[data-r=app\]\),body\[data-r=app\]\{overscroll-behavior-y:none\}/);
+assert.match(html,/\.studio-header\.ah\.lg::before[^\r\n]+content:none!important/);
+const header=html.slice(html.indexOf('<div class="ah lg soft studio-header">'),html.indexOf('<div id="pc-pwa-legacy"'));
+assert.doesNotMatch(header,/profile_trigger|plan_pill|id="lo"/);
+assert.match(header,/id="vt"[^>]*><\/h2><div class="studio-header-actions">[\s\S]*?class="header-utility header-website" href="\/admin#\/" target="_blank" rel="noopener"[\s\S]*?class="header-utility header-bell" id="retention_bell"/);
+for(const id of ['retention_bell','header_notice_count'])assert.equal(html.split('id="'+id+'"').length,2,id+' must be unique');
+assert.match(html,/\.studio-header-actions\{[^}]*margin-inline-start:auto/);
+assert.match(html,/\.header-bell\{width:44px/);
+assert.match(html,/\.header-bell \.header-notice-label\{[^}]*clip-path:inset\(50%\)/);
 const nav=html.match(/<nav[^>]+id="mobileNav"[\s\S]*?<\/nav>/)[0];
 const views=[...nav.matchAll(/data-go="(\w+)" data-mobile-view="\1"/g)].map(m=>m[1]);
 assert.deepEqual(views,['overview','events','photos','qr']);
@@ -86,3 +103,14 @@ flowContext.document.hidden=false;flowContext.root.offsetParent=null;wake();asse
 flowContext.root.offsetParent={};wake();wake();assert.equal(frames,1,'one frame for visible activity, no duplicate schedule');
 assert.match(html,/if\(!secs.length\)return;[\s\S]*?\$\("nxWall"\)\.innerHTML/);
 console.log('PASS admin performance: legacy hidden gallery skipped, idle/hidden workflow frames suppressed, active frame deduplicated.');
+
+// The stats API can return grouped downloads; the pipeline must render a number.
+const statsStart=html.indexOf('function setRealStats(st)'),statsEnd=html.indexOf('function pulse()',statsStart);
+assert.ok(statsStart>=0&&statsEnd>statsStart);
+const countLabel={textContent:''};
+const statsContext=vm.createContext({cnts:{},NODES:[{id:'dl'}],nd:{dl:{querySelector:()=>countLabel}},LAB:{dl:n=>n+' saved'},gauges(){}});
+vm.runInContext(html.slice(statsStart,statsEnd),statsContext);
+for(const [stats,expected] of [[{dl:{single:2,zip:3}},'5 saved'],[{dl:0},'0 saved'],[{dl:null},'0 saved'],[{dl:7},'7 saved']]){
+ statsContext.stats=stats;vm.runInContext('setRealStats(stats)',statsContext);assert.equal(countLabel.textContent,expected);
+}
+console.log('PASS pipeline: grouped and legacy download counts render as numbers.');

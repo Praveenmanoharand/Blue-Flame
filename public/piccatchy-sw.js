@@ -2,11 +2,14 @@
 // This worker deliberately never caches authenticated HTML, photos, API
 // responses, downloads, OAuth, payments or third-party resources.
 const CACHE_PREFIX='piccatchy-studio-offline-';
-const CACHE=CACHE_PREFIX+'v4'; // Replace old dark offline shells with the self-contained light theme.
+const CACHE=CACHE_PREFIX+'v5'; // Replace old dark offline shells with the self-contained light theme.
 const OFFLINE='/piccatchy-offline.html';
 const ICON='/piccatchy-app-192.png';
 const STATIC=[OFFLINE,ICON];
-const studioPath=p=>p==='/admin'||p==='/admin/';
+const studioPath=p=>p==='/studio-app/'||p==='/studio-app/install'||p==='/studio-app/install/';
+// Old /admin registrations can receive an explicit activation request, but never intercept website navigation after this release.
+const legacyWorker=self.location.pathname==='/piccatchy-sw.js';
+const legacyPath=p=>p==='/admin'||p==='/admin/'||p==='/admin/download';
 self.addEventListener('install',event=>{
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
@@ -26,12 +29,12 @@ self.addEventListener('activate',event=>{
 self.addEventListener('message',event=>{
   if(event.data?.type!=='PIC_CATCHY_ACTIVATE_UPDATE'||!event.source?.url)return;
   const u=new URL(event.source.url);
-  if(u.origin===self.location.origin&&studioPath(u.pathname))event.waitUntil(self.skipWaiting());
+  if(u.origin===self.location.origin&&(studioPath(u.pathname)||legacyWorker&&legacyPath(u.pathname)))event.waitUntil(self.skipWaiting());
 });
 self.addEventListener('fetch',event=>{
   const req=event.request,u=new URL(req.url);
   if(req.method!=='GET'||u.origin!==self.location.origin)return;
-  if(req.mode==='navigate'&&studioPath(u.pathname)){
+  if(!legacyWorker&&req.mode==='navigate'&&studioPath(u.pathname)){
     event.respondWith((async()=>{
       try{return await fetch(req);}
       catch{
@@ -42,7 +45,7 @@ self.addEventListener('fetch',event=>{
     return;
   }
   // The branded offline page may load this one static public icon.
-  if(u.pathname===ICON&&!u.search&&req.destination==='image'){
+  if(!legacyWorker&&u.pathname===ICON&&!u.search&&req.destination==='image'){
     event.respondWith((async()=>{const cache=await caches.open(CACHE);return (await cache.match(ICON))||fetch(req);})());
   }
 });

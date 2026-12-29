@@ -3,21 +3,72 @@
   "name": "PicCatchy Studio",
   "short_name": "PicCatchy",
   "description": "Manage photography events, camera uploads, albums and private guest photo delivery.",
-  "start_url": "/admin#/app/overview",
-  "scope": "/admin",
+  "start_url": "/studio-app/#/app/overview",
+  "scope": "/studio-app/",
   "display": "standalone",
   "background_color": "#F8F6F3",
   "theme_color": "#F8F6F3",
   "prefer_related_applications": false,
   "icons": [
-    { "src": "/piccatchy-app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/piccatchy-app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/piccatchy-app-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/piccatchy-app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/piccatchy-app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/piccatchy-app-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Studio overview", "url": "/admin#/app/overview", "icons": [{"src":"/piccatchy-app-192.png","sizes":"192x192"}] },
-    { "name": "Events", "url": "/admin#/app/events", "icons": [{"src":"/piccatchy-app-192.png","sizes":"192x192"}] },
-    { "name": "Camera setup", "url": "/admin#/app/connect", "icons": [{"src":"/piccatchy-app-192.png","sizes":"192x192"}] },
-    { "name": "QR codes", "url": "/admin#/app/qr", "icons": [{"src":"/piccatchy-app-192.png","sizes":"192x192"}] }
+    {
+      "name": "Studio overview",
+      "url": "/studio-app/#/app/overview",
+      "icons": [
+        {
+          "src": "/piccatchy-app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Events",
+      "url": "/studio-app/#/app/events",
+      "icons": [
+        {
+          "src": "/piccatchy-app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Camera setup",
+      "url": "/studio-app/#/app/connect",
+      "icons": [
+        {
+          "src": "/piccatchy-app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "QR codes",
+      "url": "/studio-app/#/app/qr",
+      "icons": [
+        {
+          "src": "/piccatchy-app-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
   ]
 }

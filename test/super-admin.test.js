@@ -35,10 +35,30 @@ const j=async(...args)=>(await req(...args)).json(),ck=r=>r.headers.get('set-coo
  await req('POST','/api/super-admin/tickets/'+support.ticket.id+'/reply',{message:'Follow-up response.',status:'answered',code:next()},200,cookie);
  const follow=(await j('GET','/api/notifications/retention',undefined,200,restored));assert.equal(follow.unread,1);assert.notEqual(follow.notifications[0].id,supportNotice.id);
 
+ // Removing a request is durable and tenant-scoped, closes the conversation,
+ // and removes its notifications without destroying the private support record.
+ const deletePath='/api/support/tickets/'+support.ticket.id;
+ await req('DELETE',deletePath,undefined,401);
+ await req('DELETE',deletePath,undefined,404,seed);
+ assert.equal((await j('GET','/api/support/tickets',undefined,200,restored)).tickets[0].canDelete,true);
+ await req('DELETE',deletePath,undefined,200,restored);
+ await req('DELETE',deletePath,undefined,200,restored);
+ assert.equal((await j('GET','/api/support/tickets',undefined,200,restored)).tickets.length,0);
+ assert.equal((await j('GET','/api/notifications/retention',undefined,200,restored)).notifications.some(n=>n.kind==='support'),false);
+ const deletedTicket=(await j('GET','/api/super-admin/tickets',undefined,200,cookie)).tickets.find(t=>t.id===support.ticket.id);
+ assert.ok(deletedTicket.deletedAt);assert.equal(deletedTicket.status,'closed');assert.equal(deletedTicket.messages.length,3);
+ await req('POST','/api/super-admin/tickets/'+support.ticket.id+'/reply',{message:'Late response.',status:'answered',code:next()},409,cookie);
+ const privacy=await j('POST','/api/account/deletion-request',{confirm:'DELETE MY ACCOUNT'},202,seed);
+ const privacyRequest=(await j('GET','/api/support/tickets',undefined,200,seed)).tickets.find(t=>t.id===privacy.ticketId);
+ assert.equal(privacyRequest.canDelete,false);await req('DELETE','/api/support/tickets/'+privacy.ticketId,undefined,409,seed);
+ assert.equal((await j('GET','/api/account/deletion-request',undefined,200,seed)).request.ticketId,privacy.ticketId);
+ console.log('PASS support deletion: authentication, tenant separation, idempotency, private record, notification cleanup and account deletion protection.');
+
  const report=await j('POST','/api/super-admin/reports/export',{days:7},200,cookie);assert.equal(report.rows.length,7);assert.equal(report.timezone,'UTC');assert.ok(!JSON.stringify(report).includes('private-event-name'));
  const supportAudit=await j('GET','/api/super-admin/audit',undefined,200,cookie);assert.ok(supportAudit.entries.some(x=>x.action==='support.ticket.replied'));assert.ok(!JSON.stringify(supportAudit).includes('Retry with the new version.'));
  // Seed realistic failed, leased and queued job records in the isolated fixture.
  const dp=path.join(data,'db.json'),fixture=JSON.parse(fs.readFileSync(dp,'utf8'));for(const [id,indexJob] of [['failed_job',{failed:true,attempts:5,leaseUntil:0}],['leased_job',{failed:true,attempts:5,leaseUntil:at+600000}],['pending_job',{attempts:1,leaseUntil:0}]])fixture.photos.push({id,eid:event.event.id,name:id+'.jpg',size:1,mime:'image/jpeg',faces:null,t:false,w:false,storage:'local',indexJob});fs.writeFileSync(dp,JSON.stringify(fixture));delete require.cache[require.resolve('../server')];transport=createTransport(require('../server').handle);
+ assert.equal((await j('GET','/api/support/tickets',undefined,200,restored)).tickets.length,0,'deleted request stays removed after restart');
  await req('POST','/api/super-admin/indexing/retry',{code:next()},401,restored);await req('POST','/api/super-admin/indexing/retry',{code:'invalid'},403,cookie);const requeued=await j('POST','/api/super-admin/indexing/retry',{code:next()},200,cookie);assert.equal(requeued.retried,1);const afterJobs=JSON.parse(fs.readFileSync(dp,'utf8')).photos;assert.equal(afterJobs.find(p=>p.id==='failed_job').indexJob,undefined);assert.ok(afterJobs.find(p=>p.id==='leased_job').indexJob);assert.ok(afterJobs.find(p=>p.id==='pending_job').indexJob);assert.ok((await j('GET','/api/super-admin/audit',undefined,200,cookie)).entries.some(x=>x.action==='indexing.retry'));
  const health=await j('GET','/api/super-admin/health',undefined,200,cookie);assert.equal(health.database,'local');assert.equal(health.storageStatus.state,'healthy');const audit=await j('GET','/api/super-admin/audit',undefined,200,cookie);assert.ok(audit.entries.some(a=>a.action==='account.suspend'));assert.ok(!JSON.stringify(audit).includes(secret));
  // Nonzero catalog cost fixture: no provider request or real photos.

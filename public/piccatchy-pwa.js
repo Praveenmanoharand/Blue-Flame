@@ -70,13 +70,17 @@
    setInterval(checkUpdates,300000);setInterval(autoTick,3000);
  }
  const isStandalone=()=>mode.matches||navigator.standalone===true;
- const isStudioPath=()=>location.pathname==='/admin'||location.pathname==='/admin/';
+ const isStudioPath=()=>location.pathname==='/studio-app/';
+ const legacyStandalone=()=>isStandalone()&&!isStudioPath();
  const secure=window.isSecureContext===true&&/^https?:$/.test(location.protocol);
  function paint(){
    const installed=isStandalone()||installedThisSession;
+   const legacyNotice=$('pc-pwa-legacy');if(legacyNotice)legacyNotice.hidden=!legacyStandalone();
    for(const b of installButtons)b.hidden=installed;
    for(const b of badges)b.hidden=!isStandalone();
    for(const b of updateButtons)b.hidden=!hasUpdate();
+   const profileUpdate=$('side_profile_update');if(profileUpdate)profileUpdate.hidden=!hasUpdate();
+   setText('side_profile_hint',hasUpdate()?'Update available':'Account settings');
    nativeButton.hidden=!promptEvent||installed||!secure;
    nativeButton.disabled=false;
    updateConfirm.disabled=!hasUpdate()||reloadRequested;
@@ -94,8 +98,10 @@
    }
    paint();if(!dialog.open)dialog.showModal();
  }
- for(const btn of installButtons)if(btn.tagName!=='A')btn.addEventListener('click',()=>{
-   if(!isStudioPath()&&secure){const target=new URL('/admin',location.origin);target.search=location.search;target.hash=location.hash;target.searchParams.set('install','1');location.assign(target.href);return;}
+ for(const btn of installButtons)btn.addEventListener('click',event=>{
+   if(btn.tagName==='A'&&!isStudioPath())return;
+   event?.preventDefault?.();
+   if(!isStudioPath()&&secure){const target=new URL('/studio-app/',location.origin);target.search=location.search;target.hash=location.hash;target.searchParams.set('install','1');location.assign(target.href);return;}
    open('install',btn);
  });
  for(const btn of updateButtons)btn.addEventListener('click',()=>open('update',btn));
@@ -132,12 +138,14 @@
    navigator.serviceWorker.addEventListener('controllerchange',()=>{
      if(reloadRequested)safeReload();else paint();
    });
-   navigator.serviceWorker.register('/piccatchy-sw.js',{scope:'/admin',updateViaCache:'none'}).then(watch).catch(()=>{registerFailed=true;paint();});
+   navigator.serviceWorker.register('/studio-app/piccatchy-sw.js',{scope:'/studio-app/',updateViaCache:'none'}).then(watch).catch(()=>{registerFailed=true;paint();});
    // A normal navigation already refreshes application code. Check the worker
    // at most on returning to this visible tab; never force a reload.
    let lastCheck=Date.now();
    document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(canCheck&&Date.now()-checkedAt>60000)checkUpdates();if(registration&&Date.now()-lastCheck>30*60*1000){lastCheck=Date.now();registration.update().catch(()=>{});}}});
  }
+ // Retire only PicCatchy's old registration, not caches, local data or unrelated workers. No forced navigation.
+ if(secure&&!isStudioPath()&&!isStandalone()&&navigator.serviceWorker?.getRegistration){navigator.serviceWorker.getRegistration('/admin').then(reg=>{if(reg&&new URL(reg.scope).pathname==='/admin')return reg.unregister();}).catch(()=>{});}
  paint();if(canCheck)checkUpdates();
  const search=new URLSearchParams(location.search);
  if(isStudioPath()&&search.get('install')==='1'){
