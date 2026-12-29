@@ -9,21 +9,21 @@ const origin='https://test.invalid';
 async function assets(){
  let fetch=createTransport(require('../server').handle);
  const response=await fetch(origin+'/admin'),html=await response.text();
- assert.equal(response.status,200);assert.match(html,/rel="manifest" href="\/piccatchy.webmanifest"/);assert.match(html,/data-pwa-install/);assert.match(html,/id="pc-pwa-dialog"/);
+ assert.equal(response.status,200);assert.doesNotMatch(html,/rel="manifest" href="\/piccatchy.webmanifest"/);assert.match(html,/data-pwa-install/);assert.match(html,/id="pc-pwa-dialog"/);
  assert.equal((await fetch(origin+'/guest')).status,200);assert.doesNotMatch(await (await fetch(origin+'/guest')).text(),/piccatchy\.webmanifest|data-pwa-install|piccatchy-sw/);
  assert.doesNotMatch(await (await fetch(origin+'/super-admin')).text(),/piccatchy\.webmanifest|piccatchy-sw/);
  const m=await fetch(origin+'/piccatchy.webmanifest');assert.equal(m.status,200);assert.match(m.headers.get('content-type'),/application\/manifest\+json/);assert.equal(m.headers.get('cache-control'),'no-cache');
  const release=await fetch(origin+'/api/app/version');assert.equal(release.status,200);assert.equal(release.headers.get('cache-control'),'no-store');const version=await release.json();assert.match(version.id,/^[a-f0-9]{16}$/);assert.ok((await (await fetch(origin+'/admin')).text()).includes('name="piccatchy-release" content="'+version.id+'"'));assert.equal((await (await fetch(origin+'/api/app/version')).json()).id,version.id);
  const manifest=await m.json();assert.equal(manifest.id,'/admin');assert.equal(manifest.scope,'/studio-app/');assert.equal(manifest.display,'standalone');assert.equal(manifest.start_url,'/studio-app/#/app/overview');assert.ok(manifest.shortcuts.every(s=>s.url.startsWith('/studio-app/#/app/')));
  for(const i of manifest.icons){const res=await fetch(origin+i.src);assert.equal(res.status,200);assert.match(res.headers.get('content-type'),/image\/png/);const meta=await sharp(Buffer.from(await res.arrayBuffer())).metadata();assert.equal(meta.width+'x'+meta.height,i.sizes);}
- const webApp=await fetch(origin+'/studio-app/');assert.equal(webApp.status,200);assert.match(await webApp.text(),/id="pc-pwa-dialog"/);assert.equal((await fetch(origin+'/studio-app?ref=abc')).headers.get('location'),'/studio-app/?ref=abc');assert.ok(!new URL('/admin',origin).pathname.startsWith(manifest.scope));assert.ok(!new URL('/admin/download',origin).pathname.startsWith(manifest.scope));assert.ok(!new URL('/live',origin).pathname.startsWith(manifest.scope));
+ const webApp=await fetch(origin+'/studio-app/');assert.equal(webApp.status,200);const appHtml=await webApp.text();assert.match(appHtml,/id="pc-pwa-dialog"/);assert.match(appHtml,/rel="manifest" href="\/piccatchy.webmanifest"/);assert.notEqual(response.headers.get("etag"),webApp.headers.get("etag"));assert.doesNotMatch(await (await fetch(origin+"/admin")).text(),/rel="manifest"/);assert.equal((await fetch(origin+'/studio-app?ref=abc')).headers.get('location'),'/studio-app/?ref=abc');assert.ok(!new URL('/admin',origin).pathname.startsWith(manifest.scope));assert.ok(!new URL('/admin/download',origin).pathname.startsWith(manifest.scope));assert.ok(!new URL('/live',origin).pathname.startsWith(manifest.scope));
  const legacySW=await fetch(origin+'/piccatchy-sw.js');assert.equal(legacySW.headers.get('service-worker-allowed'),'/admin');
  const sw=await fetch(origin+'/studio-app/piccatchy-sw.js');assert.equal(sw.status,200);assert.equal(sw.headers.get('service-worker-allowed'),'/studio-app/');assert.equal(sw.headers.get('cache-control'),'no-cache');assert.match(sw.headers.get('content-type'),/javascript/);
  for(const p of ['/piccatchy-pwa.js','/piccatchy-pwa.css','/piccatchy-offline.html']){const r=await fetch(origin+p);assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-cache');}
  const offlineHtml=await (await fetch(origin+'/piccatchy-offline.html')).text();assert.match(offlineHtml,/<meta name="theme-color" content="#F8F6F3">/);assert.match(offlineHtml,/color-scheme:light/);assert.match(offlineHtml,/--card:#FFFDFB/);assert.match(offlineHtml,/class="offline-mark"/);assert.match(offlineHtml,/Try studio again/);assert.match(offlineHtml,/location.reload\(\)/);assert.doesNotMatch(offlineHtml,/<(?:link[^>]+rel="stylesheet"|img[^>]+src=|script[^>]+src=)|#6553B7/i);
  assert.equal((await fetch(origin+'/api/events')).status,401);assert.equal((await fetch(origin+'/piccatchy-secret.js')).status,404);assert.equal((await fetch(origin+'/logo%20images/PicCatchy-Icon.png')).status,404);
  const vercel=JSON.parse(fs.readFileSync(path.join(root,'vercel.json'),'utf8'));assert.match(vercel.functions['api/index.js'].includeFiles,/public\/\*\.webmanifest/);assert.ok(vercel.headers.find(h=>h.source==='/studio-app/piccatchy-sw.js').headers.some(h=>h.key==='Service-Worker-Allowed'&&h.value==='/studio-app/'));
- process.env.VERCEL='1';process.env.ROOT_IS_GUEST='1';delete require.cache[require.resolve('../server')];fetch=createTransport(require('../server').handle);assert.doesNotMatch(await (await fetch(origin+'/')).text(),/piccatchy\.webmanifest/);assert.match(await (await fetch(origin+'/admin')).text(),/piccatchy\.webmanifest/);assert.equal((await fetch(origin+'/piccatchy.webmanifest')).status,200);
+ process.env.VERCEL='1';process.env.ROOT_IS_GUEST='1';delete require.cache[require.resolve('../server')];fetch=createTransport(require('../server').handle);assert.doesNotMatch(await (await fetch(origin+'/')).text(),/piccatchy\.webmanifest/);assert.doesNotMatch(await (await fetch(origin+'/admin')).text(),/piccatchy\.webmanifest/);assert.match(await (await fetch(origin+'/studio-app/')).text(),/piccatchy\.webmanifest/);assert.equal((await fetch(origin+'/piccatchy.webmanifest')).status,200);
  process.env.APP_MODE='guest';delete require.cache[require.resolve('../server')];fetch=createTransport(require('../server').handle);for(const p of ['/admin','/studio-app/','/studio-app/install','/studio-app/piccatchy-sw.js','/piccatchy-sw.js','/piccatchy.webmanifest','/piccatchy-pwa.js','/api/app/version'])assert.equal((await fetch(origin+p)).status,404);
  console.log('PASS PWA HTTP routes, manifest MIME and icon sizes, admin-only scope, Vercel packaging, guest and owner isolation');
 }
@@ -47,7 +47,7 @@ async function worker(){
  await call('message',{data:{type:'PIC_CATCHY_ACTIVATE_UPDATE'},source:{url:origin+'/studio-app/#/app/overview'}});assert.equal(skipped,1);
  console.log('PASS PWA worker: explicit public cache only, fresh online navigation, offline fallback, no API/photo/download/guest/owner/payment caching, scoped update');
 }
-async function ui(){
+async function ui(early=false){
  const nodes=new Map(),events={},docEvents={},workerEvents={},mediaEvents={};let reloads=0,registered,posted;
  function el(){return {hidden:false,disabled:false,open:false,textContent:'',handlers:{},addEventListener(k,f){this.handlers[k]=f;},showModal(){this.open=true;},close(){this.open=false;this.handlers.close?.();},focus(){this.focused=true;}};}
  const $=id=>{if(!nodes.has(id))nodes.set(id,el());return nodes.get(id);};
@@ -55,9 +55,10 @@ async function ui(){
  const reg={waiting:null,installing:null,addEventListener(k,f){this[k]=f;},update:async()=>{}};
  const mode={matches:false,addEventListener(k,f){mediaEvents[k]=f;}};
  const ctx=vm.createContext({URL,URLSearchParams,Date,setTimeout:()=>{},location:{origin,pathname:'/studio-app/',protocol:'https:',href:origin+'/studio-app/',search:'',hash:'',reload:()=>reloads++,assign(){}},history:{replaceState(){}},window:{isSecureContext:true,matchMedia:()=>mode,addEventListener:(k,f)=>{events[k]=f}},navigator:{serviceWorker:{register:async(...a)=>{registered=a;return reg},addEventListener:(k,f)=>workerEvents[k]=f}},document:{getElementById:$,querySelectorAll:s=>s.includes('data-pwa-install]')?[install]:s.includes('data-pwa-installed]')?[badge]:s.includes('data-pwa-update]')?[update]:[close],addEventListener:(k,f)=>docEvents[k]=f}});
+ let earlyPrompted=0;if(early)ctx.window.pcStudioPrompt={prompt:async()=>earlyPrompted++,userChoice:Promise.resolve({outcome:'dismissed'})};
  vm.runInContext(read('piccatchy-pwa.js'),ctx);await new Promise(resolve=>setImmediate(resolve));
  assert.equal(registered[0],'/studio-app/piccatchy-sw.js');assert.equal(registered[1].scope,'/studio-app/');assert.equal(registered[1].updateViaCache,'none');assert.equal(update.hidden,true);assert.equal(badge.hidden,true);
- install.handlers.click();assert.equal(dialog.open,true);assert.equal($('pc-pwa-native').hidden,true);assert.match($('pc-pwa-status').textContent,/browser menu/);
+ install.handlers.click();assert.equal(dialog.open,true);if(early){assert.equal($('pc-pwa-native').hidden,false);await $('pc-pwa-native').handlers.click();assert.equal(earlyPrompted,1);assert.equal(ctx.window.pcStudioPrompt,null);assert.equal($('pc-pwa-native').hidden,true);}else{assert.equal($('pc-pwa-native').hidden,true);assert.match($('pc-pwa-status').textContent,/browser menu/);}
  let prevented=false,prompted=0;events.beforeinstallprompt({preventDefault:()=>prevented=true,prompt:async()=>prompted++,userChoice:Promise.resolve({outcome:'dismissed'})});assert.equal(prevented,true);assert.equal($('pc-pwa-native').hidden,false);
  await $('pc-pwa-native').handlers.click();assert.equal(prompted,1);assert.match($('pc-pwa-status').textContent,/cancelled/);assert.equal($('pc-pwa-native').hidden,true);
  close.handlers.click();assert.equal(dialog.open,false);assert.equal(install.focused,true);
@@ -92,4 +93,4 @@ async function releaseUI(){
  function interval(){intervals[3000]();}
  console.log('PASS release-aware PWA updates: manual default, version-only update, busy/offline/edit safety, opt-in idle auto reload and no unsolicited controller reload');
 }
-(async()=>{await assets();await worker();await ui();await releaseUI();process.exit(0);})().catch(e=>{console.error(e);process.exit(1)});
+(async()=>{await assets();await worker();await ui();await ui(true);await releaseUI();process.exit(0);})().catch(e=>{console.error(e);process.exit(1)});

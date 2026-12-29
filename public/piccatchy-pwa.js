@@ -7,7 +7,7 @@
  const dialog=$('pc-pwa-dialog'),installView=$('pc-pwa-install-view'),updateView=$('pc-pwa-update-view'),nativeButton=$('pc-pwa-native'),updateConfirm=$('pc-pwa-confirm-update'),status=$('pc-pwa-status'),updateStatus=$('pc-pwa-update-status');
  if(!dialog||!nativeButton||!updateConfirm)return;
  const mode=window.matchMedia('(display-mode: standalone)');
- let promptEvent=null,registration=null,installedThisSession=false,reloadRequested=false,opener=null,registerFailed=false;
+ let promptEvent=window.pcStudioPrompt||null,registration=null,installedThisSession=window.pcStudioInstalled===true,reloadRequested=false,opener=null,registerFailed=false;
  const currentRelease=document.querySelector?.('meta[name="piccatchy-release"]')?.content||'';
  const canCheck=!!currentRelease&&typeof fetch==='function';
  const autoToggle=$('pc-pwa-auto'),checkButton=$('pc-pwa-check'),checkStatus=$('pc-pwa-check-status'),lastLabel=$('pc-pwa-last');
@@ -101,7 +101,7 @@
  for(const btn of installButtons)btn.addEventListener('click',event=>{
    if(btn.tagName==='A'&&!isStudioPath())return;
    event?.preventDefault?.();
-   if(!isStudioPath()&&secure){const target=new URL('/studio-app/',location.origin);target.search=location.search;target.hash=location.hash;target.searchParams.set('install','1');location.assign(target.href);return;}
+   if(!isStudioPath()&&secure){location.assign('/studio-app/install');return;}
    open('install',btn);
  });
  for(const btn of updateButtons)btn.addEventListener('click',()=>open('update',btn));
@@ -109,16 +109,19 @@
  dialog.addEventListener('close',()=>{if(opener&&!opener.hidden)opener.focus();opener=null;});
  dialog.addEventListener('click',event=>{if(event.target===dialog)dialog.close();});
  window.addEventListener('beforeinstallprompt',event=>{
+   if(!isStudioPath())return;
    event.preventDefault();promptEvent=event;paint();
    if(dialog.open&&!installView.hidden)status.textContent='Your browser is ready to install PicCatchy.';
  });
  window.addEventListener('appinstalled',()=>{
-   installedThisSession=true;promptEvent=null;paint();
+   if(!isStudioPath())return;
+   installedThisSession=true;promptEvent=null;window.pcStudioPrompt=null;paint();
    if(dialog.open&&!installView.hidden)status.textContent='Installed. Open PicCatchy from your desktop app launcher or Start menu.';
  });
  mode.addEventListener?.('change',paint);
  nativeButton.addEventListener('click',async()=>{
    const pending=promptEvent;if(!pending)return;
+   window.pcStudioPrompt=null;
    promptEvent=null;nativeButton.disabled=true;status.textContent='Waiting for your browser…';
    try{
      await pending.prompt();const choice=await pending.userChoice;

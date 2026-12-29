@@ -3726,12 +3726,14 @@ function serveStatic(req, res, pn) {
   if(f==='piccatchy-offline.html')h['X-Robots-Tag']='noindex, nofollow';
   if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}
   if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
-  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(f==='blueflame-admin.html'?appRelease.id+'|'+pn:'')).digest('hex').slice(0,12) : '';
+  const appDocument=f==='blueflame-admin.html'||f==='piccatchy-download.html';
+  const installScope=pn==='/studio-app/'||pn==='/studio-app/install'||pn==='/studio-app/install/';
+  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(appDocument?'|'+appRelease.id+'|'+pn:'')).digest('hex').slice(0,12) : '';
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
   if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
   const cacheKey=fp+variant;
-  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = fs.readFileSync(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); if(f==='blueflame-admin.html')raw=Buffer.from(raw.toString('utf8').replace('</head>','<meta name="piccatchy-release" content="'+appRelease.id+'">\n</head>')); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
+  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = fs.readFileSync(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); if(appDocument&&!installScope)raw=Buffer.from(raw.toString('utf8').replace(/<link\s+rel="manifest"\s+href="\/piccatchy\.webmanifest"\s*\/?>/i,'')); if(f==='blueflame-admin.html')raw=Buffer.from(raw.toString('utf8').replace('</head>','<meta name="piccatchy-release" content="'+appRelease.id+'">\n</head>')); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
   const ae = String(req.headers['accept-encoding'] || ''); let bodyBuf = c.raw; h.Vary = 'Accept-Encoding';
   if (/\bbr\b/.test(ae)) { c.br = c.br || zlib.brotliCompressSync(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
   else if (/\bgzip\b/.test(ae)) { c.gz = c.gz || zlib.gzipSync(c.raw, { level: 8 }); bodyBuf = c.gz; h['Content-Encoding'] = 'gzip'; }

@@ -8,12 +8,13 @@
   win:{name:'Windows',steps:['Open this page in Microsoft Edge or Google Chrome.','Edge: open the browser menu → Apps → Install this site as an app. Chrome: use the install icon in the address bar or the Cast, save and share menu → Install page as app.','Confirm Install, then open PicCatchy from the Start menu.']},
   mac:{name:'MacBook',steps:['Open this page on your Mac in Safari, Chrome or Edge.','Safari (macOS Sonoma or later): File → Add to Dock. Chrome or Edge: open the browser install icon or website installation menu.','Confirm adding the app, then open PicCatchy from the Dock or Applications.']}
  };
- let current=detected,installed=mode.matches||navigator.standalone===true,busy=false,registrationFailed=false;
+
  const inAppScope=location.pathname==='/studio-app/install'||location.pathname==='/studio-app/install/';
+ let current=detected,installed=inAppScope&&(mode.matches||navigator.standalone===true||window.pcDownloadInstalled===true),busy=false,registrationFailed=false;
  const secure=window.isSecureContext&&/^https?:$/.test(location.protocol);
  function paint(){
   go.disabled=busy;
-  go.textContent=installed?'Open Dashboard':mobile?'Continue in browser':busy?'Waiting for browser…':current!==detected?'View '+os[current].name+' installation steps':(!inAppScope?'Continue to '+os[current].name+' setup':'Install for '+os[current].name);
+  go.textContent=installed?'Open Dashboard':mobile?'Continue in browser':busy?'Waiting for browser…':current!==detected?'View '+os[current].name+' installation steps':(!inAppScope?'Continue to '+os[current].name+' setup':window.pcDownloadPrompt?'Install for '+os[current].name:'Install / setup options for '+os[current].name);
  }
  function select(k){
   current=k;
@@ -31,6 +32,7 @@
   paint();
  }
  function finish(){
+  if(!inAppScope)return;
   installed=true;busy=false;window.pcDownloadPrompt=null;paint();
   msg.textContent='PicCatchy is installed. Open it from your Start menu or Dock.';
   $('ot').textContent='PicCatchy is installed';$('os').textContent='Open your studio from the Start menu or Dock.';
@@ -42,7 +44,7 @@
  dialog.addEventListener('close',()=>{dialog.hidden=true;go.focus()});
  addEventListener('pcdownloadready',ready);
  addEventListener('appinstalled',finish);
- mode.addEventListener?.('change',()=>{if(mode.matches){installed=true;paint()}});
+ mode.addEventListener?.('change',()=>{if(inAppScope&&mode.matches){installed=true;paint()}});
  go.addEventListener('click',async()=>{
   if(busy)return;
   if(mobile){location.assign('/admin#/app/overview');return}
@@ -51,7 +53,7 @@
   if(current!==detected){manual('Use these steps on your '+os[current].name+'. Installation must happen on that device.');return}
   if(!inAppScope){location.assign('/studio-app/install');return;}
   const pending=window.pcDownloadPrompt;
-  if(!pending){manual(registrationFailed?'The automatic installer is unavailable. Use the browser installation steps below.':'Use the browser installation steps below. The install option appears in supported browsers; no setup file is needed.');return}
+  if(!pending){manual(registrationFailed?'The automatic installer is unavailable. Use the browser installation steps below.':'Use the browser installation steps below. If PicCatchy is already installed in this browser profile, open it from the app launcher. If the old app opens website links, turn off link handling in its app settings or reinstall the old app without clearing site data.');return}
   window.pcDownloadPrompt=null;busy=true;paint();msg.textContent='Confirm installation in your browser.';
   try{
    await pending.prompt();const choice=await pending.userChoice;
@@ -68,7 +70,7 @@
  select(current);ready();
  if(mobile)msg.textContent='Guests can use PicCatchy directly in a browser. Install the desktop app from a Windows or Mac computer.';
  else if(!secure)msg.textContent='Desktop installation requires HTTPS or localhost.';
- else if(!inAppScope&&!installed)msg.textContent='Continue to the dedicated desktop installation page. Regular website links remain in your browser.';
+ else if(!inAppScope&&!installed)msg.textContent='Continue to the dedicated desktop installation page. Install only from there, not from the regular website.';
  else if(!window.pcDownloadPrompt&&!installed)msg.textContent='If your browser does not show an install prompt, use the Windows or Mac guide below.';
 
 })();

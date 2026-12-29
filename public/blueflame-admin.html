@@ -778,6 +778,7 @@ a.brand:has(.pc-word){gap:8px;text-transform:none;letter-spacing:0}
 @media(max-width:420px){a.brand:has(.pc-word){gap:6px}.brand .lgo{width:19px!important;height:25px!important}.pc-guest-mark{width:17px!important;height:23px!important}}
 </style>
 <link rel="manifest" href="/piccatchy.webmanifest">
+<script>if(location.pathname==='/studio-app/'){window.pcStudioPrompt=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.pcStudioPrompt=e;});window.addEventListener('appinstalled',()=>{window.pcStudioPrompt=null;window.pcStudioInstalled=true;});}</script>
 <link rel="apple-touch-icon" href="/piccatchy-app-180.png">
 <link rel="stylesheet" href="/piccatchy-pwa.css">
 <script src="/piccatchy-pwa.js" defer></script>
@@ -4693,7 +4694,7 @@ initFlame(1);
    <p class="pc-pwa-status" id="pc-pwa-status" role="status" aria-live="polite"></p>
    <div class="pc-pwa-os"><div class="pc-pwa-osmark" aria-hidden="true">Win</div><div><h3>Windows · Chrome or Edge</h3><ol><li>Open the browser menu or the install icon in the address bar.</li><li>Choose Install PicCatchy or Install this site as an app.</li><li>Open PicCatchy from the Start menu or pinned shortcut.</li></ol></div></div>
    <div class="pc-pwa-os"><div class="pc-pwa-osmark" aria-hidden="true">Mac</div><div><h3>macOS · Safari, Chrome or Edge</h3><ol><li>Safari on macOS Sonoma or later: File → Add to Dock.</li><li>Chrome or Edge: open the browser menu and choose Install app.</li><li>Launch PicCatchy from the Dock or application launcher.</li></ol></div></div>
-   <p class="pc-pwa-note">You can keep using the website in your browser. Guests continue to use QR links, with no app installation needed.</p>
+   <p class="pc-pwa-note">Always install from the dedicated desktop setup, not the regular website. If a previous installation opens website links, turn off link handling in its browser app settings or reinstall only the old shortcut without clearing site data.</p>
   </section>
   <section id="pc-pwa-update-view" class="pc-pwa-install-options" hidden><h3 style="margin:0">Update available</h3><p class="pc-pwa-desc">Finish and save any active uploads, downloads or edits before applying this update. The studio will reload.</p><div class="pc-pwa-actions"><button type="button" class="pc-pwa-primary" id="pc-pwa-confirm-update">Update and reload</button><button type="button" class="gb" data-pwa-close>Later</button></div><p class="pc-pwa-status" id="pc-pwa-update-status" role="status" aria-live="polite"></p></section>
  </div>

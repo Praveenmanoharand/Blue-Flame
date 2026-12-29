@@ -6,9 +6,9 @@ const origin='http://localhost',fetch=require('./offline-transport').createTrans
 const script=fs.readFileSync(path.join(__dirname,'../public/piccatchy-download.js'),'utf8');
 async function routes(){
  for(const route of ['/admin/download','/admin/download/','/studio-app/install']){
-  const r=await fetch(origin+route),h=await r.text();assert.equal(r.status,200);assert.match(h,/rel="manifest" href="\/piccatchy.webmanifest"/);assert.match(h,/id="go"/);assert.match(h,/piccatchy-download.js/);assert.doesNotMatch(h,/\?preview|window\.bip/);
+  const r=await fetch(origin+route),h=await r.text();assert.equal(r.status,200);if(route.startsWith("/studio-app/"))assert.match(h,/rel="manifest" href="\/piccatchy.webmanifest"/);else assert.doesNotMatch(h,/rel="manifest"/);assert.match(h,/id="go"/);assert.match(h,/piccatchy-download.js/);assert.doesNotMatch(h,/\?preview|window\.bip/);
  }
- const js=await fetch(origin+'/piccatchy-download.js');assert.equal(js.status,200);assert.equal(js.headers.get('cache-control'),'no-cache');
+ const normal=await fetch(origin+'/admin/download'),app=await fetch(origin+'/studio-app/install');assert.notEqual(normal.headers.get('etag'),app.headers.get('etag'));assert.doesNotMatch(await normal.text(),/rel="manifest"/);assert.match(await app.text(),/rel="manifest"/);const js=await fetch(origin+'/piccatchy-download.js');assert.equal(js.status,200);assert.equal(js.headers.get('cache-control'),'no-cache');
  const alias=await fetch(origin+'/download');assert.equal(alias.status,302);assert.equal(alias.headers.get('location'),'/admin/download');
  assert.match(await(await fetch(origin+'/admin')).text(),/href="\/admin\/download" data-pwa-download/);
  process.env.APP_MODE='guest';delete require.cache[require.resolve('../server')];const guest=require('./offline-transport').createTransport(require('../server').handle);
@@ -28,7 +28,8 @@ function harness(platform='Windows',ua='Windows',standalone=false,secure=true,pa
 }
 (async()=>{
  await routes();
- const browserGuide=harness('Windows','Windows',false,true,'/admin/download');assert.equal(browserGuide.calls.length,0);await browserGuide.click();assert.deepEqual(browserGuide.assigned,['/studio-app/install']);
+ const browserGuide=harness('Windows','Windows',false,true,'/admin/download');assert.equal(browserGuide.calls.length,0);browserGuide.events.appinstalled();assert.equal(browserGuide.$('ov').open,false);await browserGuide.click();assert.deepEqual(browserGuide.assigned,['/studio-app/install']);
+ const oldApp=harness('Windows','Windows',true,true,'/admin/download');assert.equal(oldApp.calls.length,0);await oldApp.click();assert.deepEqual(oldApp.assigned,['/studio-app/install']);
  const w=harness();assert.equal(w.calls[0][0],'/studio-app/piccatchy-sw.js');assert.equal(w.calls[0][1].scope,'/studio-app/');assert.match(w.$('go').textContent,/Windows/);
  await w.click();assert.equal(w.$('guide').scrolled,true);assert.match(w.$('msg').textContent,/browser installation steps/);assert.equal(w.$('ov').open,false);
  w.buttons[1].handlers.click();assert.equal(w.buttons[1]['aria-pressed'],'true');assert.match(w.$('go').textContent,/MacBook/);await w.click();assert.match(w.$('msg').textContent,/on your MacBook/);
