@@ -660,7 +660,7 @@ function pickFile(f){if(!f)return;if(!/^image\//.test(f.type)||f.size>15e6){toas
 async function dl(ids,all=false){if((!ids.length&&!downloadPlan)||busy||fnBusy)return;busy=true;upd();
  try{if(LIVE){if(!await liveDl(ids,all))return;}else if(ids.length===1)save(new Blob([photos[ids[0]].svg],{type:"image/svg+xml"}),fn(ids[0]));
  else{const e=new TextEncoder(),fs=[];for(let k=0;k<ids.length;k++){fs.push({n:fn(ids[k]),d:e.encode(photos[ids[k]].svg)});pct=Math.round((k+1)/ids.length*100);upd();await new Promise(r=>setTimeout(r,60))}save(zip(fs),"PicCatchy_photos.zip")}
- downloaded=true;document.body.classList.add("dl");toast(T("saved"));setTimeout(()=>{if(!fbDone()&&!fbAsked){fbAsked=true;openFb()}},1500)}catch(er){toast(er.message||T("err2"))}finally{busy=false;pct=null;upd()}}
+ markGuestDownloaded();toast(T("saved"));const completedToken=TOKEN;setTimeout(()=>{if(completedToken===TOKEN)maybeAskFeedback()},1500)}catch(er){toast(er.message||T("err2"))}finally{busy=false;pct=null;upd()}}
 
 /* ============ lightbox ============ */
 // Keep at most three screen-sized decoded images in the current lightbox only.
@@ -783,7 +783,7 @@ async function liveDl(ids,all){
  if(!downloadPlan){const k=TICKET,t=TOKEN;let rows=ids.map(i=>photos[i]).filter(Boolean);if(all&&nextOffset!==null){let offset=nextOffset;while(offset!==null){const page=await gapi('POST','/api/e/'+t+'/page',{k,offset,pageSize:300});rows.push(...page.photos.map(asPhoto));offset=page.nextOffset;pct=Math.round(Math.min(.99,rows.length/Math.max(1,matchedTotal))*100);upd();}}downloadPlan={k,t,quality:EVENT.downloadQuality==="compressed"?"compressed":$("guestQuality").value,done:0,batches:downloadBatches([...new Map(rows.map(p=>[p.id,p])).values()],EVENT.watermark),all};pct=null;}
  const job=downloadPlan;if(job.k!==TICKET||job.t!==TOKEN){downloadPlan=null;throw Error(T('exp'));}if(!job.batches.length){downloadPlan=null;return true;}
  const prefix=EVENT.whiteLabel?(EVENT.studioName||'Photos').replace(/[^\w\-]/g,'_'):'PicCatchy';let batch=job.batches[0];
- try{while(true){try{if(batch.length===1){const p=batch[0],blob=await fetchDownload(p.full+'&dl=1&quality='+encodeURIComponent(job.quality));const name=(EVENT.watermark||job.quality==='compressed')?String(p.name||'photo').replace(/\.[^.]+$/,'')+'.jpg':p.name||'photo';save(blob,prefix+'_'+name);}else{const blob=await fetchDownload('/api/e/'+job.t+'/zip',{method:'POST',headers:{...XH,'Content-Type':'application/json'},body:JSON.stringify({k:job.k,ids:batch.map(p=>p.id),quality:job.quality})},true);save(blob,prefix+'_photos_part_'+(job.done+1)+'.zip');}break;}catch(e){if(e.status===413&&batch.length>1){const cut=Math.ceil(batch.length/2);job.batches.splice(0,1,batch.slice(0,cut),batch.slice(cut));batch=job.batches[0];continue;}throw e;}}job.batches.shift();job.done++;if(job.batches.length){toast(T('nextReady'));return false;}downloadPlan=null;return true;}
+ try{while(true){try{if(batch.length===1){const p=batch[0],blob=await fetchDownload(p.full+'&dl=1&quality='+encodeURIComponent(job.quality));const name=(EVENT.watermark||job.quality==='compressed')?String(p.name||'photo').replace(/\.[^.]+$/,'')+'.jpg':p.name||'photo';save(blob,prefix+'_'+name);}else{const blob=await fetchDownload('/api/e/'+job.t+'/zip',{method:'POST',headers:{...XH,'Content-Type':'application/json'},body:JSON.stringify({k:job.k,ids:batch.map(p=>p.id),quality:job.quality})},true);save(blob,prefix+'_photos_part_'+(job.done+1)+'.zip');}break;}catch(e){if(e.status===413&&batch.length>1){const cut=Math.ceil(batch.length/2);job.batches.splice(0,1,batch.slice(0,cut),batch.slice(cut));batch=job.batches[0];continue;}throw e;}}job.batches.shift();job.done++;markGuestDownloaded();if(job.batches.length){toast(T('nextReady'));return false;}downloadPlan=null;return true;}
  catch(e){if([403,404,410].includes(e.status)){downloadPlan=null;TICKET='';DESC=null;clearInterval(liveT);photos=[];matchedTotal=0;nextOffset=null;go('home');throw Error(T('exp'));}throw e;}
 }
 const esc = s => String(s||"").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -845,7 +845,7 @@ async function bootLive(){setPcGuestBrand(location.protocol==="file:"||new URLSe
     const e=response.value;
     LIVE = true;trackEventVisit();loadFace().catch(()=>{});
     Object.assign(EVENT,{name:e.name,date:e.date,downloadQuality:e.downloadQuality==='compressed'?'compressed':'original',watermark:e.watermark,whiteLabel:!!e.whiteLabel,studioName:e.studioName||"",multi:!!e.multi,fns:Array.isArray(e.fns)?e.fns:[]});
-    Object.assign(CONTACT,e.contact||{});
+    Object.assign(CONTACT,{name:"",phone:"",whatsapp:"",email:"",instagram:"",website:""},e.contact||{});
     document.body.classList.add("live");
     $("closed").hidden = true;
     if(br) br.hidden = true;
@@ -857,7 +857,7 @@ async function bootLive(){setPcGuestBrand(location.protocol==="file:"||new URLSe
     if(window.ACTIVE_EVENTS && window.ACTIVE_EVENTS.length > 1){
       const opts = window.ACTIVE_EVENTS.map(x => `<option value="${x.token}" ${x.token===TOKEN?'selected':''}>${esc(x.name)}</option>`).join("");
       $("dt").innerHTML = `<select id="ev_picker" aria-label="Select live event" data-aria-i="chooseEvent">${opts}</select>`;
-      $("ev_picker").onchange = ev => { clearInterval(liveT);fnRequest++;DESC=null;TICKET="";photos=[];matchedTotal=0;nextOffset=null;downloadPlan=null;LIVE=false;TOKEN = ev.target.value;go("home");bootLive(); };
+      $("ev_picker").onchange = ev => { if(busy||fnBusy||ev.target.value===TOKEN){ev.target.value=TOKEN;return}clearInterval(liveT);fnRequest++;DESC=null;TICKET="";photos=[];matchedTotal=0;nextOffset=null;downloadPlan=null;LIVE=false;TOKEN = ev.target.value;resetGuestDownloadState();go("home");bootLive(); };
     }
 
     apply();
@@ -909,6 +909,9 @@ showGuestConsent(false);
 /* ===== history navigation: back button / swipe goes one step at a time ===== */
 let progBack=false,fbAsked=false,fbR=0;const fbTags=new Set();
 const fbDone=()=>{try{return localStorage.getItem("vl_fbd_"+(TOKEN||"demo"))==="1"}catch(e){return false}};
+function markGuestDownloaded(){downloaded=true;document.body.classList.add("dl")}
+function resetGuestDownloadState(){downloaded=false;fbAsked=false;document.body.classList.remove("dl");$("fbct").replaceChildren();$("fbct").hidden=true;fbRequestId=null;fbRequestToken="";Object.assign(CONTACT,{name:"",phone:"",whatsapp:"",email:"",instagram:"",website:""})}
+function maybeAskFeedback(){if(!downloaded||busy||downloadPlan||fbAsked||fbDone()||document.body.dataset.s!=="res"||$("lb").classList.contains("on")||$("fbw").classList.contains("on"))return;openFb()}
 try{history.scrollRestoration="manual"}catch(e){}
 history.replaceState({v:"home",d:0},"");
 function go(s){const st=history.state||{v:"home",d:0},v=st.v,d=st.d||0;
@@ -919,11 +922,11 @@ function go(s){const st=history.state||{v:"home",d:0},v=st.v,d=st.d||0;
  show(s)}
 addEventListener("popstate",e=>{const st=e.state||{v:"home",d:0},cs=document.body.dataset.s,lbOn=$("lb").classList.contains("on"),fbOn=$("fbw").classList.contains("on"),prog=progBack;progBack=false;
  if(!prog&&cs==="scan"){history.pushState({v:"scan",d:1},"");toast(T("wait"));return}
- if(!prog&&cs==="res"&&!lbOn&&!fbOn&&st.v==="home"&&photos.length&&downloaded&&!fbAsked&&!fbDone()){fbAsked=true;history.pushState({v:"res",d:1},"");history.pushState({v:"fb",d:2},"");openFb();return}
+ if(!prog&&cs==="res"&&!lbOn&&!fbOn&&st.v==="home"&&photos.length&&downloaded&&!fbAsked&&!fbDone()&&!busy&&!downloadPlan){history.pushState({v:"res",d:1},"");openFb();return}
  let v=st.v;if(v==="lb"||v==="fb"){history.replaceState({v:"res",d:1},"");v="res"}
  if(lbOn){releaseLightbox();$("lb").classList.remove("on")}closeFbUI();
  if(v==="res"&&!photos.length)v="home";if(v==="cam")v="home";
- if(v!==cs)show(v)});
+ if(v!==cs)show(v);if(lbOn&&v==="res")maybeAskFeedback()});
 
 /* ===== feedback sheet ===== */
 Object.assign(I.en,{fbt:"How was your photo delivery experience?",fbs:"Tap a star to rate {e}",r1:"Not great",r2:"Could be better",r3:"Good",r4:"Great!",r5:"Loved it!",t1:"Fast matching",t2:"Great photos",t3:"Super easy",t4:"High quality",fbp1:"Share a comment or thank-you (optional)",fbp2:"What could be better? (optional)",fbsend:"Submit Feedback",fbskip:"Maybe later",ty1:"Thank you! Glad you enjoyed {e}.",ty2:"Thanks for telling us. We'll use it to do better.",fbcp:"Planning your own event? Say hi to the team.",igdm:"Instagram DM",wam:"Hi! I was a guest at {e} and loved the photos. I'd like to know more about your services.",fbdone:"Back to my photos",wait:"Please wait, finding your photos…"});
@@ -933,7 +936,7 @@ $("fbtg").innerHTML=["fast","photos","easy","quality"].map((k,i)=>`<button class
 function fbTxt(){const x=$("fbc");if(!x)return;x.placeholder=T(fbR>=4?"fbp1":"fbp2");$("fbsub").textContent=T("fbs",{e:EVENT.name});$("rl").textContent=fbR?T("r"+fbR):""}
 function closeFbUI(){$("fbw").classList.remove("on")}
 function fbClose(){if(history.state&&history.state.v==="fb")history.back();else closeFbUI()}
-function openFb(){fbR=0;fbTags.clear();$("fbc").value="";document.querySelectorAll("#stars .st").forEach(b=>{b.classList.remove("on","pop");b.setAttribute("aria-checked","false")});document.querySelectorAll("#fbtg .tg").forEach(b=>b.classList.remove("on"));$("xt").classList.remove("on");$("fbsb").disabled=true;$("fb1").hidden=false;$("fb2").hidden=true;$("fbs").scrollTop=0;fbTxt();$("fbw").classList.add("on");setTimeout(()=>{try{if($("fbw").classList.contains("on"))$("stars").firstElementChild.focus({preventScroll:true})}catch(e){}},500)}
+function openFb(){if($("fbw").classList.contains("on")||fbSending)return;fbAsked=true;if(history.state?.v!=="fb")history.pushState({v:"fb",d:(history.state?.d||1)+1},"");fbR=0;fbTags.clear();$("fbc").value="";document.querySelectorAll("#stars .st").forEach(b=>{b.classList.remove("on","pop");b.setAttribute("aria-checked","false")});document.querySelectorAll("#fbtg .tg").forEach(b=>b.classList.remove("on"));$("xt").classList.remove("on");$("fbsb").disabled=true;$("fb1").hidden=false;$("fb2").hidden=true;$("fbs").scrollTop=0;fbTxt();$("fbw").classList.add("on");setTimeout(()=>{try{if($("fbw").classList.contains("on"))$("stars").firstElementChild.focus({preventScroll:true})}catch(e){}},500)}
 function setR(n){fbR=n;[...$("stars").children].forEach((b,i)=>{b.classList.remove("pop");b.classList.toggle("on",i<n);b.setAttribute("aria-checked",String(i===n-1));if(i<n){b.style.setProperty("--dl",i*55+"ms");void b.offsetWidth;b.classList.add("pop")}});$("xt").classList.add("on");$("fbsb").disabled=false;const l=$("rl");l.classList.remove("rp");void l.offsetWidth;l.classList.add("rp");fbTxt();if(n===5)confetti()}
 const igUser=x=>{x=(x||"").trim();const m=x.match(/instagram\.com\/([^/?#]+)/i);return(m?m[1]:x).replace(/^@/,"")};
 function fbContact(){const c=CONTACT,d=x=>(x||"").replace(/\D/g,""),ig=igUser(c.instagram),B=[],
@@ -941,6 +944,9 @@ function fbContact(){const c=CONTACT,d=x=>(x||"").replace(/\D/g,""),ig=igUser(c.
  if(d(c.whatsapp))B.push(`<a class="gb pr" target="_blank" rel="noopener" href="https://wa.me/${d(c.whatsapp)}?text=${encodeURIComponent(T("wam",{e:EVENT.name}))}">${ic.wa}WhatsApp</a>`);
  if(ig)B.push(`<a class="gb" target="_blank" rel="noopener" href="https://ig.me/m/${encodeURIComponent(ig)}">${ic.ig}${T("igdm")}</a>`);
  if(d(c.phone))B.push(`<a class="gb" href="tel:${d(c.phone)}">${ic.ph}${T("call")}</a>`);
+ if(c.email)B.push(`<a class="gb" href="mailto:${esc(c.email)}">${T("mail")}</a>`);
+ const website=safeContactUrl(c.website);if(website)B.push(`<a class="gb" target="_blank" rel="noopener noreferrer" href="${esc(website)}">${T("web")}</a>`);
+ if(!c.name&&!B.length)return "";
  return `${c.name?`<div class="nm">${esc(c.name)}</div>`:""}<p>${T("fbcp")}</p><div class="cb">${B.join("")}</div>`}
 let fbSending=false,fbRequestId=null,fbRequestToken="";
 async function fbSend(){
@@ -957,7 +963,7 @@ async function fbSend(){
  }catch(err){if(token===TOKEN)toast("Feedback could not be saved. Please retry.");return;}
  finally{fbSending=false;$("fbsb").disabled=!fbR;}
 
- $("tyt").textContent=T(fbR>=4?"ty1":"ty2",{e:EVENT.name});$("fbct").innerHTML=fbContact();$("fb1").hidden=true;$("fb2").hidden=false;$("fbs").scrollTop=0;if(fbR>=4)confetti()}
+ $("tyt").textContent=T(fbR>=4?"ty1":"ty2",{e:EVENT.name});$("fbct").innerHTML=downloaded?fbContact():"";$("fbct").hidden=!$("fbct").innerHTML;$("fb1").hidden=true;$("fb2").hidden=false;$("fbs").scrollTop=0;if(fbR>=4)confetti()}
 $("stars").onclick=e=>{const b=e.target.closest(".st");if(b)setR(+b.dataset.n)};
 $("fbtg").onclick=e=>{const b=e.target.closest(".tg");if(!b)return;const k=b.dataset.k;fbTags.has(k)?fbTags.delete(k):fbTags.add(k);b.classList.toggle("on")};
 $("fbsb").onclick=()=>{if(fbR)fbSend()};
