@@ -4,7 +4,7 @@
 <meta name="description" content="Install PicCatchy on Windows or Mac. Same studio account and events, no app store needed.">
 <meta property="og:image" content="/og-image.png"><meta name="theme-color" content="#F8F6F3">
 <link rel="manifest" href="/piccatchy.webmanifest"><link rel="apple-touch-icon" href="/piccatchy-app-180.png"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2213%22%20fill%3D%22%23F5E6D8%22%20stroke%3D%22%239C968C%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20fill%3D%22%232D2A26%22%20transform%3D%22translate(12%205)%20scale(1.18)%22%20d%3D%22M2%202H17C24%202%2030%206%2033%2013H23C21%208%2018%207%2014%208L2%2020ZM2%2025C7%2016%2012%2013%2016%2012C18%2019%2023%2020%2027%2016H33C30%2028%2023%2032%2013%2032H11V44H2Z%22%2F%3E%3C%2Fsvg%3E">
-<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@300;400;500;600&family=Manrope:wght@200;300;400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600&display=swap" rel="stylesheet">
+
 <script>window.pcDownloadPrompt=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();window.pcDownloadPrompt=e;dispatchEvent(new Event("pcdownloadready"))})</script>
 <style>
 :root{--ink:#2D2A26;--ink2:#5C5751;--bg:#F8F6F3;--card:rgba(255,255,255,.62);--ac:#2D2A26;--hl:.85;--gd:linear-gradient(135deg,#2D2A26,#2D2A26);--sp:cubic-bezier(.34,1.56,.64,1);color-scheme:light}
@@ -113,6 +113,45 @@ h1 span,h1 span:nth-child(3){color:#2D2A26;background:none!important;-webkit-tex
 <style id="piccatchy-theme-refinements">
 body{font-size:17px}.brand,#go,.tabs button,.pill,.secondary{font-family:Manrope,sans-serif}.ring .lg{border:none;background:none!important}.ring .lg::before{display:none}.dock{backdrop-filter:none}.card b,.steps li::before{font-family:Manrope,sans-serif}.pill:hover,#go:hover{transform:none!important}.screen{border-radius:22px 22px 0 0}.win{transform:none;opacity:1}.tiles i{transform:none;opacity:1}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700&display=swap">
+<style id="premium">
+/* PicCatchy premium — aligned with the studio admin, retaining page controls. */
+:root{color-scheme:light;--ink:#17140f;--tx:#17140f;--ink2:#5e574c;--ac:#8a6a2f;--bg:#f7f4ee;--card:#fffdf9;--in:#fffdf9;--bd:rgba(168,130,60,.24);--border:var(--bd);--gd:linear-gradient(135deg,#17140f,#2e271c);--pc-alt:#f1e7d0;--pc-muted:#756b59;--pc-accent:#e9d29a;--pc-peach:#f4ecda;--premium-gold:linear-gradient(100deg,#a8823c,#f3dfa9 45%,#b8914a);--premium-button:linear-gradient(110deg,#17140f 40%,#6d5426 48%,#e9d29a 50%,#6d5426 52%,#17140f 60%);--premium-shadow:0 1px 2px rgba(23,20,15,.04),0 18px 44px -24px rgba(90,66,20,.28)}
+html{background:#f7f4ee!important;color-scheme:light!important}
+body{color:#17140f;background:radial-gradient(1100px 600px at 85% -10%,#efe2c4 0,transparent 65%) fixed,#f7f4ee!important;font-size:16px;line-height:1.6}
+body,body *:not(code):not(pre):not(kbd):not(samp){font-family:'Plus Jakarta Sans','Noto Sans Tamil',system-ui,sans-serif!important}
+body h1,body h2,body h3,body h4,body h5,body .pf{font-weight:700!important;letter-spacing:-.03em;line-height:1.16;color:#17140f;-webkit-text-fill-color:currentColor}
+body h1 em{font-style:normal;color:#8a6a2f}
+body .pc-logo-svg{fill:#17140f!important}
+body p,body li,body td,body input,body select,body textarea{font-weight:400}
+body::after{content:"";position:fixed;top:0;left:0;right:0;height:2px;background:var(--premium-gold);z-index:100;pointer-events:none}
+body :focus-visible{outline:2px solid #8a6a2f;outline-offset:3px}
+body input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=hidden]):not([type=file]),body select,body textarea{background-color:#fffdf9;color:#17140f;border-color:#ddd2bb;border-radius:14px;min-width:0}
+body input:focus,body select:focus,body textarea:focus{border-color:#a8823c;box-shadow:0 0 0 4px rgba(184,145,74,.18)!important}
+body input::placeholder,body textarea::placeholder{color:#756b59}
+body input[type=checkbox],body input[type=radio]{accent-color:#8a6a2f}
+body .aur,body .orb{display:none!important}
+::selection{background:#ecd9a8;color:#17140f}
+@keyframes pmUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pmIn{from{opacity:0}to{opacity:1}}
+@keyframes pmShine{from{background-position:100% 0}to{background-position:0 0}}
+body [hidden]{display:none!important}
+body nav.w{background:rgba(255,253,249,.92);border:1px solid rgba(168,130,60,.3);box-shadow:var(--premium-shadow)!important}
+body .hero h1{font-weight:700!important;line-height:1.06;animation:pmUp .65s ease both!important}
+body h1 span:last-child{color:#8a6a2f!important}
+body .hero .sub,body .hero .row,body .hero .install-note{animation:pmUp .65s .1s ease both!important}
+body .sub,body .card p,body footer,body .install-note{color:#5e574c}
+body #go,body .tabs button[aria-pressed=true],body #ov button{background:var(--premium-button) 100% 0/260% 100%;color:#fbf6ea;border:1px solid #8a6a2f;transition:background-position .7s ease!important;box-shadow:0 10px 26px -10px rgba(90,66,20,.55)!important}
+body #go:hover:not(:disabled),body #ov button:hover{background-position:0 0}
+body .secondary,body .pill,body .tabs button:not([aria-pressed=true]){background:#fffdf9;color:#17140f;border-color:rgba(138,106,47,.4);transition:background-color .25s ease!important}
+body .secondary:hover,body .pill:hover,body .tabs button:not([aria-pressed=true]):hover{background:#f1e7d0}
+body .card,body .steps li{background:#fffdf9;border:1px solid var(--bd);box-shadow:var(--premium-shadow)!important;transition:border-color .35s,box-shadow .35s!important}
+body .card:hover{border-color:#b8914a}body .steps li::before{background:#f1e7d0;color:#6d5426}
+body .ring .lg{background:none!important;box-shadow:none!important}body .ring u{color:#17140f}
+body #ov{background:rgba(247,244,238,.98)}body #ov h3{color:#17140f}
+@media(max-width:480px){body .hero h1{font-size:clamp(32px,9vw,44px)}body nav.w .brand{min-width:0}body nav.w .pill{font-size:12px}}
+@media(prefers-reduced-motion:reduce){body *,body *::before,body *::after{animation:none!important;transition:none!important}body .spinner,body .bf-spin,body .bfspin{animation:spin .8s linear infinite!important}}
+</style>
 </head><body>
 <div class="aur" aria-hidden="true"><i></i><i></i></div>
 <nav class="w" style="width:calc(100% - 28px)"><a class="brand" href="/admin"><svg class="lg " viewBox="0 0 35 46" aria-hidden="true"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg>PicCatchy</a><a class="pill" href="/admin#/app/overview">Open Dashboard</a></nav>
@@ -129,4 +168,7 @@ body{font-size:17px}.brand,#go,.tabs button,.pill,.secondary{font-family:Manrope
 </main>
 <dialog id="ov" aria-labelledby="ot" hidden><div><div class="ring"><u style="--i:0"></u><u style="--i:1"></u><u style="--i:2"></u><u style="--i:3"></u><u style="--i:4"></u><u style="--i:5"></u><u style="--i:6"></u><u style="--i:7"></u><svg class="r" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.915"/><circle class="p" id="arc" cx="18" cy="18" r="15.915"/></svg><svg class="lg " viewBox="0 0 35 46" aria-hidden="true"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></div><h3 id="ot" aria-live="polite"></h3><p id="os"></p><button type="button" id="ox">Close</button></div></dialog>
 <footer><p class="note">You can keep using PicCatchy in your browser too.</p>© 2026 PicCatchy Studio · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
-<script src="/piccatchy-download.js"></script></body></html>
+<script src="/piccatchy-download.js"></script>
+
+
+</body></html>
