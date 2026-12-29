@@ -34,6 +34,13 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     assert.equal(billing.getEffectiveTier(dbCancelledFuture), 'studio');
     const dbCancelledPast = { billing: { plan: 'studio', status: 'cancelled', currentEnd: Date.now() - 1000 } };
     assert.equal(billing.getEffectiveTier(dbCancelledPast), 'free');
+    const stamp=Date.now(),periodEnd=stamp+86400000,legacy={billing:{plan:'pro',status:'active',subscriptionId:'sub_legacy_cancel',cycle:'monthly',currentStart:stamp-86400000,currentEnd:periodEnd,history:[{event:'cancelled_at_cycle_end',subscriptionId:'sub_legacy_cancel',at:stamp-1000}]}};
+    billing.applyRemoteSubscription(legacy.billing,{id:'sub_legacy_cancel',status:'active',current_end:periodEnd/1000},{tier:'pro'});
+    assert.equal(legacy.billing.status,'cancelled');assert.equal(legacy.billing.cancelAtCycleEnd,true);assert.equal(legacy.billing.cancellationRequest.state,'requested');assert.equal(billing.getEffectiveTier(legacy),'pro');
+    billing.applyRemoteSubscription(legacy.billing,{id:'sub_legacy_cancel',status:'active',current_start:periodEnd/1000,current_end:(periodEnd+86400000)/1000,paid_count:2},{tier:'pro'});
+    assert.equal(legacy.billing.cancellationRequest.state,'review');assert.equal(legacy.billing.cancelAtCycleEnd,false);
+    billing.applyRemoteSubscription(legacy.billing,{id:'sub_new',status:'active',current_end:(periodEnd+86400000)/1000},{tier:'studio'});
+    assert.equal(legacy.billing.cancellationRequest,undefined);
     console.log('  ok  Signature verification & cycle-end entitlement expiry logic');
   }
 
@@ -53,6 +60,7 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
   const RZP_SECRET = 'test_rzp_secret_abc';
   const RZP_KEY = 'rzp_test_local123';
   const cancelledSubs = [];
+  let refuseNextCancelConfirmation=false;
   const subsStore = new Map();
   const plansStore = new Map();
   let loseNextSubscription = false;
@@ -106,8 +114,11 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
       if (req.method === 'POST' && canM) {
         const sid = decodeURIComponent(canM[1]);
         const s = subsStore.get(sid) || { id: sid };
-        s.status = 'cancelled';
-        s.current_end = Math.floor(Date.now() / 1000) + 25 * 86400;
+        assert.equal(typeof body.cancel_at_cycle_end,'boolean');
+        // Razorpay can keep returning active after a cycle-end cancellation.
+        if(refuseNextCancelConfirmation){refuseNextCancelConfirmation=false;res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify(s));}
+        s.status = body.cancel_at_cycle_end?'active':'cancelled';
+        if(!body.cancel_at_cycle_end)s.current_end = Math.floor(Date.now() / 1000) + 25 * 86400;
         subsStore.set(sid, s);
         cancelledSubs.push(sid);
         res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -391,11 +402,26 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
 
     console.log('  ok  Studio plan unlocks PIN proofing, white-label portal & multi-photographer tokens');
 
-    // Cancel at cycle end keeps Studio active until end, then webhook halt downgrades immediately
+    // Provider renewal is stopped now, paid access is retained until its verified boundary.
+    const paidBoundary=(await J('GET','/api/billing/status')).j.billing.currentEnd;
+    refuseNextCancelConfirmation=true;
+    const cannotConfirm=await J('POST','/api/billing/cancel',{immediate:false});
+    assert.equal(cannotConfirm.r.status,502);
+    const uncertain=(await J('GET','/api/billing/status')).j.billing;
+    assert.equal(uncertain.status,'active');assert.equal(uncertain.cancellationRequest.state,'review');assert.equal(uncertain.currentEnd,paidBoundary);
     const canRes = await J('POST', '/api/billing/cancel', { immediate: false });
     assert.equal(canRes.r.status, 200);
     assert.equal(canRes.j.billing.cancelAtCycleEnd, true);
     assert.equal(canRes.j.billing.plan, 'studio');
+    assert.equal(canRes.j.billing.cancellationRequest.state,'confirmed');
+    assert.equal(canRes.j.billing.currentEnd,paidBoundary);
+    assert.equal(subsStore.get(subStudio.j.subscriptionId).status,'cancelled');
+    const requestsBefore=cancelledSubs.length;
+    const canRefresh=await J('POST','/api/billing/sync');assert.equal(canRefresh.r.status,200);
+    assert.equal(canRefresh.j.billing.status,'cancelled');assert.equal(canRefresh.j.billing.cancelAtCycleEnd,true);
+    assert.equal(canRefresh.j.billing.currentEnd,canRes.j.billing.currentEnd);assert.equal(canRefresh.j.billing.plan,'studio');
+    assert.equal((await J('POST','/api/billing/cancel',{immediate:false})).r.status,200);assert.equal(cancelledSubs.length,requestsBefore);
+    console.log('  ok  Unconfirmed cancellations are retryable; confirmed renewal cancellation preserves the paid boundary and is idempotent');
 
     const badWh = await fetch(`${B}/api/billing/webhook`, {
       method: 'POST',
@@ -416,9 +442,10 @@ const jpeg = seed => Buffer.concat([Buffer.from([0xFF, 0xD8, 0xFF, 0xE0]), Buffe
     });
     assert.equal(okWh.status, 200);
     const postHaltStatus = (await J('GET', '/api/billing/status')).j;
-    assert.equal(postHaltStatus.plan, 'free');
-    assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '9999' })).r.status, 403);
-    console.log('  ok  Cycle-end cancellation & signed Razorpay webhook downgrade work accurately');
+    assert.equal(postHaltStatus.plan, 'studio');
+    assert.equal(postHaltStatus.billing.currentEnd,paidBoundary);
+    assert.equal((await J('PUT', `/api/events/${ev1.id}/proofing`, { pin: '9999' })).r.status, 200);
+    console.log('  ok  Signed Razorpay webhook cannot overwrite confirmed paid access before expiry');
   } finally {
     srv.kill();
     mockRzp.close();

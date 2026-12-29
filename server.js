@@ -2358,6 +2358,7 @@ function checkoutEligibility(uid,tier){
  if(['pro','studio'].includes(me.planOverride))throw new HE(400,`This account already has a permanent ${me.planOverride==='pro'?'Pro':'Studio'} plan.`);
  const st=billing.ensureBillingState(me),effective=getPlanEnt(uid).plan;
  if(st.previousCancellationPending)throw new HE(409,'Resolve the previous subscription cancellation with Refresh Billing before subscribing again.');
+ if(st.cancellationRequest&&st.cancellationRequest.subscriptionId===st.subscriptionId&&['review','requested'].includes(st.cancellationRequest.state))throw new HE(409,'Your cancellation needs confirmation. Contact support before subscribing again.');
  if(effective===tier)throw new HE(409,'This plan is already active. Manage your current subscription instead.');
  if(billing.PLAN_ORDER[effective]>billing.PLAN_ORDER[tier])throw new HE(409,'Cancel your current plan and wait until its paid period ends before purchasing a lower plan.');
  return st;
@@ -2519,7 +2520,7 @@ async function activateConfirmedCheckout(uid,remote,paymentId,event,rzp){
     if(remote.status!=='active'||!Number.isFinite(Number(remote.current_end))||!(Number(remote.current_end)*1000>now()))throw new HE(409,'Payment is not active yet.');
     const current=billing.getEffectiveTier(account);
     if(current!=='free'&&billing.PLAN_ORDER[pend.tier]<=billing.PLAN_ORDER[current])throw new HE(409,'Another paid subscription is already active. Contact support before paying again.');
-    if(st.previousCancellationPending)throw new HE(409,'Resolve the previous subscription cancellation first.');
+    if(st.previousCancellationPending||['requested','review'].includes(st.cancellationRequest?.state))throw new HE(409,'Resolve the previous subscription cancellation first.');
     if(st.subscriptionId&&st.subscriptionId!==subscriptionId&&['active','authenticated'].includes(st.status)){oldSubToCancel=st.subscriptionId;st.previousCancellationPending=oldSubToCancel;}
     billing.applyRemoteSubscription(st,remote,{tier:pend.tier,cycle:pend.cycle,razorpayPlanId:pend.razorpayPlanId,paymentId,name:pend.name,email:pend.email});
     if(pend.coupon)growth.activate(db,uid,subscriptionId,now());
@@ -2539,47 +2540,55 @@ route('POST', '/api/billing/cancel', { auth: 1, adminOnly: 1 }, async c => {
   }
   const b = await jbody(c.req, 1e4);
   const immediate = !!b.immediate;
-  const st0 = billing.ensureBillingState(billingAccount(c.s.uid));
-  billing.checkAndExpireSubscription(billingAccount(c.s.uid));
-  const subId = st0.subscriptionId;
-  if (!subId) throw new HE(400, 'No active Razorpay subscription to cancel');
-
-  const rzp = rzpClient();
-  let remoteSub = null;
+  const mode=immediate?'revoke_now':'stop_now_keep_access';
+  const rzp=rzpClient();
   if(!rzp.configured)throw new HE(503,'Payment provider is not configured; cancellation could not be confirmed.');
-  if (rzp.configured) {
-    try {
-      remoteSub = await rzp.cancelSubscription(subId, { atCycleEnd: !immediate });
-    } catch (err) {
-      if (!/already cancelled/i.test(err.message || '')) {
-        throw new HE(err.status || 502, err.message || 'Could not cancel Razorpay subscription');
+  // Persist the paid boundary and intent before making the irreversible provider call.
+  const intent=await mutateDb(()=>{
+    const account=billingAccount(c.s.uid),st=billing.ensureBillingState(account);
+    billing.checkAndExpireSubscription(account);
+    const subId=st.subscriptionId;
+    if(!subId)throw new HE(400,'No active Razorpay subscription to cancel');
+    const previous=st.cancellationRequest?.subscriptionId===subId?st.cancellationRequest:null;
+    if(previous?.state==='confirmed'){
+      if(immediate&&previous.mode!=='revoke_now')throw new HE(409,'Renewal is already cancelled. Paid access remains until expiry.');
+      return {done:true};
+    }
+    if(previous?.attemptId&&now()-Number(previous.attemptAt)<30000)throw new HE(409,'Cancellation is being confirmed. Please wait and refresh.');
+    if(previous?.mode&&previous.mode!==mode)throw new HE(409,'Resolve the earlier cancellation before changing its access policy.');
+    const periodEnd=Number(st.currentEnd)||0;
+    if(!immediate&&(!Number.isFinite(periodEnd)||(!previous&&periodEnd<=now())||!periodEnd))throw new HE(409,'No confirmed paid period remains. Refresh billing status or contact support.');
+    const attemptId=crypto.randomUUID();
+    st.cancellationRequest={subscriptionId:subId,periodEnd,requestedAt:previous?.requestedAt||now(),mode,state:'requested',attemptId,attemptAt:now()};
+    return {subId,attemptId,periodEnd,planId:st.razorpayPlanId};
+  },{durable:true});
+  if(intent.done)return send(c.res,200,{ok:true,billing:billing.publicBillingSummary(billingAccount(c.s.uid)),entitlements:getPlanEnt(c.s.uid)});
+  const {subId,attemptId}=intent;
+  let remoteSub;
+  try{
+    try{await rzp.cancelSubscription(subId,{atCycleEnd:false});}
+    catch(err){if(!/already cancelled/i.test(err.message||''))throw err;}
+    // A successful HTTP response is not sufficient: independently check the provider.
+    remoteSub=await rzp.fetchSubscription(subId);
+    if(remoteSub?.id!==subId||remoteSub.status!=='cancelled'||(intent.planId&&remoteSub.plan_id!==intent.planId))throw new Error('Cancellation is not confirmed by Razorpay.');
+  }catch(err){
+    await mutateDb(()=>{
+      const st=billing.ensureBillingState(billingAccount(c.s.uid)),req=st.cancellationRequest;
+      if(st.subscriptionId===subId&&req?.attemptId===attemptId){
+        if(req.state!=='confirmed')req.state='review';
+        delete req.attemptId;delete req.attemptAt;
       }
-    }
+    },{durable:true});
+    throw new HE(502,'Cancellation could not be confirmed. Refresh status or retry cancellation before subscribing again.');
   }
-
-  const summary = await mutateDb(() => {
-    const st = billing.ensureBillingState(billingAccount(c.s.uid));
-    if(st.subscriptionId!==subId)throw new HE(409,'Subscription changed; refresh and retry.');
-    st.status = 'cancelled';
-    if (immediate) {
-      st.plan = 'free';
-      st.currentEnd = 0;
-      st.cancelAtCycleEnd = false;
-    } else {
-      if (remoteSub && remoteSub.current_end) st.currentEnd = Number(remoteSub.current_end) * 1000;
-      else if (!st.currentEnd) st.currentEnd = now() + 30 * 86400e3;
-      st.cancelAtCycleEnd = st.currentEnd > now();
-    }
-    st.updatedAt = now();
-    billing.recordBillingHistory(st, {
-      event: immediate ? 'cancelled_immediately' : 'cancelled_at_cycle_end',
-      plan: st.plan,
-      cycle: st.cycle,
-      subscriptionId: subId,
-      status: st.status
-    });
+  const summary=await mutateDb(()=>{
+    const st=billing.ensureBillingState(billingAccount(c.s.uid)),req=st.cancellationRequest;
+    if(st.subscriptionId!==subId||req?.attemptId!==attemptId)throw new HE(409,'Subscription changed; refresh and retry.');
+    billing.applyRemoteSubscription(st,remoteSub,{tier:st.plan,cycle:st.cycle});
+    delete req.attemptId;delete req.attemptAt;
+    billing.recordBillingHistory(st,{event:immediate?'cancelled_immediately':'cancelled_at_cycle_end',plan:st.plan,cycle:st.cycle,subscriptionId:subId,periodEnd:st.currentEnd,status:st.status});
     return billing.publicBillingSummary(billingAccount(c.s.uid));
-  });
+  },{durable:true});
 
   send(c.res, 200, { ok: true, billing: summary, entitlements: getPlanEnt(c.s && c.s.uid) });
 });
@@ -2654,7 +2663,7 @@ route('POST', '/api/billing/webhook/?', {}, async c => {
       if(timestamp && st.lastWebhookAt && timestamp<st.lastWebhookAt)return;
       if(sub.id===st.subscriptionId&&['cancelled','halted','completed'].includes(st.status)&&!timestamp&&evt==='subscription.charged')return;
       billing.applyRemoteSubscription(st,sub,{tier:pend?.tier||st.plan,cycle:pend?.cycle||st.cycle,paymentId:pay?.id});
-      if(['subscription.halted','subscription.completed'].includes(evt)){st.status=evt.split('.')[1];st.cancelAtCycleEnd=false;}
+      if(['subscription.halted','subscription.completed'].includes(evt)&&!(st.cancellationRequest?.mode&&st.cancellationRequest?.state==='confirmed')){st.status=evt.split('.')[1];st.cancelAtCycleEnd=false;}
       if(evt==='payment.failed'){st.failedPaymentCount=(Number(st.failedPaymentCount)||0)+1;}
       if(timestamp)st.lastWebhookAt=timestamp;
       st.webhookIds.push(eventId);st.webhookIds=st.webhookIds.slice(-100);

@@ -149,6 +149,7 @@ function publicBillingSummary(db, nowMs = Date.now()) {
     currentStart: b.currentStart || 0,
     currentEnd: b.currentEnd || 0,
     cancelAtCycleEnd: !!b.cancelAtCycleEnd,
+    cancellationRequest: b.cancellationRequest&&b.cancellationRequest.subscriptionId===b.subscriptionId ? {state:b.cancellationRequest.state,periodEnd:b.cancellationRequest.periodEnd} : null,
     previousCancellationPending: !!b.previousCancellationPending,
     pendingCheckoutCount: Object.keys(b.pending).length,
     checkoutReview: b.checkoutAttempt && b.checkoutAttempt.phase !== 'preparing' ? { reference: b.checkoutAttempt.id, state: b.checkoutAttempt.phase } : null,
@@ -280,7 +281,7 @@ function createRazorpayClient({
 
   async function cancelSubscription(subscriptionId, { atCycleEnd = true } = {}) {
     return request('POST', `/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
-      cancel_at_cycle_end: atCycleEnd ? 1 : 0
+      cancel_at_cycle_end: !!atCycleEnd
     });
   }
 
@@ -308,7 +309,16 @@ function applyRemoteSubscription(b, sub, fallback = {}) {
   const cycle=(fallback.cycle||notes.cycle||b.cycle)==='annual'?'annual':'monthly';
   const id=sub?.id||fallback.subscriptionId||b.subscriptionId;
   const changed=id!==b.subscriptionId;
-  if(changed){b.coupon=b.pending?.[id]?.coupon||null;b.currentStart=0;b.currentEnd=0;b.paymentId='';b.lastWebhookAt=0;b.cancelAtCycleEnd=false;}
+  if(changed){b.coupon=b.pending?.[id]?.coupon||null;b.currentStart=0;b.currentEnd=0;b.paymentId='';b.lastWebhookAt=0;b.cancelAtCycleEnd=false;delete b.cancellationRequest;}
+  // Older versions overwrote the cancellation flag when the provider still
+  // returned active. Recover the accepted request from same-subscription history.
+  if(!changed&&!b.cancellationRequest){
+    const past=(b.history||[]).find(h=>h.subscriptionId===id&&['cancelled_at_cycle_end','cancelled_immediately'].includes(h.event));
+    if(past?.event==='cancelled_at_cycle_end'&&b.currentEnd){
+      const periodEnd=Number(past.periodEnd)||((Number(b.currentStart)>Number(past.at))?Number(b.currentStart):Number(b.currentEnd));
+      b.cancellationRequest={subscriptionId:id,periodEnd,requestedAt:past.at,state:'requested'};
+    }
+  }
   b.plan=['pro','studio'].includes(tier)?tier:'free';
   b.cycle=cycle;b.status=sub?.status||fallback.status||b.status||'created';b.subscriptionId=id;
   b.razorpayPlanId=sub?.plan_id||fallback.razorpayPlanId||b.razorpayPlanId;
@@ -321,6 +331,26 @@ function applyRemoteSubscription(b, sub, fallback = {}) {
   if(Number.isFinite(start)&&start>0)b.currentStart=start*1000;
   if(Number.isFinite(end)&&end>0)b.currentEnd=end*1000;
   b.cancelAtCycleEnd=b.status==='cancelled'&&b.currentEnd>Date.now();
+  const cancel=b.cancellationRequest;
+  if(cancel&&cancel.subscriptionId===id){
+    if(b.status==='cancelled'||(cancel.mode&&cancel.state==='confirmed')){
+      // Provider cancellation is terminal. Never shorten or extend a previously paid period from cancellation payloads or stale events.
+      cancel.state='confirmed';cancel.mode=cancel.mode||'stop_now_keep_access';b.status='cancelled';
+      b.currentEnd=cancel.mode==='revoke_now'?0:Number(cancel.periodEnd)||0;
+      b.cancelAtCycleEnd=b.currentEnd>Date.now();
+      if(!b.cancelAtCycleEnd)b.plan='free';
+    }
+    else if(['completed','expired','halted'].includes(b.status))cancel.state='ended';
+    else if(['active','resumed','authenticated','pending','paused'].includes(b.status)){
+      if(cancel.mode){cancel.state='review';}
+      else if(b.currentEnd>cancel.periodEnd||Date.now()>=cancel.periodEnd){cancel.state='review';}
+      else{
+        // A scheduled cancellation does not terminate access during the paid cycle.
+        // An active provider response alone cannot prove renewal was disabled.
+        cancel.state='requested';b.status='cancelled';b.cancelAtCycleEnd=true;
+      }
+    }
+  }
   b.updatedAt=Date.now();
 }
 

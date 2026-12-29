@@ -3195,7 +3195,7 @@ if($("adm_cookie_btn"))$("adm_cookie_btn").onclick=()=>showConsent(true);
 showConsent(false);
 
 /* ===== pricing, Razorpay subscriptions & plan gating ===== */
-let spCycle="monthly",abCycle="monthly",BILLING=null,RZP_P=null;
+let spCycle="monthly",abCycle="monthly",BILLING=null,RZP_P=null,billingReadVersion=0;
 const planKey=()=>(BILLING&&BILLING.plan)||HEALTH.plan||"free";
 const planFeat=k=>{const f=(BILLING&&BILLING.features)||HEALTH.features;return f?f[k]:false};
 function applyPlanUI(){
@@ -3251,53 +3251,74 @@ function loadRazorpay(){
 }
 async function loadBilling(silent){
   if(!BACK)return null;
+  const version=++billingReadVersion,epoch=sessionEpoch;
   try{
-    BILLING=await api("GET","/api/billing/status",undefined,null,{silent:!!silent});
+    const result=await api("GET","/api/billing/status",undefined,null,{silent:!!silent});
+    if(version!==billingReadVersion||epoch!==sessionEpoch||!authed)return null;
+    BILLING=result;
     if(BILLING&&BILLING.plan){HEALTH.plan=BILLING.plan;HEALTH.features=BILLING.features}
     applyPlanUI();
     return BILLING;
   }catch(e){return null}
 }
+function applyCheckoutConfirmation(result,order){
+  const b=result?.billing,e=result?.entitlements;
+  if(!b||!e||b.plan!==order.plan||e.plan!==order.plan||(!result.duplicatePaidCheckouts&&b.subscriptionId!==order.subscriptionId))return false;
+  ++billingReadVersion;
+  BILLING={...BILLING,plan:e.plan,features:e.features,effectiveMaxUploadBytes:e.effectiveMaxUploadBytes,billing:b};
+  HEALTH.plan=e.plan;HEALTH.features=e.features;applyPlanUI();
+  return true;
+}
+const waitForBilling=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function startRazorpaySub({plan,cycle,name,email,btn,coupon}){
-  return withBusy(btn,"Opening Razorpay…",async()=>{
+  return withBusy(btn,"Opening Razorpay...",async()=>{
+    const epoch=sessionEpoch;
+    const current=()=>authed&&epoch===sessionEpoch;
     const order=await api("POST","/api/billing/subscribe",{plan,cycle,name,email,...(coupon?{couponCode:coupon.code,couponAmountPaise:coupon.amountPaise}:{})});
     const RazorpayCtor=await loadRazorpay();
-    await new Promise((resolve,reject)=>{
-      let settled=false;
-      const rzp=new RazorpayCtor({
-        key:order.keyId,
-        subscription_id:order.subscriptionId,
-        name:"PicCatchy Studio",
-        description:`${order.planName} Plan · ${cycle==="annual"?"Annual":"Monthly"} Subscription`,
-        prefill:{name:order.prefill.name,email:order.prefill.email},
-        theme:{color:"#2D2A26"},
-        handler:async resp=>{
-          settled=true;
-          try{
-            const ver=await api("POST","/api/billing/verify",{
-              razorpay_payment_id:resp.razorpay_payment_id,
-              razorpay_subscription_id:resp.razorpay_subscription_id,
-              razorpay_signature:resp.razorpay_signature,
-              plan:order.plan,cycle:order.cycle,name:order.prefill.name,email:order.prefill.email
-            });
-            await loadBilling(true);
-            toast(`🎉 ${order.planName} subscription activated!`);
-            resolve(ver);
-          }catch(er){
+    if(!current())throw new Error("Account session changed; request ignored.");
+    return new Promise((resolve,reject)=>{
+      let settled=false,checking=false,callback=null,failedMessage="";
+      const finish=async()=>{
+        if(settled||checking)return;checking=true;
+        const accept=result=>{
+          if(!current()||!applyCheckoutConfirmation(result,order))return false;
+          settled=true;resolve(result);return true;
+        };
+        try{
+          if(callback&&current()){
             try{
-              const recovered=await api("POST","/api/billing/sync");
-              if(recovered.billing?.plan===order.plan&&(recovered.billing.subscriptionId===order.subscriptionId||recovered.duplicatePaidCheckouts)){
-                await loadBilling(true);resolve(recovered);return;
-              }
-            }catch(_syncError){}
-            reject(new Error("Payment confirmation is pending. Open Billing and use Refresh status. Do not pay again until confirmed."));
+              const ver=await api("POST","/api/billing/verify",{
+                razorpay_payment_id:callback.razorpay_payment_id,
+                razorpay_subscription_id:callback.razorpay_subscription_id,
+                razorpay_signature:callback.razorpay_signature
+              },null,{timeout:18000});
+              if(accept(ver))return;
+            }catch(_verifyError){}
           }
-        },
-        modal:{ondismiss:()=>{if(!settled){settled=true;resolve({dismissed:true})}}}
+          // A delayed provider confirmation or dismissed modal must not require another payment.
+          // Check only authenticated server state, never client assertions.
+          for(const delay of [0,1200,2500,5000]){
+            if(delay)await waitForBilling(delay);
+            if(!current())throw new Error("Account session changed; request ignored.");
+            if($("pl_ok")){ $("pl_ok").textContent="Checking payment confirmation...";$("pl_ok").hidden=false; }
+            try{const recovered=await api("POST","/api/billing/sync",undefined,null,{timeout:18000});if(accept(recovered))return;}catch(_syncError){}
+          }
+          settled=true;
+          if(callback)reject(new Error("Payment confirmation is pending. Use Refresh status in Billing. Do not pay again until confirmed."));
+          else if(failedMessage)reject(new Error(failedMessage));
+          else resolve({dismissed:true});
+        }catch(e){settled=true;reject(e);}
+        finally{checking=false;}
+      };
+      const rzp=new RazorpayCtor({
+        key:order.keyId,subscription_id:order.subscriptionId,name:"PicCatchy Studio",
+        description:`${order.planName} Plan - ${cycle==="annual"?"Annual":"Monthly"} Subscription`,
+        prefill:{name:order.prefill.name,email:order.prefill.email},theme:{color:"#2D2A26"},
+        handler:resp=>{callback=resp;void finish();},
+        modal:{ondismiss:()=>{if(!settled)setTimeout(()=>{void finish()},500);}}
       });
-      rzp.on("payment.failed",res=>{
-        if(!settled){settled=true;reject(new Error((res&&res.error&&res.error.description)||"Payment failed"))}
-      });
+      rzp.on("payment.failed",res=>{if(!settled)failedMessage=(res&&res.error&&res.error.description)||"Payment failed";});
       rzp.open();
     });
   });
@@ -3345,16 +3366,21 @@ if($("pl_go"))$("pl_go").onclick=()=>{
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){em.setAttribute("aria-invalid","true");err.textContent="Please enter a valid work email address.";em.focus();return}
  if(BACK&&authed){
    if($("pl_coupon").value.trim()&&(!couponQuote||couponQuote.plan!==plan||couponQuote.cycle!==cycle)){err.textContent="Apply the coupon code before continuing, or clear it.";return}
+   const checkoutEpoch=sessionEpoch;
    startRazorpaySub({plan,cycle,name,email,btn:$("pl_go"),coupon:couponQuote}).then(r=>{
+     if(checkoutEpoch!==sessionEpoch||!authed)return;
      if(r&&!r.dismissed){
+       if(cur==="/app/billing")void renderBilling(false);
+       toast(`${plan.toUpperCase()} subscription activated!`);
        ok.textContent=r.duplicatePaidCheckouts?"Plan active. Multiple paid checkouts found; contact support before paying again.":r.previousCancellationPending?"Plan active. Previous subscription cancellation is unconfirmed. Open Billing and use Refresh status.":`Subscription active for ${plan.toUpperCase()} (${cycle})!`;ok.hidden=false;
        if(r.duplicatePaidCheckouts||r.previousCancellationPending)return;
        setTimeout(()=>{
+         if(checkoutEpoch!==sessionEpoch||!authed)return;
          $("mod_plan").classList.remove("on");
-         if(document.body.dataset.r==="app")route();
+         if(document.body.dataset.r==="app"&&cur!=="/app/billing")route();
        },900);
-     }
-   }).catch(er=>{err.textContent=er.message||"Unable to complete Razorpay checkout."});
+     }else ok.hidden=true;
+   }).catch(er=>{if(checkoutEpoch===sessionEpoch&&authed){ok.hidden=true;err.textContent=er.message||"Unable to complete Razorpay checkout.";}});
    return;
  }
  withBusy($("pl_go"),"Submitting…",async()=>{
@@ -3364,25 +3390,26 @@ if($("pl_go"))$("pl_go").onclick=()=>{
   }catch(er){err.textContent=er.message||"Unable to submit right now."}
  });
 };
-async function renderBilling(){
+async function renderBilling(refresh=true){
  const sumEl=$("bill_summary"),cardsEl=$("bill_cards"),histEl=$("bill_hist");
- if(BACK){sumEl.innerHTML=spinHtml("Loading subscription details…");await loadBilling(true)}
+ if(BACK&&refresh){sumEl.innerHTML=spinHtml("Loading subscription details…");await loadBilling(true)}
  const b=(BILLING&&BILLING.billing)||{plan:"free",status:"free",cycle:"monthly",history:[]};
  const p=planKey(),f=(BILLING&&BILLING.features)||{maxActiveEvents:1,maxPhotosPerEvent:250,maxUploaderTokens:1,maxUploadBytes:4200000};
  const u=(BILLING&&BILLING.usage)||{activeEvents:events.filter(x=>x.status!=="Ended").length,tokens:0,photos:0};
  const endStr=b.currentEnd?new Date(b.currentEnd).toLocaleDateString():"—";
- const cancelBtn=(!b.planOverride&&b.subscriptionId&&["active","authenticated","resumed"].includes(b.status)&&p!=="free")?`<button type="button" class="gb dg sm" id="bill_cancel_btn">Cancel at period end</button>`:"";
+ const cancellationPending=["requested","review"].includes(b.cancellationRequest?.state);
+ const cancelBtn=(!b.planOverride&&b.subscriptionId&&(cancellationPending||(!b.cancelAtCycleEnd&&!b.cancellationRequest&&["active","authenticated","resumed"].includes(b.status)&&p!=="free")))?`<button type="button" class="gb dg sm" id="bill_cancel_btn">${cancellationPending?"Retry cancellation":"Cancel renewal"}</button>`:"";
  const syncBtn=(!b.planOverride&&BACK&&(b.subscriptionId||b.pendingCheckoutCount||b.checkoutReview))?`<button type="button" class="gb sm" id="bill_sync_btn">Refresh status</button>`:"";
  sumEl.innerHTML=`<div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:14px">
-   <div><span class="tag ${p==="studio"?"ez":p==="pro"?"ok":""}">${p.toUpperCase()} · ${esc(String(b.status||"free").toUpperCase())}</span>
+   <div><span class="tag ${p==="studio"?"ez":p==="pro"?"ok":""}">${p.toUpperCase()} · ${esc(cancellationPending?"CANCELLATION PENDING":String(b.status||"free").toUpperCase())}</span>
    <h3 class="pf" style="margin:8px 0 4px">Active Plan: ${p==="studio"?"Studio":p==="pro"?"Pro":"Free"}</h3>
    <p style="margin:0;font-size:13px;color:var(--ink2)">Active events: <b>${u.activeEvents}</b> / ${f.maxActiveEvents===null?"Unlimited":f.maxActiveEvents} · Photos/event cap: <b>${f.maxPhotosPerEvent===null?"Unlimited":f.maxPhotosPerEvent}</b> · Camera tokens: <b>${u.tokens}</b> / ${f.maxUploaderTokens} · Upload max: <b>${Math.round(((BILLING&&BILLING.effectiveMaxUploadBytes)||f.maxUploadBytes)/1e6*10)/10} MB</b></p>
    ${b.coupon&&!b.planOverride?`<p style="margin:6px 0;color:var(--ink2)"><b>Coupon ${esc(b.coupon.code)}</b> · ${formatGrowthMoney(b.coupon.amountPaise)} per ${b.cycle==="annual"?"year":"month"} (${b.coupon.percent}% off)</p>`:""}
-   ${b.planOverride?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Permanent admin grant · no renewal or cancellation required.</p>`:(b.subscriptionId?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Razorpay ID: <code>${esc(b.subscriptionId)}</code> · ${b.cancelAtCycleEnd?"Ends on":"Next billing"}: <b>${endStr}</b></p>`:"")}</div>
+   ${b.planOverride?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Permanent admin grant · no renewal or cancellation required.</p>`:(b.subscriptionId?`<p style="margin:6px 0 0;font-size:12px;color:var(--ink2)">Razorpay ID: <code>${esc(b.subscriptionId)}</code> · ${cancellationPending?"Paid access until":b.cancelAtCycleEnd?"Ends on":"Next billing"}: <b>${endStr}</b></p>`:"")}</div>
    <div class="row" style="gap:8px">${syncBtn}${cancelBtn}</div>
- </div>${b.checkoutReview?`<p role="status" style="margin:14px 0 0;overflow-wrap:anywhere"><strong>Checkout confirmation pending.</strong> Do not pay again until confirmed. Contact support if this persists. Reference: <code>${esc(b.checkoutReview.reference)}</code></p>`:""}`;
+ </div>${b.cancellationRequest?.state==="requested"?`<p role="status" style="margin:14px 0 0"><strong>Cancellation requested.</strong> Renewal cancellation is not yet confirmed. Refresh status or retry cancellation; contact support if this persists.</p>`:b.cancellationRequest?.state==="review"?`<p role="alert" style="margin:14px 0 0"><strong>Cancellation needs confirmation.</strong> Refresh status or retry cancellation. Contact support if it persists; do not subscribe again yet.</p>`:""}${b.checkoutReview?`<p role="status" style="margin:14px 0 0;overflow-wrap:anywhere"><strong>Checkout confirmation pending.</strong> Do not pay again until confirmed. Contact support if this persists. Reference: <code>${esc(b.checkoutReview.reference)}</code></p>`:""}`;
  if($("bill_sync_btn"))$("bill_sync_btn").onclick=()=>withBusy($("bill_sync_btn"),"Syncing…",async()=>{try{const result=await api("POST","/api/billing/sync");await renderBilling();toast(result.duplicatePaidCheckouts?"Multiple paid checkouts found. Contact support before paying again.":result.previousCancellationPending?"Previous subscription cancellation is unconfirmed.":result.recovered?"Payment confirmed. Plan activated!":"Billing status refreshed")}catch(er){toast(er.message)}});
- if($("bill_cancel_btn"))$("bill_cancel_btn").onclick=()=>ask("Cancel subscription at the end of your current billing cycle? You keep paid features until "+endStr+".",()=>withBusy($("bill_cancel_btn"),"Cancelling…",async()=>{try{await api("POST","/api/billing/cancel",{immediate:false});await renderBilling();toast("Subscription set to cancel at cycle end")}catch(er){toast(er.message)}}));
+ if($("bill_cancel_btn"))$("bill_cancel_btn").onclick=()=>ask("Stop automatic renewal now? You keep paid features until "+endStr+".",()=>withBusy($("bill_cancel_btn"),"Cancelling…",async()=>{try{const result=await api("POST","/api/billing/cancel",{immediate:false});await renderBilling();toast(result.billing?.cancellationRequest?.state==="confirmed"?"Automatic renewal cancelled. Paid access remains until expiry.":"Cancellation not confirmed. Refresh status.")}catch(er){await renderBilling();toast(er.message)}}));
  const renderCards=()=>{
   if($("ab_bm")&&$("ab_by")){
    $("ab_bm").classList.toggle("on",abCycle==="monthly");$("ab_by").classList.toggle("on",abCycle==="annual");
