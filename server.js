@@ -3726,6 +3726,19 @@ function serveStatic(req, res, pn) {
   if(f==='piccatchy-offline.html')h['X-Robots-Tag']='noindex, nofollow';
   if(/^super-admin(?:-premium|-fx)?\.(?:css|js)$/.test(f)){h['Cache-Control']='no-cache';h['X-Robots-Tag']='noindex, nofollow';}
   if(f==='super-admin.html'){h['Cache-Control']='no-store';h['X-Robots-Tag']='noindex, nofollow';h['Content-Security-Policy']=CSP.replace("'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' " ,"");}
+  // Desktop Chromium requires an absolute related-app ID. Resolve against the actual serving origin, not a different deployment alias.
+  if(f==='piccatchy.webmanifest'){
+    const manifest=JSON.parse(fs.readFileSync(fp,'utf8'));
+    const proto=IS_VERCEL||req.socket?.encrypted||(process.env.TRUST_PROXY==='1'&&req.headers['x-forwarded-proto']==='https')?'https':'http';
+    const host=String(req.headers.host||'');
+    if(/^[a-zA-Z0-9.:[\]-]+$/.test(host))try{
+      const origin=new URL(proto+'://'+host).origin;
+      manifest.related_applications=[{platform:'webapp',url:'/piccatchy.webmanifest',id:new URL(manifest.id,origin).href}];
+    }catch{delete manifest.related_applications;}
+    else delete manifest.related_applications;
+    const body=Buffer.from(JSON.stringify(manifest));h['Content-Length']=body.length;
+    res.writeHead(200,h);return res.end(req.method==='HEAD'?undefined:body);
+  }
   const appDocument=f==='blueflame-admin.html'||f==='piccatchy-download.html';
   const installScope=pn==='/studio-app/'||pn==='/studio-app/install'||pn==='/studio-app/install/';
   const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(appDocument?'|'+appRelease.id+'|'+pn:'')).digest('hex').slice(0,12) : '';

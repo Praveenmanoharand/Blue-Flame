@@ -14,7 +14,7 @@ async function routes(){
  process.env.APP_MODE='guest';delete require.cache[require.resolve('../server')];const guest=require('./offline-transport').createTransport(require('../server').handle);
  for(const r of ['/download','/admin/download','/studio-app/install','/piccatchy-download.html','/piccatchy-download.js'])assert.equal((await guest(origin+r)).status,404);
 }
-function harness(platform='Windows',ua='Windows',standalone=false,secure=true,pathname='/studio-app/install'){
+function harness(platform='Windows',ua='Windows',standalone=false,secure=true,pathname='/studio-app/install',relatedApps){
  const nodes=new Map(),events={},assigned=[],calls=[];
  const node=()=>({textContent:'',disabled:false,hidden:true,open:false,handlers:{},dataset:{},children:[],classList:{add(){},toggle(){}},style:{setProperty(){},removeProperty(){}},setAttribute(k,v){this[k]=v},addEventListener(k,f){this.handlers[k]=f},replaceChildren(...a){this.children=a},focus(){this.focused=true},scrollIntoView(){this.scrolled=true},showModal(){this.open=true},close(){this.open=false;this.handlers.close?.()}});
  const $=id=>{if(!nodes.has(id))nodes.set(id,node());return nodes.get(id)};
@@ -22,7 +22,7 @@ function harness(platform='Windows',ua='Windows',standalone=false,secure=true,pa
  $('tabs').querySelectorAll=()=>buttons;
  const window={isSecureContext:secure,pcDownloadPrompt:null};
  const mode={matches:standalone,addEventListener(){}};
- const ctx=vm.createContext({window,navigator:{userAgent:ua,platform,maxTouchPoints:0,serviceWorker:{register:async(...a)=>calls.push(a)}},location:{pathname,protocol:secure?'https:':'http:',assign:x=>assigned.push(x)},matchMedia:q=>q.includes('display-mode')?mode:{matches:false},addEventListener:(k,f)=>events[k]=f,document:{getElementById:$,createElement:node,querySelectorAll:()=>[]},console});
+ const ctx=vm.createContext({window,navigator:{userAgent:ua,platform,maxTouchPoints:0,...(relatedApps?{getInstalledRelatedApps:relatedApps}:{}),serviceWorker:{register:async(...a)=>calls.push(a)}},location:{origin:'https://localhost',pathname,protocol:secure?'https:':'http:',assign:x=>assigned.push(x)},matchMedia:q=>q.includes('display-mode')?mode:{matches:false},addEventListener:(k,f)=>events[k]=f,document:{getElementById:$,createElement:node,querySelectorAll:()=>[]},console});
  vm.runInContext(script,ctx);
  return {window,events,$,buttons,assigned,calls,click:()=>$('go').handlers.click()};
 }
@@ -36,6 +36,11 @@ function harness(platform='Windows',ua='Windows',standalone=false,secure=true,pa
  w.buttons[0].handlers.click();let prompts=0;
  w.window.pcDownloadPrompt={prompt:async()=>prompts++,userChoice:Promise.resolve({outcome:'dismissed'})};w.events.pcdownloadready();await w.click();assert.equal(prompts,1);assert.match(w.$('msg').textContent,/cancelled/);assert.equal(w.$('ov').open,false);
  w.window.pcDownloadPrompt={prompt:async()=>prompts++,userChoice:Promise.resolve({outcome:'accepted'})};await w.click();assert.match(w.$('msg').textContent,/accepted/);assert.equal(w.$('ov').open,false);w.events.appinstalled();assert.equal(w.$('ov').open,true);assert.match(w.$('ot').textContent,/installed/);w.$('ox').handlers.click();assert.equal(w.$('ov').hidden,true);assert.equal(w.$('go').focused,true);await w.click();assert.deepEqual(w.assigned,['/studio-app/#/app/overview']);
+ const detected=harness('Windows','Windows',false,true,'/studio-app/install',async()=>[{platform:'webapp',id:'https://localhost/admin'}]);await new Promise(r=>setImmediate(r));assert.match(detected.$('go').textContent,/Open studio dashboard/);assert.match(detected.$('msg').textContent,/already installed/);await detected.click();assert.deepEqual(detected.assigned,['/studio-app/#/app/overview']);assert.equal(detected.$('ov').open,false);
+ detected.window.pcDownloadPrompt={prompt:async()=>{},userChoice:Promise.resolve({outcome:'dismissed'})};detected.events.pcdownloadready();assert.match(detected.$('go').textContent,/Install for Windows/);
+ const wrong=harness('Windows','Windows',false,true,'/studio-app/install',async()=>[{platform:'webapp',id:'https://other.invalid/admin'}]);await new Promise(r=>setImmediate(r));assert.match(wrong.$('go').textContent,/setup options/);
+ const rejected=harness('Windows','Windows',false,true,'/studio-app/install',async()=>{throw Error('unsupported')});await new Promise(r=>setImmediate(r));await rejected.click();assert.match(rejected.$('msg').textContent,/browser installation steps/);
+ let queries=0;const outside=harness('Windows','Windows',false,true,'/admin/download',async()=>{queries++;return []});await new Promise(r=>setImmediate(r));assert.equal(queries,0);
  const mac=harness('MacIntel','Macintosh');assert.match(mac.$('go').textContent,/MacBook/);await mac.click();assert.match(mac.$('steps').children[1].textContent,/Add to Dock/);
  const mobile=harness('Android','Android');await mobile.click();assert.deepEqual(mobile.assigned,['/admin#/app/overview']);
  const insecure=harness('Windows','Windows',false,false);await insecure.click();assert.match(insecure.$('msg').textContent,/HTTPS/);assert.equal(insecure.calls.length,0);

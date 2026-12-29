@@ -70,5 +70,12 @@
         }
       ]
     }
+  ],
+  "related_applications": [
+    {
+      "platform": "webapp",
+      "url": "/piccatchy.webmanifest",
+      "id": "/admin"
+    }
   ]
 }

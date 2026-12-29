@@ -10,11 +10,11 @@
  };
 
  const inAppScope=location.pathname==='/studio-app/install'||location.pathname==='/studio-app/install/';
- let current=detected,installed=inAppScope&&(mode.matches||navigator.standalone===true||window.pcDownloadInstalled===true),busy=false,registrationFailed=false;
+ let current=detected,installed=inAppScope&&(mode.matches||navigator.standalone===true||window.pcDownloadInstalled===true),busy=false,registrationFailed=false,detectedInstalled=false;
  const secure=window.isSecureContext&&/^https?:$/.test(location.protocol);
  function paint(){
   go.disabled=busy;
-  go.textContent=installed?'Open Dashboard':mobile?'Continue in browser':busy?'Waiting for browser…':current!==detected?'View '+os[current].name+' installation steps':(!inAppScope?'Continue to '+os[current].name+' setup':window.pcDownloadPrompt?'Install for '+os[current].name:'Install / setup options for '+os[current].name);
+  go.textContent=installed?'Open Dashboard':detectedInstalled?'Open studio dashboard':mobile?'Continue in browser':busy?'Waiting for browser…':current!==detected?'View '+os[current].name+' installation steps':(!inAppScope?'Continue to '+os[current].name+' setup':window.pcDownloadPrompt?'Install for '+os[current].name:'Install / setup options for '+os[current].name);
  }
  function select(k){
   current=k;
@@ -28,7 +28,9 @@
   tabs.find(t=>t.dataset.k===current)?.focus({preventScroll:true});
  }
  function ready(){
-  if(!installed&&!busy&&!mobile&&current===detected&&window.pcDownloadPrompt)msg.textContent='Ready to install. Your browser will ask you to confirm.';
+  if(window.pcDownloadPrompt)detectedInstalled=false;
+  if(detectedInstalled&&!installed)msg.textContent='PicCatchy is already installed in this browser. Open it from the Start menu or Dock, or use the browser address-bar app icon.';
+  else if(!installed&&!busy&&!mobile&&current===detected&&window.pcDownloadPrompt)msg.textContent='Ready to install. Your browser will ask you to confirm.';
   paint();
  }
  function finish(){
@@ -48,12 +50,12 @@
  go.addEventListener('click',async()=>{
   if(busy)return;
   if(mobile){location.assign('/admin#/app/overview');return}
-  if(installed){location.assign('/studio-app/#/app/overview');return}
+  if(installed||detectedInstalled){location.assign('/studio-app/#/app/overview');return}
   if(!secure){manual('Open PicCatchy on HTTPS (or localhost for testing) to install the desktop app.');return}
   if(current!==detected){manual('Use these steps on your '+os[current].name+'. Installation must happen on that device.');return}
   if(!inAppScope){location.assign('/studio-app/install');return;}
   const pending=window.pcDownloadPrompt;
-  if(!pending){manual(registrationFailed?'The automatic installer is unavailable. Use the browser installation steps below.':'Use the browser installation steps below. If PicCatchy is already installed in this browser profile, open it from the app launcher. If the old app opens website links, turn off link handling in its app settings or reinstall the old app without clearing site data.');return}
+  if(!pending){manual(registrationFailed?'The automatic installer is unavailable. Use the browser installation steps below.':'Your browser has not offered an install prompt. Use the browser installation steps below, or open PicCatchy from your Start menu or Dock if already installed.');return}
   window.pcDownloadPrompt=null;busy=true;paint();msg.textContent='Confirm installation in your browser.';
   try{
    await pending.prompt();const choice=await pending.userChoice;
@@ -65,7 +67,18 @@
   finally{busy=false;paint()}
  });
  if(secure&&inAppScope&&'serviceWorker' in navigator){
-  navigator.serviceWorker.register('/studio-app/piccatchy-sw.js',{scope:'/studio-app/',updateViaCache:'none'}).catch(()=>{registrationFailed=true;if(!installed&&!window.pcDownloadPrompt)msg.textContent='Automatic installation may be unavailable. The browser menu instructions still work.'});
+  navigator.serviceWorker.register('/studio-app/piccatchy-sw.js',{scope:'/studio-app/',updateViaCache:'none'}).catch(()=>{registrationFailed=true;if(!installed&&!detectedInstalled&&!window.pcDownloadPrompt)msg.textContent='Automatic installation may be unavailable. The browser menu instructions still work.'});
+ }
+ // Query only within the app scope; this reports installations in the current browser profile.
+ async function checkInstalled(){
+  if(!secure||!inAppScope||mobile||installed||busy||typeof navigator.getInstalledRelatedApps!=='function')return;
+  try{
+   const apps=await navigator.getInstalledRelatedApps();
+   if(installed||busy||window.pcDownloadPrompt)return;
+   detectedInstalled=Array.isArray(apps)&&apps.some(app=>app.platform==='webapp'&&app.id===location.origin+'/admin');
+   if(!detectedInstalled&&msg.textContent.startsWith('PicCatchy is already installed'))msg.textContent='Use the browser installation steps below if the install prompt is unavailable.';
+   ready();
+  }catch{/* Unsupported or restricted browser: preserve manual installation guide. */}
  }
  select(current);ready();
  if(mobile)msg.textContent='Guests can use PicCatchy directly in a browser. Install the desktop app from a Windows or Mac computer.';
@@ -73,4 +86,6 @@
  else if(!inAppScope&&!installed)msg.textContent='Continue to the dedicated desktop installation page. Install only from there, not from the regular website.';
  else if(!window.pcDownloadPrompt&&!installed)msg.textContent='If your browser does not show an install prompt, use the Windows or Mac guide below.';
 
+ checkInstalled();
+ addEventListener('focus',checkInstalled);
 })();
