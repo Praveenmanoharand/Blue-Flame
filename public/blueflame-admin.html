@@ -135,7 +135,8 @@ select.in option{background:var(--bg);color:var(--ink)}
   .bf-consent{left:14px;right:14px;width:auto}
   body[data-r=home] .mob-cta,body[data-r=pricing] .mob-cta{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);z-index:70;display:flex;gap:8px;padding:8px;border-radius:999px;background:rgba(24,22,32,.9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 32px rgba(15,14,30,.35);border:1px solid rgba(255,255,255,.15);color:#fff}
   .mob-cta a,.mob-cta button{flex:1;min-height:44px}
-  body[data-r=home],body[data-r=pricing]{padding-bottom:84px}
+  body[data-r=pricing]{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  body[data-r=home] #p_home .ftd{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
   body[data-r=home] .bf-consent,body[data-r=pricing] .bf-consent{bottom:78px}
 }
 .f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
@@ -162,7 +163,13 @@ body:not([data-r=app]) .side{display:none}
 .empty{padding:44px 24px;text-align:center;color:var(--ink2)}.empty h3{color:var(--ink);margin-bottom:8px}
 .mod{position:fixed;inset:0;z-index:50;background:rgba(17,16,14,.55);display:grid;place-items:center;padding:16px;opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}.mod.on{opacity:1;visibility:visible;transition-delay:0s}
 .mc{width:min(480px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:26px;display:flex;flex-direction:column;gap:14px;background:var(--bg)}
+#evf{background:var(--card)}
+#evf::before,#evf::after{display:none}
+#evf>*{flex:0 0 auto;min-width:0;max-width:100%}
+#evf .err:empty{display:none}
+#evf .err:not(:empty){height:auto;overflow-wrap:anywhere;white-space:normal}
 #toast{position:fixed;z-index:60;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translate(-50%,20px);padding:12px 22px;font-weight:600;font-size:14px;max-width:calc(100% - 32px);text-align:center;opacity:0;pointer-events:none;transition:opacity .3s,transform .5s var(--sp)}#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast{width:max-content;max-width:min(440px,calc(100% - 32px));overflow-wrap:anywhere;border-radius:18px;line-height:1.45}
 .pv{padding:22px;text-align:center}.pv h3{font-size:18px;margin-bottom:10px}.pv p{color:var(--ink2);font-size:14px;margin:0 0 12px}.pv .row{justify-content:center}
 .lk{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow-wrap:anywhere;color:var(--ink2)}
 @media(max-width:760px){
@@ -3977,7 +3984,7 @@ $("evl").onclick=e=>{if(BACK)return bEvl(e);const b=e.target.closest("[data-a]")
  const done=()=>{logA(({t:"Changed status of",golive:"Went live with",e:"Ended",d:"Deleted"})[a]+" "+ev.name);saveEv();renderEvents()};
  if(a==="golive")ask(`Make "${ev.name}" Live?`,()=>{events.forEach(x=>{if(x.status==="Live")x.status="Paused"});ev.status="Live";done()});
  else if(a==="t"){ev.status=ev.status==="Live"?"Paused":"Live";done()}else if(a==="e")ask("End this event? Guests will no longer be able to search.",()=>{ev.status="Ended";done()});else ask("Delete this event? This cannot be undone.",()=>{events.splice(i,1);done()})};
-function openMod(){const choices=retentionChoices();$("e_retention").innerHTML=choices.map(d=>`<option value="${d}">${d*24} hours</option>`).join("");$("e_retention").value=String(choices[choices.length-1]);["e_n","e_d","e_v","e_f"].forEach(i=>{$(i).value="";$(i).removeAttribute("aria-invalid")});if($("e_err"))$("e_err").textContent="";$("e_c").selectedIndex=0;$("e_s").value="s";$("e_fw").hidden=true;$("mod").classList.add("on");setTimeout(()=>$("e_n").focus(),50)}
+function openMod(){const choices=retentionChoices();$("e_retention").innerHTML=choices.map(d=>`<option value="${d}">${d*24} hours</option>`).join("");$("e_retention").value=String(choices[choices.length-1]);["e_n","e_d","e_v","e_f"].forEach(i=>{$(i).value="";$(i).removeAttribute("aria-invalid")});if($("e_err"))$("e_err").textContent="";$("e_c").selectedIndex=0;$("e_s").value="s";$("e_fw").hidden=true;$("toast").classList.remove("on");$("mod").classList.add("on");$("evf").scrollTop=0;setTimeout(()=>$("e_n").focus(),50)}
 $("ne").onclick=openMod;$("e_x").onclick=()=>$("mod").classList.remove("on");
 $("mod").onclick=e=>{if(e.target.id==="mod")$("mod").classList.remove("on")};
 document.addEventListener("keydown",e=>{if(e.key==="Escape"){$("mod").classList.remove("on");$("cf").classList.remove("on");if($("mod_fb"))$("mod_fb").classList.remove("on");if($("mod_plan"))$("mod_plan").classList.remove("on");closeDrw()}});
@@ -4193,7 +4200,7 @@ async function bCreate(v){
  const d=v||validateEventForm();if(!d)return;
  return withBusy($("e_go"),"Creating…",async()=>{
   try{await api("POST","/api/events",{name:d.n,cat:$("e_c").value,date:$("e_d").value,venue:$("e_v").value.trim(),multi:d.m,fns:d.fns,retentionDays:Number($("e_retention").value)});await loadEvents();$("mod").classList.remove("on");toast("Event created. Press Go live when ready.");logA("Created event "+d.n);renderEvents()}
-  catch(er){if($("e_err"))$("e_err").textContent=er.message;if(er.code==="PLAN_UPGRADE_REQUIRED"){$("mod").classList.remove("on");handlePlanErr(er)}else toast(er.message)}
+  catch(er){if(er.code==="PLAN_UPGRADE_REQUIRED"){$("mod").classList.remove("on");handlePlanErr(er)}else if($("mod").classList.contains("on")){const err=$("e_err");err.textContent=er.message;err.scrollIntoView({block:"nearest",inline:"nearest"})}else toast(er.message)}
  });
 }
 async function bQr(e){const b=e.target.closest("[data-q]");if(!b)return;const i=+b.dataset.i,ev=events[i],q=b.dataset.q;

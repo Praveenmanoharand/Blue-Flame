@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const local = 'http://127.0.0.1:18191';
+const local = `http://127.0.0.1:${Number(process.env.PIC_BROWSER_PORT || 18191)}`;
 const password = 'fixture-password-123';
 
 test.beforeEach(async ({ context }) => {
@@ -68,6 +68,19 @@ test('signup, dashboard to landing, back/forward and reduced motion', async ({ p
   await page.locator('#e_go').click();
   await expect(page.locator('#e_err')).toContainText('Please enter an event name');
   await page.locator('#e_n').fill('Synthetic browser audit event');
+  const offlineEvent = route => route.request().method() === 'POST' ? route.abort('internetdisconnected') : route.continue();
+  await page.route('**/api/events', offlineEvent);
+  await page.locator('#e_go').click();
+  await expect(page.locator('#e_err')).toContainText('Could not reach PicCatchy');
+  await expect(page.locator('#e_go')).toBeEnabled();
+  await expect(page.locator('#e_n')).toHaveValue('Synthetic browser audit event');
+  await expect(page.locator('#toast')).not.toHaveClass(/\bon\b/);
+  const errorFits = await page.locator('#e_err').evaluate(el => {
+    const error=el.getBoundingClientRect(), actions=el.nextElementSibling.getBoundingClientRect();
+    return el.scrollHeight <= el.clientHeight+1 && error.bottom <= actions.top+1;
+  });
+  expect(errorFits).toBe(true);
+  await page.unroute('**/api/events', offlineEvent);
   let eventPosts = 0;
   await page.route('**/api/events', async route => {
     if (route.request().method() === 'POST') { eventPosts++; await new Promise(resolve=>setTimeout(resolve,650)); }
@@ -84,6 +97,13 @@ test('signup, dashboard to landing, back/forward and reduced motion', async ({ p
   expect(await page.locator('body').evaluate(el => getComputedStyle(el).fontFamily)).toBe(font);
   await expect(page.locator('#p_home')).toHaveClass(/pc-route-enter/);
   await noHorizontalOverflow(page);
+  if (page.viewportSize().width <= 760) {
+    await page.evaluate(() => window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+    const footer=await page.locator('#p_home .ftd').evaluate(el=>({bottom:el.getBoundingClientRect().bottom,viewport:innerHeight,padding:parseFloat(getComputedStyle(el).paddingBottom),bodyPadding:parseFloat(getComputedStyle(document.body).paddingBottom)}));
+    expect(footer.bottom).toBeGreaterThanOrEqual(footer.viewport-2);
+    expect(footer.padding).toBeGreaterThanOrEqual(84);
+    expect(footer.bodyPadding).toBe(0);
+  }
   await page.goBack();
   await expect(page.locator('#p_app')).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
