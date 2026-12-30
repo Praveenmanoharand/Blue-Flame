@@ -12,6 +12,63 @@ function singleFlight(limit = 512) {
   };
 }
 
+// Share only simultaneous, small, known-length object reads. No persistent
+// image cache, no authorization sharing, and never share a readable stream.
+// An oversized/unknown-length object remains streamed by the first caller;
+// other callers obtain independent streams. Bounds apply per process.
+function coalesceSmallReads({maxPending=32,maxBytes=256*1024}={}) {
+  const pending=new Map();
+  return async (key,open)=>{
+    const existing=pending.get(key);
+    if(existing){const result=await existing;return result?.stream?open():result;}
+    if(pending.size>=maxPending)return open();
+    const task=Promise.resolve().then(async()=>{
+      const obj=await open();
+      if(!obj?.stream||!Number.isSafeInteger(obj.size)||obj.size<=0||obj.size>maxBytes)return obj;
+      const chunks=[];let size=0;
+      try{
+        for await(const chunk of obj.stream){const buf=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);size+=buf.length;if(size>obj.size||size>maxBytes)throw Error('Invalid preview length');chunks.push(buf);}
+        if(size!==obj.size)throw Error('Invalid preview length');
+        return {buffer:Buffer.concat(chunks,size),size};
+      }catch(err){obj.stream.destroy();throw err;}
+    }).finally(()=>pending.delete(key));
+    pending.set(key,task);return task;
+  };
+}
+
+// Exact squared-Euclidean matching. Once a photo already has a qualifying
+// face, a later face only needs to beat that score. Partial sums cannot
+// decrease, so stopping early preserves the threshold and stable ranking.
+// No query or face-result cache is retained across guests.
+function bestFaceMatches(faces,descriptor,thresholdSquared,visiblePhoto) {
+  const matches=new Map();
+  for(const face of faces){
+    const previous=matches.get(face.pid);
+    if(previous?.score===0)continue;
+    const cutoff=previous?previous.score:thresholdSquared;
+    let score=0;
+    for(let i=0;i<128;i++){
+      const diff=face.d[i]-descriptor[i];score+=diff*diff;
+      if(score>cutoff)break;
+    }
+    if(score<=thresholdSquared&&(!previous||score<previous.score)){
+      const photo=previous?.photo||visiblePhoto(face.pid);
+      if(photo)matches.set(face.pid,{photo,score});
+    }
+  }
+  return matches;
+}
+
+// Do not materialize a 10,000-ID ticket just to return its next 300 entries.
+// Preserve insertion order and offsets, including hidden entries (filtering
+// the public metadata remains the caller's responsibility).
+function ticketIdPage(ids,offset=0,limit=300){
+  const total=ids.size,safeOffset=Math.min(total,Math.max(0,Math.floor(Number(offset)||0))),pageSize=Math.max(1,Math.min(300,Math.floor(Number(limit)||300)));
+  const items=[];let index=0;
+  if(safeOffset<total)for(const id of ids){if(index++<safeOffset)continue;items.push(id);if(items.length>=pageSize)break;}
+  return {items,offset:safeOffset,pageSize,matchedTotal:total,nextOffset:safeOffset+pageSize<total?safeOffset+pageSize:null};
+}
+
 // Catalog arrays are appended to or replaced; references point to the live rows,
 // so privacy, moderation and other in-place updates are never cached separately.
 function catalogIndex(getRows, key, group) {
@@ -90,4 +147,4 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-module.exports = { singleFlight, catalogIndex, batchPresence, batchWrites, batchResults, batchReadMap, queueFull, mapLimit };
+module.exports = { singleFlight, coalesceSmallReads, bestFaceMatches, ticketIdPage, catalogIndex, batchPresence, batchWrites, batchResults, batchReadMap, queueFull, mapLimit };

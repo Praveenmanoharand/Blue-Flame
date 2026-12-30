@@ -102,3 +102,20 @@ console.log('PASS all guest dictionary control keys and placeholders, synthetic 
  }
  checkCameraHint().catch(err=>{console.error(err);process.exitCode=1;});
 }
+
+// Exercise the real download retry function without a browser, network or
+// multi-second timers. A busy queue must not synchronize every guest retry.
+(async()=>{
+ const start=html.indexOf('async function fetchDownload('),end=html.indexOf('async function liveDl(',start);assert.ok(start>=0&&end>start);
+ const source=html.slice(start,end)+'\nfetchDownload';
+ const fake=(status,retry=0)=>new Response(status===200?'photo':JSON.stringify({error:'fixture'}),{status,headers:{'Retry-After':String(retry)}});
+ async function run(responses){let calls=0;const waits=[];const math=Object.create(Math);math.random=()=>.5;
+  const fn=vm.runInNewContext(source,{T:k=>k,AbortController,Uint8Array,Math:math,fetch:async()=>responses[calls++],setTimeout:(f,ms)=>{if(ms!==90000){waits.push(ms);queueMicrotask(f);}return 1;},clearTimeout(){}});
+  let result,error;try{result=await fn('/fixture');}catch(e){error=e;}return {calls,waits,result,error};
+ }
+ const ok=await run([fake(503,3),fake(503,3),fake(200)]);assert.equal(ok.calls,3);assert.deepEqual(ok.waits,[3250,3250]);assert.equal(await ok.result.text(),'photo');
+ const forbidden=await run([fake(403)]);assert.equal(forbidden.calls,1);assert.equal(forbidden.error.status,403);assert.deepEqual(forbidden.waits,[]);
+ const long=await run([fake(429,60)]);assert.equal(long.calls,1);assert.equal(long.error.status,429);assert.deepEqual(long.waits,[]);
+ const exhausted=await run([fake(503,3),fake(503,3),fake(503,3)]);assert.equal(exhausted.calls,3);assert.equal(exhausted.error.status,503);
+ console.log('PASS download retry: Retry-After honored, jittered waits, bounded attempts, no retry on privacy denial or long cooldown.');
+})().catch(err=>{console.error(err);process.exitCode=1;});

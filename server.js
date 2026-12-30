@@ -11,7 +11,7 @@ const growth = require('./growth');
 const retention = require('./retention');
 const ownerControl = require('./owner-control');
 const contactMail = require('./contact-mail');
-const {singleFlight,catalogIndex,mapLimit,batchResults}=require('./scalability');
+const {singleFlight,coalesceSmallReads,bestFaceMatches,ticketIdPage,catalogIndex,mapLimit,batchResults}=require('./scalability');
 const IS_VERCEL = !!process.env.VERCEL;
 if (!IS_VERCEL && !process.env.DATA_DIR && fs.existsSync(path.join(__dirname, '.env'))) {
   for (const line of fs.readFileSync(path.join(__dirname, '.env'), 'utf8').split(/\r?\n/)) {
@@ -2119,6 +2119,7 @@ async function sendGuestPreview(c,p,k,guard,remaining){
   return c.res.end(buf);
 }
 const jpegName=name=>String(name||'photo').replace(/\.[^.]+$/,'')+'.jpg';
+const sharedThumbnailRead=coalesceSmallReads();
 async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{},guestPreview=false) {
   if (!p) throw new HE(404, 'no such photo');
   const ev=getEv(p.eid);assertRetentionOpen(ev);
@@ -2156,7 +2157,13 @@ async function servePhoto(c, p, k, name, dl, quality,mark='',guard=()=>{},guestP
       return;
     }
     try {
-      const obj = await s3Store.open(f);
+      const obj = guestPreview&&k==='thumb'&&p.storage==='s3'&&f===p.id+'.t'
+        ? await sharedThumbnailRead(p.eid+':'+f,()=>s3Store.open(f))
+        : await s3Store.open(f);
+      if(obj?.buffer){
+        await guard();assertRetentionOpen(getEv(p.eid));
+        h['Content-Length']=obj.size;c.res.writeHead(200,h);return c.res.end(obj.buffer);
+      }
       if (obj && obj.stream) {
         try{await guard();assertRetentionOpen(getEv(p.eid));}catch(err){obj.stream.destroy();throw err;}
         if (obj.size) h['Content-Length'] = obj.size;
@@ -2226,6 +2233,7 @@ route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, async c => {
   const uid = c.s.uid || '';
   const evs = db.events.filter(e => (e.ownerId || '') === uid);
   const phs = db.photos.filter(p => { const e = getEv(p.eid); return e && (e.ownerId || '') === uid; });
+  const photoCounts=new Map();for(const p of phs)photoCounts.set(p.eid,(photoCounts.get(p.eid)||0)+1);
   const dl = { single: 0, zip: 0 }; let searches = 0, matches = 0;
   const counts = await getGuestCounts(evs);
   for (const e of evs) { const stats=guestStats(e,counts); dl.single += stats.single; dl.zip += stats.zip; searches += stats.searches; matches += stats.matches; }
@@ -2240,7 +2248,7 @@ route('GET', '/api/stats', { auth: 1, adminOnly: 1 }, async c => {
     dl, searches, matches,
     reportsOpen: db.reports.filter(r => { const e = getEv(r.eid); return e && (e.ownerId || '') === uid && r.status === 'Open'; }).length,
     recent: phs.slice(-6).reverse().map(p => p.id),
-    perEvent: evs.map(e => ({ id: e.id, name: e.name, status: e.status, photos: phs.filter(p => p.eid === e.id).length, ...guestStats(e,counts) }))
+    perEvent: evs.map(e => ({ id: e.id, name: e.name, status: e.status, photos: photoCounts.get(e.id)||0, ...guestStats(e,counts) }))
   });
 });
 route('GET', '/api/reports', { auth: 1, adminOnly: 1 }, c => {
@@ -3159,9 +3167,9 @@ route('GET', '/api/e/:t/rev', { guestOnly: 1 }, c => {
 // One event-scoped capability covers all matched IDs; only a bounded page
 // of metadata is returned. Every subsequent read still checks privacy.
 function matchPage(e,ticket,k,offset=0,limit=300){
-  const ids=[...ticket.ids], safeOffset=Math.min(ids.length,Math.max(0,Math.floor(Number(offset)||0))), pageSize=Math.max(1,Math.min(300,Math.floor(Number(limit)||300)));
-  const photos=ids.slice(safeOffset,safeOffset+pageSize).map(getPh).filter(p=>p&&p.eid===e.id&&!p.priv&&!p.blocked).map(p=>({id:p.id,name:p.name,fn:p.fn||'',size:p.size,thumb:`/api/e/${e.token}/p/${p.id}?k=${k}&s=t`,view:`/api/e/${e.token}/p/${p.id}?k=${k}&s=w`,full:`/api/e/${e.token}/p/${p.id}?k=${k}&s=f`}));
-  return {photos,previewExpiresAt:ticket.exp,offset:safeOffset,pageSize,matchedTotal:ids.length,nextOffset:safeOffset+pageSize<ids.length?safeOffset+pageSize:null};
+  const {items,...page}=ticketIdPage(ticket.ids,offset,limit);
+  const photos=items.map(getPh).filter(p=>p&&p.eid===e.id&&!p.priv&&!p.blocked).map(p=>({id:p.id,name:p.name,fn:p.fn||'',size:p.size,thumb:`/api/e/${e.token}/p/${p.id}?k=${k}&s=t`,view:`/api/e/${e.token}/p/${p.id}?k=${k}&s=w`,full:`/api/e/${e.token}/p/${p.id}?k=${k}&s=f`}));
+  return {photos,previewExpiresAt:ticket.exp,...page};
 }
 route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   const e0 = guestEv(c), matchedRev=e0.rev||0;
@@ -3174,25 +3182,20 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
   const TH = ({ strict: .48, balanced: .55, lenient: .62 })[e0.guest.strictness] || .55, T2 = TH * TH;
   const fns = (e0.multi && Array.isArray(e0.fns)) ? e0.fns : [];
   const wantFn = fns.includes(clean(b.fn, 40)) ? clean(b.fn, 40) : '';
-  const ok=new Map(),best=new Map();
-  for(const f of FI.get(e0.id)||[]){
-    let s = 0; const fd = f.d;
-    for (let i = 0; i < 128; i++) { const x = fd[i] - d[i]; s += x * x; if (s > T2) break; }
-    if(s<=T2&&(!best.has(f.pid)||s<best.get(f.pid))){const p=getPh(f.pid);if(p&&p.eid===e0.id&&!p.priv&&!p.blocked){ok.set(p.id,p);best.set(p.id,s);}}
-  }
-  let allIds = [...best.entries()].sort((a, b2) => a[1] - b2[1]).map(x => x[0]);
+  const best=bestFaceMatches(FI.get(e0.id)||[],d,T2,pid=>{const p=getPh(pid);return p&&p.eid===e0.id&&!p.priv&&!p.blocked?p:null;});
+  let allIds = [...best.entries()].sort((a,b2)=>a[1].score-b2[1].score).map(x=>x[0]);
   let unavailable=0;
   if(PG_PHOTOS&&IS_VERCEL&&kvStore&&allIds.length){
     const keys=await kvStore.hasBlobs(allIds);
-    const available=allIds.filter(id=>keys.has(id)||(!!s3Store&&ok.get(id).storage==='s3'));
+    const available=allIds.filter(id=>keys.has(id)||(!!s3Store&&best.get(id).photo.storage==='s3'));
     unavailable=allIds.length-available.length;
     if(!available.length)throw new HE(503,'Photos matched, but the photographer still needs to sync the files. Please ask the event team to sync or re-upload the photos.');
     allIds=available;
   }
-  const ids = wantFn ? allIds.filter(id => (ok.get(id).fn || '') === wantFn) : allIds;
+  const ids = wantFn ? allIds.filter(id => (best.get(id).photo.fn || '') === wantFn) : allIds;
   const fnCounts = Object.create(null);
   for (const fn of fns) fnCounts[fn] = 0;
-  for (const id of allIds) { const p = ok.get(id); if (p && p.fn && fnCounts[p.fn] !== undefined) fnCounts[p.fn]++; }
+  for (const id of allIds) { const p = best.get(id).photo; if (p.fn && fnCounts[p.fn] !== undefined) fnCounts[p.fn]++; }
   const e = await recordGuestCounts(c, { searches: 1, matches: ids.length ? 1 : 0 });
   broadcastFlow({ type: 'scan', eid: e.id, message: 'Guest scanned QR and searched face' });
   if (ids.length) broadcastFlow({ type: 'matched', eid: e.id, count: ids.length, message: `${ids.length} photo${ids.length === 1 ? '' : 's'} matched for guest` });
@@ -3216,14 +3219,14 @@ async function checkTicket(e, k, id) {
   if (!/^[a-f0-9]{32}$/.test(key)) throw new HE(403, 'your session expired. Please scan again');
   let t = TK.get(key);
   if (!t && kvStore) {
-    const raw = await ticketFlight(key,()=>kvStore.getGuestTicket('tk_' + key));
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw.toString('utf8'));
-        t = { t: parsed.t, ids: new Set(parsed.ids || []), exp: parsed.exp };
-        rememberTicket(key, t);
-      } catch (err) { t = null; }
-    }
+    t=await ticketFlight(key,async()=>{
+      const raw=await kvStore.getGuestTicket('tk_'+key);if(!raw)return null;
+      try{
+        const parsed=JSON.parse(raw.toString('utf8'));
+        if(typeof parsed.t!=='string'||!Array.isArray(parsed.ids)||!parsed.ids.every(id=>typeof id==='string')||!Number.isFinite(parsed.exp)||parsed.exp<now())return null;
+        const ticket={t:parsed.t,ids:new Set(parsed.ids),exp:parsed.exp};rememberTicket(key,ticket);return ticket;
+      }catch{return null;}
+    });
   }
   if (!t || t.t !== e.token || t.exp < now() || (id && !t.ids.has(id))) {
     throw new HE(403, 'your session expired. Please scan again');
@@ -3277,7 +3280,7 @@ route('POST', '/api/e/:t/zip', { guestOnly: 1 }, async c => {
   if (ids.length > 300) throw new HE(413, 'Select at most 300 photos per ZIP download.');
   const files = [],mark=guestWatermark(e0),quality=e0.guest.downloadQuality==='compressed'||b.quality==='compressed'?'compressed':'original';
   if(mark&&ids.length>8)throw new HE(413,'For watermarked ZIPs select at most 8 photos per batch.');
-  if(mark&&activeMarkedZips>=1)throw new HE(503,'Watermarked download queue is busy; please retry shortly.');
+  if(mark&&activeMarkedZips>=1)throw new HE(503,'Watermarked download queue is busy; please retry shortly.',{retryAfter:3});
   if(mark)activeMarkedZips++;
   try{
   for (const id of ids) {
@@ -3337,7 +3340,7 @@ route('GET', '/api/events/active', { guestOnly: 1 }, c => {
       token: e.token,
       name: e.guest.name || e.name,
       date: e.guest.date || e.date,
-      photos: db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked).length,
+      photos: eventPhotosFor(e.id).filter(p => !p.priv && !p.blocked).length,
       ownerId: e.ownerId || ''
     }))
   });
@@ -3347,7 +3350,7 @@ route('GET', '/api/events/active', { guestOnly: 1 }, c => {
 route('GET', '/api/events/:id/proofing', { auth: 1, adminOnly: 1 }, c => {
   const e = ownedEv(c);assertRetentionOpen(e);
   const pf = getProofing(e);
-  const evPhotos = db.photos.filter(p => p.eid === e.id && !p.blocked);
+  const evPhotos = eventPhotosFor(e.id).filter(p => !p.blocked);
   send(c.res, 200, { proofing: pf, totalPhotos: evPhotos.length, selectedCount: (pf.selectedIds || []).length });
 });
 
@@ -3395,7 +3398,7 @@ route('GET', '/api/events/:id/proofing/export', { auth: 1, adminOnly: 1 }, c => 
   const ent = getPlanEnt(c.s && c.s.uid);
   const pf = getProofing(e);
   const selSet = new Set(pf.selectedIds || []);
-  const selPhotos = db.photos.filter(p => p.eid === e.id && selSet.has(p.id));
+  const selPhotos = eventPhotosFor(e.id).filter(p => selSet.has(p.id));
   const lrAllowed = !!ent.features.lightroomExport;
   const lrNames = lrAllowed ? selPhotos.map(p => p.name.replace(/\.[^/.]+$/, '')) : [];
   const csvRows = ['Index,Photo Name,Photo ID,Function,Note'];
@@ -3429,7 +3432,7 @@ route('GET', '/api/events/:id/proofing/zip', { auth: 1, adminOnly: 1 }, async c 
   }
   const pf = getProofing(e);
   const selSet = new Set(pf.selectedIds || []);
-  const selPhotos = db.photos.filter(p => p.eid === e.id && selSet.has(p.id));
+  const selPhotos = eventPhotosFor(e.id).filter(p => selSet.has(p.id));
   if (!selPhotos.length) throw new HE(400, 'no photos selected in proofing');
   const quality = c.q.get('quality') || 'original';
   const files = [];
@@ -3474,7 +3477,7 @@ route('GET', '/api/proof/:token', { guestOnly: 1 }, async c => {
       access=signTok({scope:'proof_access',eid:e.id,token:pf.token,ver:proofPinVersion(e,pf),exp:Math.min(now()+3600e3,e.retention?.expiresAt||Infinity)});
     }
   }
-  const evPhotos = db.photos.filter(p => p.eid === e.id && !p.priv && !p.blocked);
+  const evPhotos = eventPhotosFor(e.id).filter(p => !p.priv && !p.blocked);
   send(c.res, 200, {
     ok: true,
     pinRequired: false,
@@ -3508,7 +3511,7 @@ route('POST', '/api/proof/:token/select', { guestOnly: 1 }, async c => {
     if (!target.enabled) throw new HE(403, 'gallery disabled');
     if (target.status === 'submitted' || target.status === 'approved') throw new HE(409, 'selection already submitted');
     if (!proofAccess(c,ev,target)) throw new HE(403, 'PIN required');
-    const validIds = new Set(db.photos.filter(p => p.eid === ev.id && !p.priv && !p.blocked).map(p => p.id));
+    const validIds = new Set(eventPhotosFor(ev.id).filter(p => !p.priv && !p.blocked).map(p => p.id));
     if (Array.isArray(b.selectedIds)) {
       const unique=[...new Set(b.selectedIds)];
       if(unique.some(id=>!validIds.has(id)))throw new HE(409,'One or more selected photos are no longer available.');
@@ -3536,7 +3539,7 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
     if (!target.enabled) throw new HE(403, 'gallery disabled');
     if (target.status === 'submitted' || target.status === 'approved') throw new HE(409, 'selection already submitted');
     if (!proofAccess(c,ev,target)) throw new HE(403, 'PIN required');
-    const validIds = new Set(db.photos.filter(p => p.eid === ev.id && !p.priv && !p.blocked).map(p => p.id));
+    const validIds = new Set(eventPhotosFor(ev.id).filter(p => !p.priv && !p.blocked).map(p => p.id));
     if (Array.isArray(b.selectedIds)) {
       const unique=[...new Set(b.selectedIds)];
       if(unique.some(id=>!validIds.has(id)))throw new HE(409,'One or more selected photos are no longer available.');
@@ -3561,10 +3564,12 @@ route('POST', '/api/proof/:token/submit', { guestOnly: 1 }, async c => {
 /* streaming ZIP (reads from local disk or S3/R2 stream) */
 const CT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 let activeZips=0;
+// Only share concurrent HEAD metadata, never authorization or original streams.
+const zipStatFlight=singleFlight(64);
 const ZIP_MAX_BYTES=256*1024*1024;
 async function zipTo(res, files, zipName = 'PicCatchy_photos.zip',guard=()=>{},refresh=async()=>{}) {
   if(files.length>65535 || files.reduce((n,f)=>n+(Number(f.size)||0),0)>ZIP_MAX_BYTES) throw new HE(413,'ZIP exceeds the 256 MB download limit. Select fewer photos and retry.');
-  if(activeZips>=2)throw new HE(503,'Download queue is busy; please retry shortly.');
+  if(activeZips>=2)throw new HE(503,'Download queue is busy; please retry shortly.',{retryAfter:3});
   activeZips++;
   try { return await writeZip(res,files,zipName,guard,refresh); } finally { activeZips--; }
 }
@@ -3579,7 +3584,7 @@ async function writeZip(res, files, zipName, guard, refresh) {
   const streams=(await mapLimit(candidates,4,async f=>{
     if(f.buffer)return {name:f.name,size:f.buffer.length,open:async()=>require('node:stream').Readable.from([f.buffer])};
     if(f.local){const st=await fs.promises.stat(f.path).catch(()=>null);return st&&st.isFile()?{name:f.name,size:st.size,open:async()=>fs.createReadStream(f.path)}:null;}
-    if(f.cloud){let st;try{st=await s3Store.stat(f.s3Key)}catch(e){throw new HE(503,'Shared photo storage is unavailable')};return st?{name:f.name,size:st.size,open:async()=>{const obj=await s3Store.open(f.s3Key);if(!obj)throw Error('Photo disappeared during ZIP transfer');return obj.stream}}:null;}
+    if(f.cloud){let st;try{st=await zipStatFlight(f.s3Key,()=>s3Store.stat(f.s3Key))}catch(e){throw new HE(503,'Shared photo storage is unavailable')};return st?{name:f.name,size:st.size,open:async()=>{const obj=await s3Store.open(f.s3Key);if(!obj)throw Error('Photo disappeared during ZIP transfer');return obj.stream}}:null;}
     let key=f.s3Key;
     if(!pgSizes.has(key)&&!f.noOriginalFallback&&key?.endsWith('.w')&&(PG_PHOTOS||f.storage==='postgres'))key=key.slice(0,-2);
     if(!pgSizes.has(key))return null;
@@ -3860,7 +3865,7 @@ async function handle(req, res, overrideUrl) {
     if (heavyUpload) activeUploads++;
     if(verifyUpload)activeVerifications++;
     try { return await r.f({ req, res, p: m.groups || {}, q: u.searchParams, s, kvErr }); }
-    catch (e) { if (res.headersSent) { res.destroy(); return; } if(e.code==='DB_QUEUE_FULL')return send(res,503,{error:'Database queue busy; retry shortly'},{'Retry-After':'2'}); if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }); ownerInstanceErrors++; await recordGlobalServiceError(); console.error('[API] unexpected error', safeErrorCode(e)); return send(res, 500, { error: 'server error' }); }
+    catch (e) { if (res.headersSent) { res.destroy(); return; } if(e.code==='DB_QUEUE_FULL')return send(res,503,{error:'Database queue busy; retry shortly'},{'Retry-After':'2'}); if (e instanceof HE) return send(res, e.c, { error: e.message, ...(e.code ? { code: e.code, requiredPlan: e.requiredPlan, currentPlan: e.currentPlan } : {}) }, Number.isInteger(e.retryAfter)&&e.retryAfter>0&&e.retryAfter<=60?{'Retry-After':String(e.retryAfter)}:{}); ownerInstanceErrors++; await recordGlobalServiceError(); console.error('[API] unexpected error', safeErrorCode(e)); return send(res, 500, { error: 'server error' }); }
     finally { if (heavyUpload) activeUploads--; if(verifyUpload)activeVerifications--; }
   }
   send(res, 404, { error: 'not found' });

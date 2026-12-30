@@ -49,6 +49,12 @@ module.exports.open = async url => {
   const countReads=batchReadMap(readGuestCounts);
   const readTickets=async keys=>{const r=await query('select k, v from vl_kv where k = any($1::text[])',[keys]);return new Map(r.rows.map(row=>[row.k,row.v]));};
   const ticketReads=batchReadMap(readTickets);
+  const readBlobSizes=async keys=>{
+    if(!keys.length)return new Map();
+    const r=await query('select k, octet_length(v) as bytes from vl_blobs where k = any($1::text[])',[keys]);
+    return new Map(r.rows.map(row=>[row.k,Number(row.bytes)]));
+  };
+  const blobSizeReads=batchReadMap(readBlobSizes);
   // Atomic per-key admission for high-volume guest requests. Sorted keys
   // avoid lock-order inversion; earliest request time is conservative at a
   // window boundary. Keep individual auth/password checks on the old path.
@@ -124,9 +130,7 @@ module.exports.open = async url => {
     async getBlob(k) { return tx.getStore() ? readBlob(k) : blobFlight(k,()=>readBlob(k)); },
     async hasBlobs(keys) { return tx.getStore() ? readPresence(keys) : presenceBatch(keys); },
     async getBlobSizes(keys) {
-      if (!keys.length) return new Map();
-      const r = await query('select k, octet_length(v) as bytes from vl_blobs where k = any($1::text[])', [keys]);
-      return new Map(r.rows.map(row=>[row.k,Number(row.bytes)]));
+      return !keys.length?new Map():tx.getStore()?readBlobSizes(keys):blobSizeReads(keys);
     },
     async delBlob(k) {if(tx.getStore())quotaTotals.delete(tx.getStore()); await query('delete from vl_blobs where k=$1', [k]); },
     // Independent atomic counters avoid rewriting the event and face catalog on every guest action.
