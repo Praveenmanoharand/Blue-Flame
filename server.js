@@ -3693,19 +3693,40 @@ function send404(req, res, pn) {
   return res.end('Not found');
 }
 
-function htmlMetadata(raw, file, req) {
+function publicOrigin(req) {
   let origin='';
-  for(const value of [process.env.PUBLIC_SITE_URL,process.env.VERCEL_URL?'https://'+process.env.VERCEL_URL:'', 'http://'+String(req.headers.host||'')]) {
+  const scheme=IS_VERCEL||req.socket?.encrypted||(process.env.TRUST_PROXY==='1'&&req.headers['x-forwarded-proto']==='https')?'https':'http';
+  for(const value of [process.env.PUBLIC_SITE_URL,process.env.VERCEL_PROJECT_PRODUCTION_URL?'https://'+process.env.VERCEL_PROJECT_PRODUCTION_URL:'', scheme+'://'+String(req.headers.host||'')]) {
     try {const u=new URL(value);if(!['http:','https:'].includes(u.protocol)||u.username||u.password||! /^[a-zA-Z0-9.:[\]-]+$/.test(u.host))continue;origin=u.origin;break;}catch{}
   }
-  if(!origin)return raw;
+  return origin;
+}
+function htmlMetadata(raw,file,req){
+  const origin=publicOrigin(req);if(!origin)return raw;
   let html=raw.toString('utf8').replace(/(property="og:image" content=")\/og-image\.png"/g,'$1'+origin+'/og-image.png"');
   const routes={'blueflame-admin.html':'/admin','piccatchy-download.html':'/admin/download','camera-compatibility.html':'/camera-compatibility','pricing.html':'/pricing','privacy.html':'/privacy','terms.html':'/terms','cookies.html':'/cookies','support.html':'/support','contact.html':'/contact','guest-privacy.html':'/guest/privacy','guest-terms.html':'/guest/terms','guest-cookies.html':'/guest/cookies','guest-support.html':'/guest/support'};
   if(routes[file]&&!/name="robots"[^>]*noindex/.test(html)&&!html.includes('rel="canonical"'))html=html.replace('</head>','<link rel="canonical" href="'+origin+routes[file]+'">\n</head>');
   return Buffer.from(html);
 }
 
+function seoDocument(req,res,pn){
+  const origin=publicOrigin(req);
+  const publicPaths=['/pricing','/privacy','/terms','/cookies','/support','/contact','/camera-compatibility'];
+  if(APP_MODE!=='guest')publicPaths.unshift('/admin','/admin/download');
+  if(APP_MODE!=='admin')publicPaths.push('/guest/privacy','/guest/terms','/guest/cookies','/guest/support');
+  const xml=pn==='/sitemap.xml';
+  const body=Buffer.from(xml?'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+(origin?publicPaths.map(p=>'<url><loc>'+origin+p+'</loc></url>').join(''):'')+'</urlset>\n':'User-agent: *\nDisallow: /api/\nDisallow: /super-admin\nDisallow: /studio-app/\nDisallow: /e/\nDisallow: /live/\nDisallow: /proof\nDisallow: /select\n'+(origin?'Sitemap: '+origin+'/sitemap.xml\n':''));
+  res.writeHead(200,{...SEC,'Content-Type':xml?'application/xml; charset=utf-8':'text/plain; charset=utf-8','Content-Length':body.length,'Cache-Control':'no-cache'});return res.end(req.method==='HEAD'?undefined:body);
+}
+function sendUnexpected(req,res){
+  if(res.headersSent){try{res.destroy();}catch{}return;}
+  const pn=String(req.url||'/').split('?')[0];
+  if(pn.startsWith('/api/')||!['GET','HEAD'].includes(req.method))return send(res,500,{error:'internal server error'});
+  const body=Buffer.from('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Something went wrong | PicCatchy</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f4ee;color:#17140f;font:16px/1.6 system-ui,sans-serif"><main style="max-width:520px;padding:32px"><p>PicCatchy / 500</p><h1>Something went wrong.</h1><p>Your request could not be completed. Try again in a moment. If you were uploading or paying, check the current status before retrying.</p><p><a href="/admin">Studio dashboard</a> · <a href="/support">Support</a></p></main></body></html>');
+  res.writeHead(500,{...SEC,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':CSP,'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Content-Length':body.length});return res.end(req.method==='HEAD'?undefined:body);
+}
 function serveStatic(req, res, pn) {
+  if((pn==='/robots.txt'||pn==='/sitemap.xml')&&['GET','HEAD'].includes(req.method))return seoDocument(req,res,pn);
   let f = resolveStaticFile(pn);
   if (!f) return send404(req, res, pn);
   try { f = decodeURIComponent(f); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
@@ -3741,7 +3762,7 @@ function serveStatic(req, res, pn) {
   }
   const appDocument=f==='blueflame-admin.html'||f==='piccatchy-download.html';
   const installScope=pn==='/studio-app/'||pn==='/studio-app/install'||pn==='/studio-app/install/';
-  const variant = ext === '.html' ? crypto.createHash('sha256').update(String(process.env.PUBLIC_SITE_URL||process.env.VERCEL_URL||req.headers.host||'')+(appDocument?'|'+appRelease.id+'|'+pn:'')).digest('hex').slice(0,12) : '';
+  const variant = ext === '.html' ? crypto.createHash('sha256').update(publicOrigin(req)+(appDocument?'|'+appRelease.id+'|'+pn:'')).digest('hex').slice(0,12) : '';
   const etag = `W/"${st.size}-${Math.round(st.mtimeMs)}-${variant}"`; h.ETag = etag;
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
   if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
@@ -3771,7 +3792,7 @@ async function handle(req, res, overrideUrl) {
   if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js|-premium\.css|-fx\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
   if (APP_MODE!=='guest' && /^\/(?:download|install|piccatchy-download\.html)\/?$/.test(pn) && (req.method==='GET'||req.method==='HEAD')) {res.writeHead(302,{Location:'/admin/download','Cache-Control':'no-cache',...SEC});return res.end();}
   if(APP_MODE!=='guest'&&pn==='/studio-app'&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(302,{Location:'/studio-app/'+u.search,'Cache-Control':'no-cache',...SEC});return res.end();}
-  if (!pn.startsWith('/api/')) return serveStatic(req, res, pn);
+  if (!pn.startsWith('/api/')) {try{return serveStatic(req,res,pn);}catch(e){console.error('[Static]',safeErrorCode(e));return sendUnexpected(req,res);}}
   // Release checks are public, read-only and do not require a database connection.
   if(req.method==='GET'&&pn==='/api/app/version')return APP_MODE==='guest'?send(res,404,{error:'not found'}):send(res,200,appRelease);
   apiRequestPressure(now(),true);

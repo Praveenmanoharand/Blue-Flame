@@ -31,3 +31,7 @@ piccatchy-brand-backup-*/
 piccatchy-guest-backup-*/
 public/backuphtml/
 public/guest-cookies-back.html
+
+# Isolated browser audit artifacts
+playwright-report/
+test-results/

@@ -1,0 +1,22 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const html=fs.readFileSync(path.join(__dirname,'../public/blueflame-admin.html'),'utf8');
+const head=html.slice(0,html.indexOf('</head>')),body=html.slice(html.indexOf('</head>'));
+assert.match(head,/family=Plus\+Jakarta\+Sans[^"\n]+display=optional/);assert.equal((html.match(/fonts\.googleapis\.com\/css2/g)||[]).length,1);
+assert.match(head,/<style id="premium">/);assert.match(head,/\.al \.cv\{display:grid/);assert.doesNotMatch(body,/<style\b|<link[^>]+fonts\.googleapis\.com/);
+assert.match(head,/animation:pc-route-in 180ms/);assert.match(head,/@media\(prefers-reduced-motion:reduce\)\{body \.pc-route-enter\{animation:none!important\}/);assert.doesNotMatch(head,/animation:pmShine|animation:pmUp|animation:pmFloat/);
+// Lighthouse flagged skipped heading levels in the gallery preview and footer.
+assert.match(body,/<h2 class="pc-preview-title">Guest gallery<\/h2>/);
+assert.match(body,/<h2>Explore<\/h2>/);assert.match(body,/<h2>Legal &amp; Support<\/h2>/);
+assert.match(head,/@media\(max-width:300px\)\{header\.nav>\.brand \.pc-word\{[^}]+clip-path:inset\(50%\)/);
+const nodes=new Map(),$=id=>{if(!nodes.has(id)){const classes=new Set();nodes.set(id,{classList:{add:c=>classes.add(c),remove:c=>classes.delete(c),contains:c=>classes.has(c)}})}return nodes.get(id)};let reduce=false;
+const ctx=vm.createContext({$,matchMedia:()=>({matches:reduce})});const start=html.indexOf('let pcRouteKey=null'),end=html.indexOf('function route(){',start);assert.ok(start>=0&&end>start);vm.runInContext(html.slice(start,end),ctx);
+const go=(r,v='overview')=>vm.runInContext(`animateRoute(${JSON.stringify(r)},${JSON.stringify(v)})`,ctx),active=id=>$(id).classList.contains('pc-route-enter');
+assert.equal(go('home'),true);assert.equal(active('p_home'),false,'no initial flash');
+assert.equal(go('login'),true);assert.equal(active('p_login'),true);assert.equal(go('login'),false,'no duplicate animation');
+assert.equal(go('app'),true);assert.equal(active('p_login'),false);assert.equal(active('v_overview'),true);
+assert.equal(go('app','events'),true);assert.equal(active('v_overview'),false);assert.equal(active('v_events'),true);
+assert.equal(go('home'),true);assert.equal(active('v_events'),false);assert.equal(active('p_home'),true);
+reduce=true;assert.equal(go('app'),true);assert.equal(active('p_home'),false);assert.equal(active('v_overview'),false);
+assert.match(html,/if\(animateRoute\(r,v\)\)scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);assert.match(html,/if\(next===cur\)return;cur=next;route\(\)/);assert.match(html,/if\(cur!==p\)\{cur=p;try\{history\.pushState/);
+console.log('PASS early unified font, no late stylesheet, subtle navigation, back/forward, same-route guard, reduced motion and scroll reset');

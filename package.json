@@ -29,6 +29,8 @@
     "test:security": "node test/security-v3.test.js",
     "test:ftp-security": "node test/ftp-security.test.js",
     "test:mobile": "node test/admin-mobile.test.js",
+    "test:motion": "node test/route-motion.test.js",
+    "test:browser": "playwright test",
     "test:owner": "node test/super-admin.test.js",
     "worker:index": "node scripts/index-worker.js",
     "test:index-worker": "node test/index-worker.test.js",
