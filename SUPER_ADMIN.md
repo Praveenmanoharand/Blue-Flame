@@ -30,9 +30,9 @@ To enable the optional latest production deployment check, set `VERCEL_ACCESS_TO
 For stronger browser-level isolation, configure a dedicated HTTPS alias/hostname on the same deployment and set `SUPER_ADMIN_EXCLUSIVE_HOST` to the exact hostname (without scheme or slash). Authorize that hostname in Firebase Authentication. With this option active, owner pages/APIs are served only on that hostname and all photographer/guest paths are denied there; the regular PicCatchy hostname cannot reach owner endpoints. Do not set this to your existing public hostname or it will intentionally block normal PicCatchy pages there. This optional infrastructure setup has not been activated or verified against Vercel. Without it, the owner portal shares the public site's browser origin: keep owner sessions short and do not use the photographer portal in the same browser session. The aggregate revenue CSV export is audited and excludes payment identifiers and customer information.
 ## Cost monitoring
 
-The Storage and Revenue sections show the R2 Standard original-photo monthly
+The Storage and Revenue sections show the configured provider pricing model (Tigris Standard when S3_ENDPOINT is t3.storage.dev; otherwise the R2 planning benchmark) original-photo monthly
 run-rate estimate and the hypothetical estimate if existing PostgreSQL originals
-move to R2. The Photographers table shows both estimates per studio, including
+move to that object-store pricing model. The Photographers table shows both estimates per studio, including
 cost share against its current plan's monthly list-price equivalent (annual
 plans are divided by 12; Free and plan overrides have no paid benchmark).
 An alert flags object-store estimates at or above 50% of that benchmark, or
@@ -43,10 +43,20 @@ not live rates or invoices; changing them does not change subscriptions.
 
 Estimates use current original catalog bytes, including expired originals still
 awaiting physical cleanup. Local and unknown-provider originals are excluded
-from the cloud forecast. Any S3-compatible object-store originals are modeled
-at R2 rates, not billed-provider rates. Variants, orphan objects, temporary ZIPs,
+from the cloud forecast. S3-compatible originals are modeled using configured endpoint pricing, not billed-provider rates. Variants, orphan objects, temporary ZIPs,
 request charges, free allowances, taxes, actual PostgreSQL charges and all
 other operating expenses are not measured. Historical daily storage, actual
 invoices and net profit are not available. Existing captured charge reporting
 is independent. No storage provider is activated, no payment is initiated,
 and no customer photo or credentials are returned by this monitoring feature.
+
+### Tigris and billing monitoring
+- Tigris Standard rate defaults to USD 0.020/GB-month (OWNER_TIGRIS_USD_PER_GB_MONTH); published free allowance: 5 GB-month, 10,000 Class A and 100,000 Class B requests, zero egress fees. Catalog size is a point-in-time comparison only, not provider byte-month usage or remaining allowance. Actual request counts, invoice and account-wide storage must be checked in the provider console. No provider API calls are made by routine monitoring. The generic optional OWNER_STORAGE_MONTHLY_BUDGET_INR overrides the legacy R2 budget setting; it is an alert, not a spending cap.
+- New charge ledger entries are tagged with the configured Razorpay key mode. Revenue and CSV totals exclude test and older untagged charges, which are displayed separately; provider reconciliation is still required. Existing ledger rows are not rewritten or deleted.
+- Owner health shows quota rollout readiness as configuration only, not evidence of an actual paid transaction. Background refresh failures preserve the last successful snapshot and mark it stale.
+
+### Redesigned command map
+- The supplied standalone design is retained locally in `design-source/super-dashboard.html` and excluded from Git and deployment. Its preview fetch override is never used by the application.
+- `/super-admin` and `/super-dashboard.html` serve the same protected owner interface. Google identity, fresh TOTP, secure sessions, and server-side authorization remain unchanged.
+- The map and inspector use the real overview and health API responses; changes in the activity feed are differences between successful snapshots, not a provider event stream. Automatic refresh runs every 60 seconds when idle, with stale-state indication when requests fail.
+- Provider configuration and catalog estimates are not invoices or verified provider telemetry. Browsers must sign in to the deployed owner interface to read actual production records.

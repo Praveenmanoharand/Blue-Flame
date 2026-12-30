@@ -38,3 +38,5 @@ db.photos.shift();
 assert.equal(get().users[0].cost.objectStoreMonthlyPaise,0);
 assert.equal(get().cost.budgetExceeded,false);
 console.log('PASS R2 cost assumptions, GB conversion, per-studio isolation, annual plan benchmark, migration forecast, budget threshold and deletion response.');
+
+const tigris=model.assumptions({S3_ENDPOINT:'https://t3.storage.dev'});assert.equal(tigris.provider,'Tigris');assert.equal(model.price(1e12,tigris),180000);assert.equal(tigris.freeTier.storageBytes,5e9);const tigrisSummary=owner.summarize(db,{at,costAssumptions:tigris});assert.equal(tigrisSummary.cost.catalogFreeTierRatio,50.2);assert.equal(tigrisSummary.cost.actualUsageAvailable,false);assert.equal(tigrisSummary.cost.invoiceAvailable,false);console.log('PASS Tigris published planning rate and catalog-only free-tier comparison');

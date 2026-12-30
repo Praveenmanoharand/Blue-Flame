@@ -35,3 +35,7 @@ public/guest-cookies-back.html
 # Isolated browser audit artifacts
 playwright-report/
 test-results/
+
+# Keep the original standalone sample design out of deployed site bundles.
+design-source/
+public/super-dashboard.html

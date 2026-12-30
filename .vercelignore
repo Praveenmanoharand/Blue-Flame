@@ -18,3 +18,7 @@ piccatchy-brand-backup-*/
 piccatchy-guest-backup-*/
 public/backuphtml/
 public/guest-cookies-back.html
+
+# Keep the original standalone sample design out of deployed site bundles.
+design-source/
+public/super-dashboard.html

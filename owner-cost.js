@@ -8,11 +8,15 @@ function positive(value, fallback, maximum) {
   return Number.isFinite(n) && n > 0 && n <= maximum ? n : fallback;
 }
 function assumptions(env = {}) {
+  let host='';try{host=new URL(env.S3_ENDPOINT).hostname;}catch{}
+  const tigris=host==='t3.storage.dev';
   return {
-    usdPerGbMonth: positive(env.OWNER_R2_USD_PER_GB_MONTH, DEFAULT_RATE, 10),
+    provider: tigris?'Tigris':'R2 planning benchmark',
+    usdPerGbMonth: positive(tigris?env.OWNER_TIGRIS_USD_PER_GB_MONTH:env.OWNER_R2_USD_PER_GB_MONTH, tigris?0.020:DEFAULT_RATE, 10),
     inrPerUsd: positive(env.OWNER_COST_INR_PER_USD, DEFAULT_FX, 1000),
-    budgetPaise: Math.round(positive(env.OWNER_R2_MONTHLY_BUDGET_INR, 0, 1e9) * 100),
-    model: 'R2 Standard original-only monthly run rate',
+    budgetPaise: Math.round(positive(env.OWNER_STORAGE_MONTHLY_BUDGET_INR??env.OWNER_R2_MONTHLY_BUDGET_INR, 0, 1e9) * 100),
+    model: tigris?'Tigris Standard original-only monthly run rate':'R2 Standard original-only monthly run rate',
+    freeTier: tigris?{storageBytes:5e9,classARequests:10000,classBRequests:100000,egressUsdPerGb:0}:null,
     bytesPerGb: 1e9,
   };
 }
@@ -37,6 +41,8 @@ function studioCost(u, providerBytes, a) {
 function platformCost(storage, rows, a) {
   const objectStoreMonthlyPaise = price(storage.s3, a);
   return {...a, objectStoreMonthlyPaise, migrationMonthlyPaise:price(storage.s3+storage.postgres,a),
+    catalogFreeTierRatio:a.freeTier?storage.s3/a.freeTier.storageBytes:null,
+    actualUsageAvailable:false,
     highCostStudios:rows.filter(r=>r.cost.warning).length,
     budgetExceeded:a.budgetPaise>0 && objectStoreMonthlyPaise>=a.budgetPaise,
     historicalAvailable:false, invoiceAvailable:false};
