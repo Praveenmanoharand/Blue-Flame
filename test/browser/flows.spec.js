@@ -105,5 +105,6 @@ test('public links, SEO, responsive layout and automated accessibility scan', as
     expect.soft(results.violations.map(v => ({id:v.id, impact:v.impact, nodes:v.nodes.map(n=>n.target)})), path).toEqual([]);
   }
   expect((await page.goto('/audit-nonexistent-route')).status()).toBe(404);
-  await expect(page.getByText('Page Not Found', {exact:false}).first()).toBeVisible();
+  await expect(page).toHaveTitle(/Page Not Found \(404\).*PicCatchy/);
+  await expect(page.getByRole('heading', {name: "We couldn't find that page", exact:true})).toBeVisible();
 });

@@ -1077,6 +1077,8 @@ body[data-r=app] .side .pc-pwa-update-ready{color:#365a42;background:#e7eee5;fon
 .al .mob{width:270px;min-height:500px;margin:0 auto;border:9px solid #2D2A26;border-radius:42px;background:#FFFDFB;padding:34px 16px 20px;box-sizing:border-box;text-align:center;color:#2D2A26}
 .al .mob p{font-size:16px}.al .mob .pc-preview-title{font-size:1.17em;font-weight:700}
 .al .tg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.al .tg i{aspect-ratio:1;border-radius:10px;background:#E8D4C4 center/cover}
+.al .tg i,.al .shots i{min-width:0;min-height:0;overflow:hidden}
+.al .tg i>img,.al .shots i>img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .al .btn{display:block;margin-top:12px;padding:12px;border-radius:99px;background:#2D2A26;color:#F8F6F3;font:400 14px Manrope,sans-serif}
 .al .qr{width:160px;height:160px;margin:50px auto 30px;border:3px solid #2D2A26;border-radius:18px;padding:14px;background:conic-gradient(#2D2A26 25%,#fff 0 50%,#2D2A26 0 75%,#fff 0) content-box 0 0/26px 26px}
 .al .face{width:170px;height:170px;margin:50px auto 30px;border-radius:50%;border:3px dashed #2D2A26;background:radial-gradient(circle at 50% 40%,#2D2A26 0 22%,transparent 23%),radial-gradient(ellipse at 50% 100%,#2D2A26 0 42%,#E8D4C4 43%)}
@@ -1220,8 +1222,8 @@ body select.in:empty{pointer-events:none}
 <div class="al">
 <section class="cv"><div><h1>Shoot more.<br>Deliver faster.<br>Stay in control.</h1><p>AI-powered photo delivery and album proofing for wedding and event photographers. Upload as you shoot, share one QR, and let guests find their own photos.</p>
 <a class="b d" href="#/app/overview">Start your studio free</a><a class="b" href="#/pricing">View pricing</a><a class="b pc-pwa-entry" href="/admin/download" data-pwa-download data-pwa-install>Install desktop app</a></div>
-<div class="hero-art"><div class="mob"><h2 class="pc-preview-title">Guest gallery</h2><div class="tg"><i style="background-image:url('https://images.unsplash.com/photo-1794599093985-916a03e7ffa1?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093984-aa41cc84756a?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094235-e97b301b5817?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093982-25d249b04c00?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094138-e7b917377208?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094083-db2a19668f81?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i></div><span class="btn">Download photos</span><p style="margin:10px 0 0">Guest experience preview</p></div></div></section>
-<section class="pad taps"><h2>Give your guests a better experience.</h2><ol><li><div class="art"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#8A6A52" stroke-width="5" stroke-linecap="round"><path d="M6 28V14q0-8 8-8h14M92 6h14q8 0 8 8v14M114 92v14q0 8-8 8H92M28 114H14q-8 0-8-8V92"/></g><g fill="#2D2A26"><path fill-rule="evenodd" d="M24 24h28v28H24zm7 7v14h14V31zM68 24h28v28H68zm7 7v14h14V31zM24 68h28v28H24zm7 7v14h14V75z"/><path d="M68 68h11v11H68zM85 68h11v11H85zM77 79h8v8h-8zM68 85h11v11H68zM85 85h11v11H85z"/></g></svg></div><b>1</b><h3>Share one QR</h3><p>Give guests a simple way to access your event gallery.</p></li><li><div class="art"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="#8A6A52" stroke-width="4" stroke-dasharray="10 8"/><circle cx="60" cy="60" r="44" fill="#E8D4C4"/><circle cx="60" cy="48" r="17" fill="#2D2A26"/><path d="M30 92a30 27 0 0 1 60 0 44 44 0 0 1-60 0z" fill="#2D2A26"/></svg></div><b>2</b><h3>Let AI match</h3><p>Guests take one selfie to find their own photos, without browsing the full gallery.</p></li><li><div class="art"><div class="shots"><i style="background-image:url('https://images.unsplash.com/photo-1794599093985-916a03e7ffa1?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093984-aa41cc84756a?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599094235-e97b301b5817?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i><i style="background-image:url('https://images.unsplash.com/photo-1794599093982-25d249b04c00?fm=jpg&q=70&auto=format&fit=crop&w=240')"></i></div></div><b>3</b><h3>Deliver privately</h3><p>Guests download their matches directly, without asking you to send photos individually.</p></li></ol></section>
+<div class="hero-art"><div class="mob"><h2 class="pc-preview-title">Guest gallery</h2><div class="tg"><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599093985-916a03e7ffa1?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599093984-aa41cc84756a?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599094235-e97b301b5817?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599093982-25d249b04c00?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599094138-e7b917377208?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599094083-db2a19668f81?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i></div><span class="btn">Download photos</span><p style="margin:10px 0 0">Guest experience preview</p></div></div></section>
+<section class="pad taps"><h2>Give your guests a better experience.</h2><ol><li><div class="art"><svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="#8A6A52" stroke-width="5" stroke-linecap="round"><path d="M6 28V14q0-8 8-8h14M92 6h14q8 0 8 8v14M114 92v14q0 8-8 8H92M28 114H14q-8 0-8-8V92"/></g><g fill="#2D2A26"><path fill-rule="evenodd" d="M24 24h28v28H24zm7 7v14h14V31zM68 24h28v28H68zm7 7v14h14V31zM24 68h28v28H24zm7 7v14h14V75z"/><path d="M68 68h11v11H68zM85 68h11v11H85zM77 79h8v8h-8zM68 85h11v11H68zM85 85h11v11H85z"/></g></svg></div><b>1</b><h3>Share one QR</h3><p>Give guests a simple way to access your event gallery.</p></li><li><div class="art"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="54" fill="none" stroke="#8A6A52" stroke-width="4" stroke-dasharray="10 8"/><circle cx="60" cy="60" r="44" fill="#E8D4C4"/><circle cx="60" cy="48" r="17" fill="#2D2A26"/><path d="M30 92a30 27 0 0 1 60 0 44 44 0 0 1-60 0z" fill="#2D2A26"/></svg></div><b>2</b><h3>Let AI match</h3><p>Guests take one selfie to find their own photos, without browsing the full gallery.</p></li><li><div class="art"><div class="shots"><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599093985-916a03e7ffa1?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599093984-aa41cc84756a?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599094235-e97b301b5817?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i><i><img alt="" width="240" height="240" loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1794599093982-25d249b04c00?fm=jpg&amp;q=70&amp;auto=format&amp;fit=crop&amp;w=240"></i></div></div><b>3</b><h3>Deliver privately</h3><p>Guests download their matches directly, without asking you to send photos individually.</p></li></ol></section>
 <section class="pad cut dk" id="how" style="margin-top:80px"><h2>From camera to delivery.</h2><div class="col"><div><b>1</b><h3>Set up an event</h3><p>Create an event, organise its functions and choose download quality.</p></div><div><b>2</b><h3>Upload as you shoot</h3><p>Use bulk upload, compatible camera FTP or a watched folder.</p></div><div><b>3</b><h3>Share your QR</h3><p>Print or share the event QR. Revoke access whenever you need.</p></div><div><b>4</b><h3>Deliver photos</h3><p>Let guests find and download their matches while you focus on shooting.</p></div></div></section>
 <section class="pad two" id="what"><div class="feed"><div><span>Capture the moment</span><b>Camera</b></div><div><span>Upload to your event</span><b>Live</b></div><div><span>AI matches guest photos</span><b>Private</b></div><div><span>Guests download matches</span><b>Phone</b></div></div>
 <div><h2>Built for your photography business.</h2>
@@ -3243,6 +3245,7 @@ function route(){const mobileMenuWasOpen=closeMobileMenu(false);closePublicMenu(
  if(r==="app"&&!authed){loginReturn=VT[v]?"/app/"+v:"/app/overview";nav("/login");return}
  if(r==="login"&&authed){postLogin();return}
  if(r==="signup"&&authed){postLogin();return}
+ if((r==="login"||r==="signup")&&BACK&&!authed)prepareSocialLogin();
  if(!VT[v])v="overview";
  if(r!=="app"||v!=="connect"){stopLesson();if(CX.unsub){CX.unsub();CX.unsub=null}}
  document.body.dataset.r=r;["home","pricing","login","signup","app"].forEach(x=>$("p_"+x).classList.toggle("on",x===r));
@@ -4012,7 +4015,7 @@ function renderQR(){renderPermanentBannerCard("permanentBannerCardQr");const L=$
  L.innerHTML=events.map((e,i)=>`<div class="lg soft qev${i===qsel?" sel":""}${e.revoked?" rev":""}" data-q="s" data-i="${i}"><div class="qev-h"><div class="qev-n"><h3 class="pf">${esc(e.name)}</h3>${e.status==="Live"&&!e.revoked?'<span class="tag ok">Live</span>':""}</div><span class="tag${e.revoked?" wn":""}">${e.revoked?"Revoked":"Active"}</span></div><p class="lk">${esc(base()+e.token)}</p><div class="qev-a"><button class="gb sm" data-q="s" data-i="${i}">Show QR</button><button class="gb sm" data-q="c" data-i="${i}">Copy link</button>${e.revoked?"":`<button class="gb sm dg" data-q="r" data-i="${i}">Revoke</button>`}<button class="gb sm" data-q="g" data-i="${i}">Regenerate</button></div></div>`).join("");
  const e=events[qsel];$("qrt").textContent=e.name;$("qrurl").textContent=e.revoked?"":base()+e.token;
  if(e.revoked){b.innerHTML='<p style="color:#000;padding:30px">Link revoked</p>';return}
- if(!window.QRCode){b.innerHTML='<p style="color:#000;padding:20px;font-size:13px">QR library could not load. Check your internet connection.</p>';return}
+ if(!window.QRCode){b.textContent="Loading QR code…";const epoch=sessionEpoch;prepareQrLibrary().then(ready=>{if(epoch!==sessionEpoch||cur!=="/app/qr")return;if(ready)renderQR();else b.textContent="QR library could not load. Check your internet connection and reopen this page."});return}
  new QRCode(b,{text:base()+e.token,width:220,height:220,colorDark:"#000000",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M})}
 $("qrl").onclick=e=>{if(BACK)return bQr(e);const b=e.target.closest("[data-q]");if(!b)return;const i=+b.dataset.i,ev=events[i],q=b.dataset.q,fin=()=>{saveEv();renderQR()};
  if(q==="s"){qsel=i;fin()}
@@ -4112,7 +4115,7 @@ $("support_tickets")?.addEventListener("click",async e=>{
 document.addEventListener("submit",async e=>{if(e.target?.id!=="support_form")return;e.preventDefault();const form=e.target,button=$("support_submit"),error=$("support_error"),data=new FormData(form),ctx=studioContext();button.disabled=true;error.textContent="";try{assertStudio(ctx);await api("POST","/api/support/tickets",{category:data.get("category"),subject:data.get("subject"),message:data.get("message")});assertStudio(ctx);form.reset();error.textContent="Request sent. Replies will appear here and in your notification bell.";await loadSupportTickets()}catch(err){if(ctx.epoch===sessionEpoch&&ctx.owner===CURRENT_UID&&authed)error.textContent=err.message}finally{button.disabled=false}});
 
 async function loadEvents(){const epoch=sessionEpoch,r=await api("GET","/api/events");if(epoch!==sessionEpoch||!authed)return;if(CURRENT_UID&&r.studioId!==CURRENT_UID){clearAdminSession();nav("/login");throw new Error("Account session changed; sign in again.");}if(r.guest_base_url)GUEST_ORIGIN=r.guest_base_url;if(r.studioId)CURRENT_UID=r.studioId;events=r.events;switchCameraOwner(CURRENT_UID)}
-async function afterLogin(){const epoch=sessionEpoch;startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{if(epoch===sessionEpoch&&authed)applySettingsResponse(r)}).catch(()=>{})]);if(epoch===sessionEpoch&&authed){refreshRetentionNotices();pollStorageAlerts()}}
+async function afterLogin(){const epoch=sessionEpoch;prepareQrLibrary();startIngest();statsPrefetchP=api("GET","/api/stats",undefined,null,{silent:true}).catch(()=>null);await Promise.all([loadEvents(),loadBilling(true),api("GET","/api/settings",undefined,null,{silent:true}).then(r=>{if(epoch===sessionEpoch&&authed)applySettingsResponse(r)}).catch(()=>{})]);if(epoch===sessionEpoch&&authed){refreshRetentionNotices();pollStorageAlerts()}}
 /* Firebase is only the upstream identity provider; PicCatchy keeps its own cookie and tenant ID. */
 let firebaseClient=null,socialInit=null,pendingSocial=null,pendingVerification=null,socialBusy=false;
 function paintPasswordMode(){for(const id of ["p_o","p_n","sp"])$(id).hidden=!passwordEnabled;$("social_password_note").hidden=passwordEnabled;}
@@ -4167,7 +4170,7 @@ async function bSignup(){
   }
  });
 }
-async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){if(authed)toast("Sign-out could not be confirmed. Retry when connected.");return}clearAdminSession();await closeFirebaseSession();prepareSocialLogin();toast("Signed out");nav("/")}
+async function bLogout(){try{await api("POST","/api/auth/logout")}catch(e){if(authed)toast("Sign-out could not be confirmed. Retry when connected.");return}clearAdminSession();await closeFirebaseSession();toast("Signed out");nav("/")}
 /* events + QR */
 async function bEvl(e){const b=e.target.closest("[data-a]");if(!b)return;const i=+b.dataset.i,ev=events[i],a=b.dataset.a;
  if(a==="retention"){const days=Number($("retention_"+i).value);ask(ev.retention?.state==="legacy"?"Start a new retention period for existing managed photos? Download a backup first.":"Confirm this retention period? The first upload date will not change.",async()=>{try{await api("PUT","/api/events/"+ev.id+"/retention",{days,enrollLegacy:true});await loadEvents();renderEvents();toast("Retention updated")}catch(er){toast(er.message)}});return}
@@ -4494,7 +4497,7 @@ const rawPost=(p,blob,ctx)=>retryStudioRaw(p,blob,{},ctx);
 /* photos */
 let phLoadedEid=null,pfFn="",photoViewEpoch=0,bulkIds=new Set(),backupJob=null,bulkBusy=false;
 const fnOpts=(list,cur,blank)=>(blank?`<option value="">${esc(blank)}</option>`:"")+list.map(f=>`<option value="${esc(f)}" ${f===cur?"selected":""}>${esc(f)}</option>`).join("");
-async function bPhotos(){const request=++photoViewEpoch,epoch=sessionEpoch,owner=CURRENT_UID;setTimeout(()=>loadFace().catch(()=>{}),800);const sel=$("ph_ev");$("ph_evw").hidden=false;
+async function bPhotos(){const request=++photoViewEpoch,epoch=sessionEpoch,owner=CURRENT_UID;const sel=$("ph_ev");$("ph_evw").hidden=false;
  if(!events.length){$("ph_index_status").textContent="Select an event first";$("ph_bulk").hidden=true;bulkIds.clear();backupJob=null;sel.disabled=true;sel.innerHTML='<option value="" disabled selected>No events available</option>';$("phc").textContent="";$("ph_fn").hidden=true;$("up_fw").hidden=true;$("phg").innerHTML='<div class="lg soft empty"><h3 class="pf">Create an event first</h3><p>Photos belong to an event.</p><button type="button" class="gb pr" data-go="events">Create event</button></div>';return}
  if(pev>=events.length)pev=0;sel.disabled=false;sel.innerHTML=events.map((e,i)=>`<option value="${i}">${esc(e.name)}</option>`).join("");sel.value=pev;
  const ev=events[pev],fns=(ev.multi&&Array.isArray(ev.fns))?ev.fns.filter(Boolean):[];
@@ -4667,7 +4670,7 @@ $("account_export").onclick=async()=>{const ctx=studioContext();try{const d=awai
 async function refreshDeletionRequest(){const ctx=studioContext();try{const {request}=await api("GET","/api/account/deletion-request");assertStudio(ctx);deletionTicket=request?.ticketId||null;$("account_delete_cancel").hidden=!request?.canWithdraw;$("account_privacy_status").textContent=request?(request.cancelled?"Deletion request withdrawn.":"Deletion request: "+request.status.replaceAll("_"," ")+" — "+request.ticketId):"No deletion request found.";}catch(e){if(ctx.epoch===sessionEpoch)$("account_privacy_status").textContent=e.message;}}
 $("account_delete_status").onclick=refreshDeletionRequest;
 $("account_delete_cancel").onclick=async()=>{const ctx=studioContext();if(!deletionTicket||!confirm("Withdraw your pending deletion request?"))return;try{await api("POST","/api/account/deletion-request/cancel",{ticketId:deletionTicket});assertStudio(ctx);await refreshDeletionRequest()}catch(e){if(ctx.epoch===sessionEpoch)$("account_privacy_status").textContent=e.message;}};
-$("account_logout_all").onclick=async()=>{const ctx=studioContext();if(!confirm("Sign out all dashboard devices, including this one? Camera tokens remain active."))return;try{await api("POST","/api/auth/logout-all",{confirm:"SIGN OUT ALL DEVICES"});assertStudio(ctx);clearAdminSession();await closeFirebaseSession();prepareSocialLogin();toast("All dashboard sessions signed out");nav("/")}catch(e){if(ctx.epoch===sessionEpoch)$("account_privacy_status").textContent=e.message;}};
+$("account_logout_all").onclick=async()=>{const ctx=studioContext();if(!confirm("Sign out all dashboard devices, including this one? Camera tokens remain active."))return;try{await api("POST","/api/auth/logout-all",{confirm:"SIGN OUT ALL DEVICES"});assertStudio(ctx);clearAdminSession();await closeFirebaseSession();toast("All dashboard sessions signed out");nav("/")}catch(e){if(ctx.epoch===sessionEpoch)$("account_privacy_status").textContent=e.message;}};
 $("account_delete_request").onclick=async()=>{const ctx=studioContext();if(!confirm("Request deletion of your account and personal data? This creates a support request; no data is deleted yet."))return;try{const r=await api("POST","/api/account/deletion-request",{confirm:"DELETE MY ACCOUNT"});assertStudio(ctx);$("account_privacy_status").textContent=r.message+" Ticket: "+r.ticketId;deletionTicket=r.ticketId;await refreshDeletionRequest()}catch(e){if(ctx.epoch===sessionEpoch)$("account_privacy_status").textContent=e.message}};
 async function bLoadSet(){bTokens();loadStaff();const epoch=sessionEpoch;if(!settingsReady){$("ss").disabled=true;try{const r=await api("GET","/api/settings");if(epoch!==sessionEpoch||!authed)return;applySettingsResponse(r);$("s_err").textContent="";}catch(e){if(epoch===sessionEpoch)$("s_err").textContent="Unable to load settings. Reopen Settings to retry.";return}finally{if(epoch===sessionEpoch)$("ss").disabled=!settingsReady;}}$("ss").disabled=false;const s=SET;const det=+ST.get("vl_det",608);$("s_det").value=[416,512,608].includes(det)?det:608;$("s_name").value=s.name||"";$("s_warn").checked=s.warn!==false}
 async function bSaveSet(){
@@ -4697,6 +4700,22 @@ function applyBackUI(){
  Object.assign(INFO.upl,{tag:"Working here",c:"ok",st:"Use watch-folder.js or manual upload on the Photos page.",note:"Your camera originals are never deleted."});
  Object.assign(INFO.dl,{tag:"Working here",c:"ok",st:"Guests preview and download their matched photos.",note:"Guests open /live or /e/<token> for live matching and downloads."});
 }
+let qrLibraryPromise=null;
+function prepareQrLibrary(demo=false){
+ if(window.QRCode)return Promise.resolve(true);
+ if(qrLibraryPromise)return qrLibraryPromise;
+ qrLibraryPromise=new Promise(resolve=>{
+  const script=document.createElement("script");
+  script.src=!demo&&BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  script.async=true;
+  const finish=ready=>{clearTimeout(timer);script.onload=script.onerror=null;if(!ready)script.remove();resolve(ready)};
+  const timer=setTimeout(()=>finish(false),10000);
+  script.onload=()=>finish(!!window.QRCode);
+  script.onerror=()=>finish(false);
+  document.head.appendChild(script);
+ }).then(ready=>{if(!ready)qrLibraryPromise=null;return ready});
+ return qrLibraryPromise;
+}
 async function boot(){
  const forceDemo=new URLSearchParams(location.search).get("demo")==="1";let healthErr="";try{localStorage.removeItem("vl_events_cache");localStorage.removeItem("vl_stats_cache");localStorage.removeItem("vl_cams")}catch(e){}
  if(location.protocol!=="file:"&&!forceDemo){
@@ -4710,8 +4729,7 @@ async function boot(){
    if(HEALTH.dbOk===false){healthErr=HEALTH.dbError||"Database unavailable";BACK=false}
    else{BACK=true;if(HEALTH.guestBaseUrl)GUEST_ORIGIN=HEALTH.guestBaseUrl}
   }else{healthErr=(hRes.reason&&hRes.reason.message)||"Could not reach /api/health";BACK=false}
-  const qs=document.createElement("script");qs.src=BACK&&HEALTH.qr?"/vendor/qrcode.min.js":"https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
-  if(BACK){
+   if(BACK){
    applyBackUI();
    const me=meRes.status==="fulfilled"?meRes.value:{};
    if(me&&me.email&&me.uid){
@@ -4720,7 +4738,7 @@ async function boot(){
     if(epoch===sessionEpoch&&authed)route();
     return;
    }else{
-    authed=false;events=[];lastOvSt=null;switchCameraOwner("");ST.set("vl_authed",false);prepareSocialLogin();
+    authed=false;events=[];lastOvSt=null;switchCameraOwner("");ST.set("vl_authed",false);if(/^\/(login|signup)(?:\/|$)/.test(cur))prepareSocialLogin();
    }
   }else if(healthErr){
    authed=false;ST.set("vl_authed",false);
@@ -4728,7 +4746,7 @@ async function boot(){
   }
  }else{
   $("l_demo").hidden=false;$("l_hint").textContent="Sign in with the demo account (demo@blueflame.local / demo-preview-only) or click below.";
-  const qs=document.createElement("script");qs.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";qs.async=true;document.head.appendChild(qs);
+  prepareQrLibrary(true);
  }
  if(!(document.body.dataset.r==="login"&&!authed))route()}
 boot();
@@ -4741,7 +4759,6 @@ function revealVisible(){
 window.revealVisible=revealVisible;
 const io=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){x.target.classList.add("vis");io.unobserve(x.target)}}),{threshold:.05});
 document.querySelectorAll(".rv").forEach(e=>io.observe(e));
-addEventListener("scroll",revealVisible,{passive:true});
 revealVisible();
 setTimeout(()=>document.querySelectorAll("#p_home .hero .rv").forEach(e=>e.classList.add("vis")),50);
 

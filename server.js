@@ -3626,6 +3626,36 @@ const firebaseFrame=socialConfig?' https://'+socialConfig.web.authDomain+' https
 const CSP = `default-src 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://checkout.razorpay.com${firebaseScript}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://*.razorpay.com${s3Csp}; connect-src 'self' https://cdn.jsdelivr.net https://*.r2.cloudflarestorage.com https://*.amazonaws.com https://*.backblazeb2.com https://api.razorpay.com https://checkout.razorpay.com https://lumberjack.razorpay.com${s3Csp}${firebaseConnect}; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com${firebaseFrame}; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 const SC = new Map();
 
+function compressStatic(entry, encoding) {
+  const key = encoding === 'br' ? 'br' : 'gz';
+  const pending = key + 'Pending';
+
+  if (entry[key]) return Promise.resolve(entry[key]);
+  if (entry[pending]) return entry[pending];
+
+  entry[pending] = new Promise((resolve, reject) => {
+    const done = (err, result) => {
+      if (err) return reject(err);
+      entry[key] = result;
+      resolve(result);
+    };
+
+    if (encoding === 'br') {
+      zlib.brotliCompress(entry.raw, {
+        params: {
+          [zlib.constants.BROTLI_PARAM_QUALITY]: 6
+        }
+      }, done);
+    } else {
+      zlib.gzip(entry.raw, { level: 8 }, done);
+    }
+  }).finally(() => {
+    entry[pending] = null;
+  });
+
+  return entry[pending];
+}
+
 function resolveStaticFile(pn) {
   const adminHtml = 'blueflame-admin.html';
   const guestHtml = 'vowlens.html';
@@ -3725,13 +3755,13 @@ function sendUnexpected(req,res){
   const body=Buffer.from('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Something went wrong | PicCatchy</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f4ee;color:#17140f;font:16px/1.6 system-ui,sans-serif"><main style="max-width:520px;padding:32px"><p>PicCatchy / 500</p><h1>Something went wrong.</h1><p>Your request could not be completed. Try again in a moment. If you were uploading or paying, check the current status before retrying.</p><p><a href="/admin">Studio dashboard</a> · <a href="/support">Support</a></p></main></body></html>');
   res.writeHead(500,{...SEC,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':CSP,'Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow','Content-Length':body.length});return res.end(req.method==='HEAD'?undefined:body);
 }
-function serveStatic(req, res, pn) {
+async function serveStatic(req, res, pn) {
   if((pn==='/robots.txt'||pn==='/sitemap.xml')&&['GET','HEAD'].includes(req.method))return seoDocument(req,res,pn);
   let f = resolveStaticFile(pn);
   if (!f) return send404(req, res, pn);
   try { f = decodeURIComponent(f); } catch (e) { res.writeHead(400); return res.end('Bad request'); }
   const fp = path.join(PUB, path.normalize(f)); let st;
-  try { const root=fs.realpathSync(PUB),real=fs.realpathSync(fp); if(real.startsWith(root+path.sep))st=fs.statSync(real); } catch (e) { st = null; }
+  try { const root=await fs.promises.realpath(PUB),real=await fs.promises.realpath(fp); if(real.startsWith(root+path.sep))st=await fs.promises.stat(real); } catch (e) { st = null; }
   if (!fp.startsWith(PUB + path.sep) || !st || !st.isFile()) return send404(req, res, pn);
   const ext = path.extname(fp), long = /^\/(models|vendor)\//.test(pn), text = ['.html', '.js', '.json', '.webmanifest', '.css', '.svg'].includes(ext) && st.size < 3e6;
   const h = { 'Content-Type': MT[ext] || 'application/octet-stream', ...SEC, 'Cache-Control': ext === '.html' ? 'no-cache' : long ? 'public, max-age=31536000, immutable' : 'public, max-age=86400' };
@@ -3767,10 +3797,10 @@ function serveStatic(req, res, pn) {
   if (req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
   if (!text) { h['Content-Length'] = st.size; res.writeHead(200, h); if (st.size < 2e6 || typeof res.on !== 'function') return res.end(fs.readFileSync(fp)); return fs.createReadStream(fp).pipe(res); }
   const cacheKey=fp+variant;
-  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = fs.readFileSync(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); if(appDocument&&!installScope)raw=Buffer.from(raw.toString('utf8').replace(/<link\s+rel="manifest"\s+href="\/piccatchy\.webmanifest"\s*\/?>/i,'')); if(f==='blueflame-admin.html')raw=Buffer.from(raw.toString('utf8').replace('</head>','<meta name="piccatchy-release" content="'+appRelease.id+'">\n</head>')); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
+  let c = SC.get(cacheKey); if (!c || c.etag !== etag) { let raw = await fs.promises.readFile(fp); if(ext === '.html')raw=htmlMetadata(raw,path.basename(fp),req); if(appDocument&&!installScope)raw=Buffer.from(raw.toString('utf8').replace(/<link\s+rel="manifest"\s+href="\/piccatchy\.webmanifest"\s*\/?>/i,'')); if(f==='blueflame-admin.html')raw=Buffer.from(raw.toString('utf8').replace('</head>','<meta name="piccatchy-release" content="'+appRelease.id+'">\n</head>')); c = { etag, raw, gz: null, br: null }; if(SC.size>=64)SC.delete(SC.keys().next().value); SC.set(cacheKey, c); }
   const ae = String(req.headers['accept-encoding'] || ''); let bodyBuf = c.raw; h.Vary = 'Accept-Encoding';
-  if (/\bbr\b/.test(ae)) { c.br = c.br || zlib.brotliCompressSync(c.raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
-  else if (/\bgzip\b/.test(ae)) { c.gz = c.gz || zlib.gzipSync(c.raw, { level: 8 }); bodyBuf = c.gz; h['Content-Encoding'] = 'gzip'; }
+  if (/\bbr\b/.test(ae)) { c.br = await compressStatic(c, 'br'); bodyBuf = c.br; h['Content-Encoding'] = 'br'; }
+  else if (/\bgzip\b/.test(ae)) { c.gz = await compressStatic(c, 'gzip'); bodyBuf = c.gz; h['Content-Encoding'] = 'gzip'; }
   h['Content-Length'] = bodyBuf.length; res.writeHead(200, h); res.end(bodyBuf);
 }
 
@@ -3792,7 +3822,7 @@ async function handle(req, res, overrideUrl) {
   if(ownerExclusiveHost){const ownerPath=/^\/(?:super-admin(?:\.html|\.css|\.js|-premium\.css|-fx\.js)?\/?|api\/super-admin\/.*)$/.test(pn),onOwnerHost=String(req.headers.host||'').toLowerCase()===ownerExclusiveHost;if(ownerPath!==onOwnerHost)return pn.startsWith('/api/')?send(res,404,{error:'not found'}):send404(req,res,pn);}
   if (APP_MODE!=='guest' && /^\/(?:download|install|piccatchy-download\.html)\/?$/.test(pn) && (req.method==='GET'||req.method==='HEAD')) {res.writeHead(302,{Location:'/admin/download','Cache-Control':'no-cache',...SEC});return res.end();}
   if(APP_MODE!=='guest'&&pn==='/studio-app'&&(req.method==='GET'||req.method==='HEAD')){res.writeHead(302,{Location:'/studio-app/'+u.search,'Cache-Control':'no-cache',...SEC});return res.end();}
-  if (!pn.startsWith('/api/')) {try{return serveStatic(req,res,pn);}catch(e){console.error('[Static]',safeErrorCode(e));return sendUnexpected(req,res);}}
+  if (!pn.startsWith('/api/')) {try{return await serveStatic(req,res,pn);}catch(e){console.error('[Static]',safeErrorCode(e));return sendUnexpected(req,res);}}
   // Release checks are public, read-only and do not require a database connection.
   if(req.method==='GET'&&pn==='/api/app/version')return APP_MODE==='guest'?send(res,404,{error:'not found'}):send(res,200,appRelease);
   apiRequestPressure(now(),true);

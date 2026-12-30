@@ -97,7 +97,7 @@ body input::placeholder,body textarea::placeholder{color:#756b59}
 body input[type=checkbox],body input[type=radio]{accent-color:#8a6a2f}
 body .aur,body .orb{display:none!important}
 ::selection{background:#ecd9a8;color:#17140f}
-@keyframes pmUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pmUp{from{transform:translateY(8px)}to{transform:none}}
 @keyframes pmIn{from{opacity:0}to{opacity:1}}
 @keyframes pmShine{from{background-position:100% 0}to{background-position:0 0}}
 body [hidden]{display:none!important}
@@ -147,6 +147,7 @@ body .bill-tog button.on{background:var(--premium-button) 100% 0/260% 100%;color
 body .bill-tog button.on:hover{background-position:0 0}
 body .save-b{color:#16643b;background:#dceedd;display:inline-block}
 body .cmp-wrap{max-width:100%;overflow-x:auto}
+body .cmp-wrap:focus-visible{outline:2px solid #8a6a2f;outline-offset:3px}
 body .cmp th{background:#f4ecda;color:#17140f}
 body .cmp td,body .cmp th{border-color:#e4d8bd}
 body .fqb{color:#17140f}body .fqa{transition:grid-template-rows .25s ease!important}
@@ -239,7 +240,7 @@ body .fqa p{color:#5e574c}
       </article>
     </div>
 
-    <div class="lg soft cmp-wrap">
+    <div class="lg soft cmp-wrap" tabindex="0" role="region" aria-label="Scrollable plan comparison">
       <table class="cmp" aria-label="Plan feature comparison">
         <thead>
           <tr><th>Feature</th><th>Free</th><th>Pro</th><th>Studio</th></tr>
@@ -287,7 +288,7 @@ body .fqa p{color:#5e574c}
     <div class="fg">
       <div>
         <a class="brand" href="/admin" style="color:#2D2A26"><span class="lgo" aria-hidden="true"><svg class="pc-logo-svg" aria-hidden="true" viewBox="0 0 35 46" xmlns="http://www.w3.org/2000/svg"><path d="M2 2H17C24 2 30 6 33 13H23C21 8 18 7 14 8L2 20ZM2 25C7 16 12 13 16 12C18 19 23 20 27 16H33C30 28 23 32 13 32H11V44H2Z"/></svg></span><span class="pc-word"><strong>Pic</strong><span>Catchy</span></span></a>
-        <p style="font-size:14px;color:#b2aec0;margin:10px 0 0;max-width:320px">Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p>
+        <p style="font-size:14px;color:#5e574c;margin:10px 0 0;max-width:320px">Every Moment. Every Face. Every Memory. Private AI event photo delivery built for modern photography studios.</p>
       </div>
       <div>
         <h4>Product</h4>
