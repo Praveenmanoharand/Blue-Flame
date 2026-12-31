@@ -1,0 +1,48 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto');
+const keep=/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|USERPROFILE|HOME|APPDATA|LOCALAPPDATA)$/i;
+for(const key of Object.keys(process.env))if(!keep.test(key))delete process.env[key];
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pc-mobile-wireless-'));
+Object.assign(process.env,{DATA_DIR:dir,PHOTO_STORAGE:'local',APP_MODE:'both',ADMIN_EMAIL:'mobile@fixture.test',ADMIN_PASSWORD:'fixture-password-123',SESSION_SECRET:crypto.randomBytes(32).toString('hex'),PC_MOBILE_WIRELESS_ENABLED:'1',PC_MOBILE_WIRELESS_TEST_EMAIL:'mobile@fixture.test'});
+fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify({billing:{plan:'studio',status:'active',cycle:'monthly',currentEnd:Date.now()+86400000}}));
+let now=Date.now();Date.now=()=>now;
+global.fetch=async()=>{throw Error('External network forbidden in fixture');};
+const transport=require('./offline-transport').createTransport(require('../server').handle);
+let cookie='';
+async function call(method,url,b,code=200,token,h={}){
+ const raw=Buffer.isBuffer(b);
+ const r=await transport('http://fixture.invalid'+url,{method,headers:{cookie:token?'':cookie,'x-requested-with':'blueflame','content-type':raw?'application/octet-stream':'application/json','x-filename':'mobile.jpg',...(token?{authorization:'Bearer '+token}:{}),...h},body:b===undefined?undefined:raw?b:JSON.stringify(b)});
+ const j=await r.json();assert.equal(r.status,code,method+' '+url+' '+JSON.stringify(j));if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return j;
+}
+(async()=>{
+ await call('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});
+ assert.equal((await call('GET','/api/connect/mobile')).enabled,true);
+ const owner=cookie,{event}=await call('POST','/api/events',{name:'Android test',multi:true,fns:['Ceremony','Reception']},201),other=(await call('POST','/api/events',{name:'Other event'},201)).event;
+ const url='/api/events/'+event.id,otherUrl='/api/events/'+other.id;
+ const pair=await call('POST','/api/connect/mobile/pair',{eventId:event.id,function:'Ceremony'},201);
+ const issue=await call('POST','/api/connect/mobile/redeem',{pairing:pair.pairing});
+ assert.match(issue.token,/^vlm_[a-f0-9]{48}$/);assert.equal(issue.event,event.id);assert.equal(issue.function,'Ceremony');
+ await call('POST','/api/connect/mobile/redeem',{pairing:pair.pairing},404);
+ await call('GET','/api/events',undefined,403,issue.token);
+ await call('GET','/api/events/'+event.id+'/photos',undefined,401,issue.token);
+ const jpeg=await require('sharp')({create:{width:64,height:64,channels:3,background:'#bb5522'}}).jpeg().toBuffer(),hash=crypto.createHash('sha256').update(jpeg).digest('hex');
+ await call('POST',otherUrl+'/photos',jpeg,403,issue.token);
+ await call('POST','/api/ingest/heartbeat',{eventId:other.id,foldersOk:true,queued:1},403,issue.token);
+ await call('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:true,queued:1},200,issue.token);
+ const pre=await call('POST',url+'/photos/presign',{hash,size:jpeg.length,mime:'image/jpeg'},200,issue.token);assert.equal(pre.direct,false);
+ const stored=await call('POST',url+'/photos',jpeg,201,issue.token,{'x-function':'Reception','x-source':'wrong'});assert.equal(stored.photo.fn,'Ceremony');assert.equal(stored.photo.src,'Mobile Wi-Fi');
+ await call('POST',url+'/photos',jpeg,409,issue.token);
+ assert.deepEqual((await call('POST',url+'/has',{hashes:[hash]},200,issue.token)).have,[hash]);
+ assert.equal((await call('GET',url+'/photos')).photos.length,1);
+ const d=(await call('GET','/api/connect/devices')).devices.find(x=>x.method==='mobile-wireless');assert.equal(d.photos,1);
+ const exp=await call('POST','/api/connect/mobile/pair',{eventId:event.id},201);now+=91000;await call('POST','/api/connect/mobile/redeem',{pairing:exp.pairing},404);
+ await call('POST','/api/auth/signup',{email:'other@fixture.test',password:'other-password-123',name:'Other'},201);
+ assert.deepEqual(await call('GET','/api/connect/mobile'),{enabled:false,events:[]});
+ await call('POST','/api/connect/mobile/pair',{eventId:event.id},503);cookie=owner;
+ await call('DELETE','/api/auth/tokens/'+d.id);
+ await call('POST',url+'/photos',jpeg,401,issue.token);
+ const next=await call('POST','/api/connect/mobile/pair',{eventId:event.id},201),n=await call('POST','/api/connect/mobile/redeem',{pairing:next.pairing});
+ await call('POST',url+'/end',{});await call('POST',url+'/photos',jpeg,410,n.token);
+ console.log('PASS mobile pairing, one-time/expired code, event/function scope, hosted test-account restriction, tenant isolation, actual JPEG upload/dedup, device monitoring, revocation and ended event. Local fixture only.');
+ process.exit(0);
+})().catch(e=>{console.error(e.message);process.exit(1);});

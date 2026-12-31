@@ -688,12 +688,42 @@ function makeQrSvg(text, options = {}) {
 }
 
 const uploaderUsage=new Map(), uploaderFlight=singleFlight(512);
+const sftpAuth=require('./sftp-auth'),sftpSettings=sftpAuth.settings(process.env);
+const mobileWirelessEnabled=process.env.PC_MOBILE_WIRELESS_ENABLED==='1';
+// Hosted pilot is opt-in for exactly one account, never a global rollout.
+// Local isolated fixtures may omit the email. Hosted mobile delivery must
+// use direct Tigris storage rather than proxying photographs through Vercel.
+const mobileWirelessTestEmail=String(process.env.PC_MOBILE_WIRELESS_TEST_EMAIL||'').trim().toLowerCase();
+function mobileWirelessFor(uid){
+ if(!mobileWirelessEnabled)return false;
+ const u=getUser(uid);if(!u||u.ownerSuspended)return false;
+ if(mobileWirelessTestEmail&&String(u.email||'').toLowerCase()!==mobileWirelessTestEmail)return false;
+ if(!IS_VERCEL)return true;
+ if(!mobileWirelessTestEmail||PG_PHOTOS||!s3Store||!getPlanEnt(uid).features.r2FullRes)return false;
+ try{const url=new URL(s3Store.endpointOrigin);return url.protocol==='https:'&&(!url.port||url.port==='443')&&(url.hostname==='storage.tigris.dev'||url.hostname.endsWith('.storage.tigris.dev'));}catch{return false;}
+}
+const activeCameraToken=(t,at)=>t.kind==='mobile'?Number.isSafeInteger(t.expires)&&t.expires>at:sftpAuth.active(t,at);
+const activeUploadTokens=uid=>(db.tokens||[]).filter(t=>(t.uid||'')===(uid||'')&&activeCameraToken(t,now()));
+function pruneExpiredSftpTokens(){db.tokens=(db.tokens||[]).filter(t=>activeCameraToken(t,now()));}
+function sftpTokenOf(req){
+ const m=/^Bearer (vls_[a-f0-9]{48})$/.exec(req.headers.authorization||'');if(!m||!sftpAuth.gatewayAllowed(req,sftpSettings))return null;
+ const t=(db.tokens||[]).find(x=>x.kind==='sftp'&&x.h===sha(m[1]));if(!t||!sftpAuth.active(t,now())||!sftpSettings.certified.has(t.model))return null;
+ const u=getUser(t.uid),e=getEv(t.eventId);if(!u||u.ownerSuspended||!e||e.ownerId!==t.uid||e.revoked||cameraEventClosed(e)||t.fn&&fnOf(e,t.fn)!==t.fn||!activeUploadTokens(t.uid).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens).some(x=>x.id===t.id))return null;
+ return t;
+}
+function mobileTokenOf(req){
+ if(!mobileWirelessEnabled)return null;const m=/^Bearer (vlm_[a-f0-9]{48})$/.exec(req.headers.authorization||'');if(!m)return null;
+ const t=(db.tokens||[]).find(x=>x.kind==='mobile'&&x.h===sha(m[1]));if(!t||!activeCameraToken(t,now())||!mobileWirelessFor(t.uid)||!activeUploadTokens(t.uid).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens).some(x=>x.id===t.id))return null;return t;
+}
 const bearerOf = async req => {
+  if(/^Bearer vlm_/.test(req.headers.authorization||'')){const t=mobileTokenOf(req);return t?{scope:'upload',uid:t.uid,tid:t.id,eventId:t.eventId,fn:t.fn,mobile:true}:null;}
+  if(/^Bearer vls_/.test(req.headers.authorization||'')){const t=sftpTokenOf(req);return t?{scope:'upload',uid:t.uid,tid:t.id,eventId:t.eventId,fn:t.fn,sftp:true}:null;}
   const m = /^Bearer ((?:bfu_|vlu_)[\w-]{20,80})$/.exec(req.headers.authorization || '');
   if (!m) return null;
   const h = sha(m[1]), t = (db.tokens || []).find(x => x.h === h);
   if (!t || db.users.find(u=>u.id===t.uid)?.ownerSuspended) return null;
-  const allowed=(db.tokens||[]).filter(x=>(x.uid||'')===(t.uid||'')).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens);
+  if(t.kind==='sftp'||t.kind==='mobile')return null;
+  const allowed=activeUploadTokens(t.uid).slice(0,getPlanEnt(t.uid).features.maxUploaderTokens);
   if(!allowed.some(x=>x.id===t.id))return null;
   if(kvStore){
     if(now()-Math.max(t.used||0,uploaderUsage.get(t.id)||0)>60e3){
@@ -1139,6 +1169,7 @@ route('GET', '/api/health', {}, c => {
     s3: !!s3Store && !PG_PHOTOS,
     photoStorage: PG_PHOTOS ? (kvStore ? 'postgres' : 'unavailable') : ent.features.r2FullRes && s3Store ? 'shared' : IS_VERCEL ? 'unavailable' : 'local',
     photoDeliveryVersion: 2,
+    mobileMtp: !IS_VERCEL ? process.env.PC_MTP_ENABLED!=='0' : process.env.PC_MTP_ENABLED==='1',
     analytics: true,
     plan: ent.plan,
     features: ent.features,
@@ -1610,14 +1641,18 @@ function activeStaffGrant(e,actor,role){
 }
 function assertUploadSession(c){
  if(c.s.scope==='all'){const current=adminOf(c.req);if(!current||current.uid!==c.s.uid)throw new HE(401,'Studio session changed; sign in again');return;}
+ if(c.s.mobile){const t=mobileTokenOf(c.req);if(!t||t.id!==c.s.tid||t.eventId!==c.s.eventId)throw new HE(401,'Mobile credential expired or revoked');return;}
+ if(c.s.sftp){const t=sftpTokenOf(c.req);if(!t||t.id!==c.s.tid||t.eventId!==c.s.eventId)throw new HE(401,'SFTP credential expired or revoked');return;}
  const m=/^Bearer ((?:bfu_|vlu_)[\w-]{20,80})$/.exec(c.req.headers.authorization||''),u=getUser(c.s.uid);
- const allowed=(db.tokens||[]).filter(t=>t.uid===c.s.uid).slice(0,getPlanEnt(c.s.uid).features.maxUploaderTokens);
+ const allowed=activeUploadTokens(c.s.uid).slice(0,getPlanEnt(c.s.uid).features.maxUploaderTokens);
  if(!m||!u||u.ownerSuspended||!allowed.some(t=>t.id===c.s.tid&&t.h===sha(m[1])))throw new HE(401,'Uploader token is no longer authorized');
 }
 function cameraEventClosed(e){return !e||e.status==='Ended'||retention.expired(e,now());}
 function assertCameraEventOpen(e){if(cameraEventClosed(e))throw new HE(410,'Camera event ended or expired',{code:'CAMERA_EVENT_CLOSED'});}
 function authorizeEventUpload(c,e){
  if(!e)throw new HE(404,'no such event',c.s.scope==='upload'?{code:'CAMERA_EVENT_UNAVAILABLE'}:undefined);
+ if(c.s.mobile){assertUploadSession(c);if(e.id!==c.s.eventId||e.ownerId!==c.s.uid)throw new HE(403,'Mobile credential belongs to another event');if(e.revoked||c.s.fn&&fnOf(e,c.s.fn)!==c.s.fn)throw new HE(410,'Event or function unavailable',{code:'CAMERA_EVENT_CLOSED'});}
+ if(c.s.sftp){assertUploadSession(c);if(e.id!==c.s.eventId)throw new HE(403,'SFTP credential belongs to another event');}
  if(e.ownerId===c.s.uid){if(c.s.scope==='upload')assertCameraEventOpen(e);return e.ownerId;}
  if(c.s.scope!=='all'||!activeStaffGrant(e,c.s.uid,'uploader')||c.req.headers['x-connect-session'])throw new HE(403,'you do not have upload access to this event');
  return e.ownerId;
@@ -1669,6 +1704,7 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
   const hash = clean(b.hash, 128);
   const size = Number(b.size) || 0;
   const mime = String(b.mime || '');
+  if((c.s.sftp||c.s.mobile)&&mime!=='image/jpeg')throw new HE(415,'SFTP accepts JPEG only');
   if (size <= 0 || size > ent.features.maxUploadBytes) throw new HE(413, `file too large (max ${Math.round(ent.features.maxUploadBytes / 1e6)} MB on ${ent.spec.name})`);
   if (mime && !/^image\/(jpeg|png|webp)$/.test(mime)) throw new HE(415, 'JPEG, PNG or WebP only');
   if (hash) {
@@ -1692,7 +1728,7 @@ route('POST', '/api/events/:id/photos/presign', { auth: 'u', adminOnly: 1 }, asy
     records[photoId]={id:photoId,owner,eid:ev.id,namespace:s3Store.namespace,ticketExpiry:expiry,cleanupAfter:expiry+120000,completed:false};
     const staffGrantId=c.s.uid!==owner?activeStaffGrant(ev,c.s.uid,'uploader')?.id:null;
     const uploadUrl=s3Store.presignPut('upload_'+photoId,{expires:ttl,contentLength:quota.enabled(getUser(owner),tier.plan,at)?size:undefined});
-    const uploadTicket=signTok({scope:'photo_upload',stage:true,id:photoId,eid:ev.id,uid:c.s.uid||'',ownerId:owner,staffGrantId,hash,size,mime:mime||'image/jpeg',exp:expiry});
+    const uploadTicket=signTok({scope:'photo_upload',stage:true,id:photoId,eid:ev.id,uid:c.s.uid||'',ownerId:owner,staffGrantId,mobileTokenId:c.s.mobile?c.s.tid:null,hash,size,mime:mime||'image/jpeg',exp:expiry});
     return {uploadUrl,uploadTicket};
   },{durable:true});
   const {uploadUrl,uploadTicket}=prepared;
@@ -1705,12 +1741,13 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
   const hash = clean(b.hash, 128);
   const size = Number(b.size) || 0;
   const mt = /^image\/(jpeg|png|webp)$/.test(String(b.mime || '')) ? b.mime : 'image/jpeg';
+  if((c.s.sftp||c.s.mobile)&&mt!=='image/jpeg')throw new HE(415,'SFTP accepts JPEG only');
   if (!/^p_[a-f0-9]{16}$/.test(id)) throw new HE(400, 'invalid photoId');
   const initialEvent=getEv(c.p.id),uploadOwner=authorizeEventUpload(c,initialEvent);
   const entNow = getPlanEnt(uploadOwner);
   if (!hash || size <= 0 || size > entNow.features.maxUploadBytes) throw new HE(400, 'invalid metadata or size exceeds plan limit');
   const ticket=verifyTok(b.uploadTicket);
-  if(!ticket||ticket.scope!=='photo_upload'||ticket.stage!==true||ticket.mime!==mt||ticket.id!==id||ticket.eid!==c.p.id||ticket.uid!==(c.s.uid||'')||(ticket.ownerId||ticket.uid)!==uploadOwner||(c.s.uid!==uploadOwner&&ticket.staffGrantId!==activeStaffGrant(initialEvent,c.s.uid,'uploader')?.id)||ticket.hash!==hash||ticket.size!==size||ticket.exp<now())throw new HE(403,'Invalid or expired upload receipt. Start the upload again.');
+  if(!ticket||ticket.scope!=='photo_upload'||ticket.stage!==true||ticket.mime!==mt||ticket.id!==id||ticket.eid!==c.p.id||ticket.uid!==(c.s.uid||'')||(ticket.mobileTokenId||null)!==(c.s.mobile?c.s.tid:null)||(ticket.ownerId||ticket.uid)!==uploadOwner||(c.s.uid!==uploadOwner&&ticket.staffGrantId!==activeStaffGrant(initialEvent,c.s.uid,'uploader')?.id)||ticket.hash!==hash||ticket.size!==size||ticket.exp<now())throw new HE(403,'Invalid or expired upload receipt. Start the upload again.');
   if(!entNow.features.r2FullRes)throw planErr('Shared photo storage requires Pro or Studio.','pro',entNow.plan);
   if(!s3Store)throw new HE(503,'Shared photo storage is not configured');
   assertUploadOpen(initialEvent);
@@ -1746,11 +1783,11 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
     try{await s3Store.copyVerified(stage,id,obj.etag)}catch(e){throw new HE(503,'Verified upload changed or could not be finalized; retry shortly.');}
     if(retention.expired(e,now())){await s3Store.del(id);throw new HE(410,'Event photo retention has expired');}
     startRetention(e,ent);
-    const p = { id, eid: e.id, ownerId:e.ownerId, storage:'s3', name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(b.src || c.req.headers['x-source'], 24), fn: fnOf(e, b.fn), created: now() };
+    const p = { id, eid: e.id, ownerId:e.ownerId, storage:'s3', name: clean(b.name || 'photo', 120) || 'photo', hash, size, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: c.s.sftp?'SFTP':c.s.mobile?'Mobile Wi-Fi':clean(b.src || c.req.headers['x-source'], 24), fn: fnOf(e, (c.s.sftp||c.s.mobile)?c.s.fn:b.fn), created: now() };
     useQuota(owner,ent.plan,at,{photos:1,bytes:size},id);
     if(tracked)tracked.completed=true;
     db.photos.push(p);
-    recordCameraReceipt(c, p);
+    recordNewCameraPhoto(c,p);
     return { p, e };
   },{durable:true});
   await s3Store.del(stage).catch(()=>{});
@@ -1759,6 +1796,7 @@ route('POST', '/api/events/:id/photos/complete', { auth: 'u', adminOnly: 1 }, as
   send(c.res, 201, { photo: pp(out.p) });
 });
 route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => {
+  if(IS_VERCEL&&c.s.mobile)throw new HE(403,'Hosted mobile delivery requires signed direct cloud uploads');
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event');
   const uploadOwner=authorizeEventUpload(c,e);
@@ -1768,6 +1806,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   if(storage==='postgres' && !kvStore) throw new HE(503,'PostgreSQL photo storage is unavailable');
   if(IS_VERCEL && storage==='local') throw new HE(503,'Photo storage is not available on this hosted server. Use the laptop uploader or configure shared R2/S3 on a paid plan.');
   const buf = await body(c.req, ent0.effectiveMaxUploadBytes), mt = mimeOf(buf);
+  if((c.s.sftp||c.s.mobile)&&mt!=='image/jpeg')throw new HE(415,'SFTP accepts JPEG only');
   if (!mt) throw new HE(415, 'JPEG, PNG or WebP only');
   const hash = crypto.createHash('sha256').update(buf).digest('hex');
   assertUploadOpen(getEv(e.id));
@@ -1804,6 +1843,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
   try { nm = decodeURIComponent(c.req.headers['x-filename'] || 'photo'); } catch (er) { /* keep default */ }
   let fnHdr = '';
   try { fnHdr = decodeURIComponent(String(c.req.headers['x-function'] || '')); } catch (er) { /* ignore bad header */ }
+  if(c.s.sftp||c.s.mobile)fnHdr=c.s.fn;
   const id = 'p_' + rid(8);
   const out = storage==='postgres'&&kvStore&&catalogBatchEnabled ? await pgUploadLane(()=>{
     assertUploadSession(c);const evNow=getEv(c.p.id),owner=authorizeEventUpload(c,evNow);assertUploadOpen(evNow);const ent=getPlanEnt(owner);
@@ -1818,7 +1858,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
       if(retention.expired(evNow,now())){await removePhotoFiles({id,storage});return {ok:false,error:new HE(410,'Event photo retention has expired')};}
       startRetention(evNow,ent);
       const p={id,eid:evNow.id,ownerId:evNow.ownerId,storage,name:clean(nm,120)||'photo',hash,size:buf.length,mime:mt,priv:false,blocked:false,faces:null,t:false,w:false,src:clean(c.req.headers['x-source'],24),fn:fnOf(evNow,fnHdr),created:now()};
-      useQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});db.photos.push(p);recordCameraReceipt(c,p);return {ok:true,value:structuredClone({p,e:evNow})};
+      useQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});db.photos.push(p);recordNewCameraPhoto(c,p);return {ok:true,value:structuredClone({p,e:evNow})};
     };
   }) : await mutateDb(async () => {
     assertUploadSession(c);const evNow = getEv(c.p.id);
@@ -1841,7 +1881,7 @@ route('POST', '/api/events/:id/photos', { auth: 'u', adminOnly: 1 }, async c => 
     const p = { id, eid: evNow.id, ownerId:evNow.ownerId, storage, name: clean(nm, 120) || 'photo', hash, size: buf.length, mime: mt, priv: false, blocked: false, faces: null, t: false, w: false, src: clean(c.req.headers['x-source'], 24), fn: fnOf(evNow, fnHdr), created: now() };
     useQuota(owner,ent.plan,at,{photos:1,bytes:buf.length});
     db.photos.push(p);
-    recordCameraReceipt(c, p);
+    recordNewCameraPhoto(c,p);
     return { p, e: evNow };
   },{durable:true});
   if (out.dup) {
@@ -1897,10 +1937,11 @@ route('GET', '/api/events/:id/pending', { auth: 1, adminOnly: 1 }, c => {
 // Heartbeat indicates uploader process/network and configured folder availability,
  // never whether a physical USB or Wi-Fi camera is connected.
 route('POST','/api/ingest/heartbeat',{auth:'u',adminOnly:1},async c=>{
- if(c.s.scope!=='upload'||!c.s.tid)throw new HE(403,'Uploader token required');
+ if(c.s.scope!=='upload'||!c.s.tid||c.s.sftp)throw new HE(403,'Uploader token required');
  if(!await authLimit('camera-heartbeat:'+c.s.tid,8,60000))throw new HE(429,'Heartbeat limit reached');
  const b=await jbody(c.req,1000),e=getEv(String(b.eventId||''));
  if(!e||e.ownerId!==c.s.uid)throw new HE(404,'Event unavailable',{code:'CAMERA_EVENT_UNAVAILABLE'});
+ if(c.s.mobile)authorizeEventUpload(c,e);
  assertCameraEventOpen(e);
  if(typeof b.foldersOk!=='boolean'||!Number.isInteger(b.queued)||b.queued<0||b.queued>10000)throw new HE(400,'Invalid heartbeat');
  const h={at:now(),eventId:e.id,foldersOk:b.foldersOk,queued:b.queued};
@@ -1910,15 +1951,29 @@ route('POST','/api/ingest/heartbeat',{auth:'u',adminOnly:1},async c=>{
 });
 function heartbeatView(h){if(!h)return {state:'not-reported',at:null};return {...h,state:cameraEventClosed(getEv(h.eventId))?'event-closed':now()-h.at>150000?'unreachable':h.foldersOk?'online':'folder-unavailable'};}
 route('GET', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
-  const uid = c.s.uid || '', tokens=(db.tokens||[]).filter(t=>(t.uid||'')===uid);
+  const uid = c.s.uid || '', tokens=activeUploadTokens(uid);
   const usage=kvStore?await kvStore.getUploaderUsage(tokens.map(t=>t.id)):new Map();
   const beats=kvStore?await kvStore.getUploaderHeartbeats(tokens.map(t=>t.id)).catch(()=>new Map()):new Map();
   send(c.res,200,{tokens:tokens.map(t=>({id:t.id,label:t.label,created:t.created,used:Math.max(t.used||0,usage.get(t.id)||0),heartbeat:heartbeatView(beats.get(t.id)||t.heartbeat)}))});
+});
+// One row per credential (not a claim of physical camera connectivity).
+route('GET','/api/connect/devices',{auth:1,adminOnly:1},async c=>{
+ const uid=c.s.uid,ent=getPlanEnt(uid),tokens=activeUploadTokens(uid),allowed=new Set(tokens.slice(0,ent.features.maxUploaderTokens).map(t=>t.id));
+ const beats=kvStore?await kvStore.getUploaderHeartbeats(tokens.map(t=>t.id)):new Map();
+ const rows=tokens.map(t=>{
+  const h=heartbeatView(beats.get(t.id)||t.heartbeat),isSftp=t.kind==='sftp',eventId=isSftp?t.eventId:h.eventId||t.device?.eventId||null,e=eventId&&getEv(eventId),own=e&&e.ownerId===uid;
+  const state=!allowed.has(t.id)?'plan-blocked':eventId&&(!own||cameraEventClosed(e)||e.revoked)?'event-closed':isSftp? (t.lastPhotoAt?'transfer-received':'awaiting-transfer'):h.state;
+  return {id:t.id,label:t.label,kind:isSftp?'sftp':'uploader',brand:isSftp?'':t.device?.eventId===eventId?t.device.brand:'',model:isSftp?t.model||'':t.device?.eventId===eventId?t.device.model:'',method:isSftp?'sftp':t.device?.eventId===eventId?t.device.method:'',state,eventId:own?eventId:null,eventName:own?e.name:null,heartbeatAt:h.at||null,queued:isSftp?null:h.queued??null,lastPhotoAt:null,photos:0};
+ });
+ const byId=new Map(rows.map(x=>[x.id,x]));
+ for(const eid of new Set(rows.map(d=>d.eventId).filter(Boolean)))for(const p of eventPhotosFor(eid)){const d=byId.get(p.cameraTokenId);if(!d||!d.eventId||p.eid!==d.eventId)continue;d.photos++;d.lastPhotoAt=Math.max(d.lastPhotoAt||0,p.created||0)||null;}
+ send(c.res,200,{devices:rows,limit:ent.features.maxUploaderTokens,used:tokens.length,asOf:now()},{'Cache-Control':'no-store'});
 });
 route('POST', '/api/auth/tokens', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e3), tok = 'vlu_' + rid(20);
   const uid = c.s.uid || '';
   const t = await mutateDb(() => {
+    pruneExpiredSftpTokens();
     const ent = getPlanEnt(c.s && c.s.uid);
     db.tokens = db.tokens || [];
     if (db.tokens.filter(x => (x.uid || '') === uid).length >= ent.features.maxUploaderTokens) {
@@ -1946,6 +2001,7 @@ route('POST', '/api/events/:id/has', { auth: 'u', adminOnly: 1 }, async c => {
   const e = getEv(c.p.id);
   if (!e) throw new HE(404, 'no such event',c.s.scope==='upload'?{code:'CAMERA_EVENT_UNAVAILABLE'}:undefined);
   if ((e.ownerId || '') !== (c.s.uid || '')) throw new HE(403, 'you do not own this event');
+  if(c.s.sftp||c.s.mobile)authorizeEventUpload(c,e);
   if(c.s.scope==='upload')assertCameraEventOpen(e);else assertRetentionOpen(e);
   const b = await jbody(c.req, 2e5), requested=new Set(Array.isArray(b.hashes)?b.hashes:[]);
   const photos=eventPhotosFor(c.p.id).filter(p=>requested.has(p.hash));
@@ -2430,7 +2486,7 @@ route('GET', '/api/billing/status', {}, c => {
     usage: {
       activeEvents: myEvents.filter(x => x.status !== 'Ended' && !retention.expired(x,now())).length,
       totalEvents: myEvents.length,
-      tokens: (db.tokens || []).filter(x => (x.uid || '') === uid).length,
+      tokens: activeUploadTokens(uid).length,
       photos: db.photos.filter(p => myIds.has(p.eid)).length
     }
   });
@@ -2902,9 +2958,11 @@ const genPairCode = () => {
   for (let i = 0; i < 6; i++) s += A[b[i] % A.length];
   return 'BF-' + s.slice(0, 3) + '-' + s.slice(3);
 };
+function recordNewCameraPhoto(c,p){if(c.s.scope==='upload'&&c.s.tid)p.cameraTokenId=c.s.tid;recordCameraReceipt(c,p);}
 function recordCameraReceipt(c, p, sourceOverride) {
+  if(c.s.sftp){const token=(db.tokens||[]).find(t=>t.kind==='sftp'&&t.id===c.s.tid&&t.uid===c.s.uid&&t.eventId===p.eid);if(token){token.used=now();token.lastPhotoAt=now();}return;}
   const sess = db.connectSessions[String(c.req.headers['x-connect-session'] || '')];
-  if (!sess || sess.uid !== (c.s.uid || '') || sess.eventId !== p.eid || sess.created < now() - 7200e3) return;
+  if (!sess || sess.uid !== (c.s.uid || '') || sess.eventId !== p.eid || (sess.uploaderTokenId&&sess.uploaderTokenId!==c.s.tid) || c.s.scope!=='upload' || sess.created < now() - 7200e3) return;
   if(sess.method==='sony-both'){
     const source=String(sourceOverride||p.src||'').toLowerCase();
     const kind=source==='sony-ftp'?'ftp':source==='sony-usb'?'folder':null;
@@ -2925,6 +2983,8 @@ function pruneConnectSessions() {
 }
 route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   const b = await jbody(c.req, 1e4);
+  if((b.method==='canon-wifi'&&(b.brand!=='canon'||!['r5','r6m2','m50m2'].includes(b.model)))||(b.method==='nikon-wifi'&&(b.brand!=='nikon'||!['z8','z9'].includes(b.model))))throw new HE(400,'Wireless tethering is not listed for this camera model.');
+  if(b.method==='mobile-mtp'&&(!(IS_VERCEL?process.env.PC_MTP_ENABLED==='1':process.env.PC_MTP_ENABLED!=='0')||b.brand!=='mobile'||!b.eventId))throw new HE(400,'Mobile USB pilot is unavailable or no destination event was selected.');
   const id = 'cs_' + rid(6);
   const uid = c.s.uid || '';
   const eventId = clean(b.eventId, 32);
@@ -2954,13 +3014,80 @@ route('POST', '/api/connect/sessions', { auth: 1, adminOnly: 1 }, async c => {
   send(c.res, 201, sess);
 });
 // Short-lived, single-use desktop pairing. No uploader credential enters the browser clipboard.
-const desktopFolderMethods=new Set(['sony-desktop','sony-desktop-wifi','canon-itu2','nikon-desktop','fuji-desktop','panasonic-desktop','card']);
+const desktopFolderMethods=new Set(['sony-desktop','sony-desktop-wifi','canon-itu2','canon-wifi','nikon-desktop','nikon-wifi','fuji-desktop','panasonic-desktop','card','mobile-mtp']);
+// Direct SFTP credentials share the existing camera-token allowance. Disabled
+// until a hosted gateway and at least one hardware-certified model are configured.
+route('GET','/api/connect/sftp',{auth:1,adminOnly:1},c=>{
+ const models=sftpAuth.models.map(m=>({...m,certified:sftpSettings.certified.has(m.id)&&sftpSettings.enabled}));
+ const credentials=(db.tokens||[]).filter(t=>t.uid===c.s.uid&&t.kind==='sftp'&&sftpAuth.active(t,now())).map(t=>({id:t.id,username:t.username,model:t.model,eventId:t.eventId,expires:t.expires,lastPhotoAt:t.lastPhotoAt||null}));
+ const events=db.events.filter(e=>e.ownerId===c.s.uid&&!e.revoked&&!cameraEventClosed(e)).map(e=>({id:e.id,name:e.name}));
+ send(c.res,200,{enabled:sftpSettings.enabled,models,credentials,events},{'Cache-Control':'no-store'});
+});
+route('POST','/api/connect/sftp',{auth:1,adminOnly:1},async c=>{
+ if(!sftpSettings.enabled)throw new HE(503,'Direct cloud SFTP is not available yet');
+ if(!await authLimit('sftp-issue:'+c.s.uid,10,60000))throw new HE(429,'Too many camera setup requests');
+ const b=await jbody(c.req,2000),model=String(b.model||''),eid=String(b.eventId||'');
+ if(!sftpSettings.certified.has(model))throw new HE(400,'This camera has not been certified for direct cloud transfer');
+ const password='vls_'+rid(24),username='pc_'+rid(10);
+ const result=await mutateDb(()=>{
+  pruneExpiredSftpTokens();const e=getEv(eid);if(!e||e.ownerId!==c.s.uid||e.revoked||cameraEventClosed(e))throw new HE(404,'Choose an open event');
+  const tier=getPlanEnt(c.s.uid);if(activeUploadTokens(c.s.uid).length>=tier.features.maxUploaderTokens)throw new HE(409,'Camera token limit reached. Revoke an unused camera credential first.');
+  const expires=Math.min(now()+24*3600000,e.retention?.expiresAt||Infinity),id=uniqueId(db.tokens,'t_',4);
+  if(!Number.isSafeInteger(expires)||expires<=now())throw new HE(410,'Event expired');
+  db.tokens.push({id,kind:'sftp',username,model,eventId:e.id,fn:'',label:'Direct SFTP '+model,h:sha(password),uid:c.s.uid,created:now(),used:0,expires});return {id,username,expires};
+ },{durable:true});
+ send(c.res,201,{...result,password,host:sftpSettings.host,port:sftpSettings.port,fingerprint:sftpSettings.fingerprint,folder:'/'},{'Cache-Control':'no-store'});
+});
+route('POST','/api/connect/sftp/auth',{auth:'u',adminOnly:1},async c=>{
+ if(!c.s.sftp)throw new HE(403,'SFTP gateway credential required');
+ const t=sftpTokenOf(c.req),b=await jbody(c.req,1000);if(!t||!sftpAuth.equal(t.username,b.username))throw new HE(401,'Invalid camera credentials');
+ const ent=getPlanEnt(t.uid);send(c.res,200,{event:t.eventId,fn:t.fn,expires:t.expires,maxBytes:Math.min(25000000,ent.effectiveMaxUploadBytes||ent.features.maxUploadBytes),credentialId:t.id},{'Cache-Control':'no-store'});
+});
+
+/* Android wireless pilot: separate credentials; never grants dashboard access. */
+route('GET','/api/connect/mobile',{auth:1,adminOnly:1},c=>{
+ const enabled=mobileWirelessFor(c.s.uid),events=enabled?db.events.filter(e=>e.ownerId===c.s.uid&&!e.revoked&&!cameraEventClosed(e)).map(e=>({id:e.id,name:e.name})):[];
+ send(c.res,200,{enabled,events},{'Cache-Control':'no-store'});
+});
+route('POST','/api/connect/mobile/pair',{auth:1,adminOnly:1},async c=>{
+ if(!mobileWirelessFor(c.s.uid))throw new HE(503,'Mobile wireless pilot disabled or unavailable for this account');
+ if(!await authLimit('mobile-pair:'+c.s.uid,10,60000))throw new HE(429,'Too many pairing requests');
+ const b=await jbody(c.req,1000),code=rid(32),id='cs_'+rid(12);
+ const result=await mutateDb(()=>{
+  pruneConnectSessions();pruneExpiredSftpTokens();
+  const e=getEv(String(b.eventId||''));if(!e||e.ownerId!==c.s.uid||e.revoked||cameraEventClosed(e))throw new HE(404,'Choose an open event');
+  assertUploadOpen(e);
+  const fn=String(b.function||'');if(fn&&fnOf(e,fn)!==fn)throw new HE(400,'Choose a valid event function');
+  if(activeUploadTokens(c.s.uid).length>=getPlanEnt(c.s.uid).features.maxUploaderTokens)throw new HE(409,'Camera token limit reached');
+  if(Object.values(db.connectSessions).filter(x=>x.uid===c.s.uid).length>=320)throw new HE(429,'Too many active setup sessions');
+  const created=now(),expires=created+90000;
+  db.connectSessions[id]={id,uid:c.s.uid,eventId:e.id,method:'mobile-wireless',created,mobilePairing:{hash:sha(code),expires,fn,sv:c.s.sv||null,sid:c.s.sid||null}};
+  return {pairing:id+':'+code,expires};
+ },{durable:true});send(c.res,201,result,{'Cache-Control':'no-store'});
+});
+route('POST','/api/connect/mobile/redeem',{adminOnly:1},async c=>{
+ if(!mobileWirelessEnabled)throw new HE(503,'Mobile wireless pilot disabled');
+ if(!await authLimit('mobile-redeem:'+ip(c.req),30,60000))throw new HE(429,'Too many pairing attempts');
+ const b=await jbody(c.req,1000),parsed=/^(cs_[a-f0-9]{24}):([a-f0-9]{64})$/.exec(String(b.pairing||''));
+ if(!parsed)throw new HE(400,'Invalid pairing');
+ const result=await mutateDb(()=>{
+  const session=db.connectSessions?.[parsed[1]],pair=session?.mobilePairing,e=session&&getEv(session.eventId),u=session&&getUser(session.uid);
+  if(!session||session.method!=='mobile-wireless'||!pair||pair.expires<=now()||pair.hash!==sha(parsed[2])||!u||!mobileWirelessFor(session.uid)||(pair.sv&&(u.sv||1)!==pair.sv)||(pair.sid&&u.revokedSessions?.[pair.sid])||!e||e.ownerId!==session.uid||e.revoked||cameraEventClosed(e)||pair.fn&&fnOf(e,pair.fn)!==pair.fn)throw new HE(404,'Pairing expired, used or unavailable');
+  assertUploadOpen(e);pruneExpiredSftpTokens();const ent=getPlanEnt(session.uid);
+  if(activeUploadTokens(session.uid).length>=ent.features.maxUploaderTokens)throw new HE(409,'Camera token limit reached');
+  const token='vlm_'+rid(24),expires=Math.min(now()+24*3600000,e.retention?.expiresAt||Infinity);
+  db.tokens.push({id:uniqueId(db.tokens,'t_',4),kind:'mobile',label:'PicCatchy Android Connect',h:sha(token),uid:session.uid,created:now(),used:0,expires,eventId:e.id,fn:pair.fn,device:{brand:'mobile',model:'Android',method:'mobile-wireless',eventId:e.id}});
+  delete session.mobilePairing;
+  return {token,event:e.id,eventName:e.name,function:pair.fn,expires,maxBytes:Math.min(25000000,ent.features.maxUploadBytes)};
+ },{durable:true});send(c.res,200,result,{'Cache-Control':'no-store'});
+});
 route('POST','/api/connect/sessions/:id/pairing',{auth:1,adminOnly:1},async c=>{
   if(!await authLimit('desktop-pair:'+c.s.uid,20,60000))throw new HE(429,'Too many pairing requests; try again shortly');
   const b=await jbody(c.req,1000),code=rid(32),issued=now();
   const result=await mutateDb(()=>{
     const session=db.connectSessions?.[c.p.id],e=session&&getEv(session.eventId);
     if(!session||session.uid!==c.s.uid||session.created<now()-7200e3||!e||e.ownerId!==c.s.uid)throw new HE(404,'Camera setup expired or event unavailable');
+    if(session.method==='mobile-mtp'&&!(IS_VERCEL?process.env.PC_MTP_ENABLED==='1':process.env.PC_MTP_ENABLED!=='0'))throw new HE(403,'Mobile USB pilot is unavailable');
     if(!desktopFolderMethods.has(session.method))throw new HE(400,'Use the FTP command for this transfer method');
     assertUploadOpen(e);if(e.revoked||e.status==='Ended')throw new HE(409,'Choose an open event');
     const fn=String(b.function||'');if(fn&&fnOf(e,fn)!==fn)throw new HE(400,'Choose a valid event function');
@@ -2975,11 +3102,12 @@ route('POST','/api/connect/sessions/:id/redeem',{adminOnly:1},async c=>{
   if(!/^[a-f0-9]{64}$/.test(code)||candidate.length>100)throw new HE(400,'Invalid pairing');
   const result=await mutateDb(()=>{
     const session=db.connectSessions?.[c.p.id],pair=session?.desktopPairing,e=session&&getEv(session.eventId),u=session&&getUser(session.uid);
-    if(!pair||pair.expires<=now()||session.created<now()-7200e3||pair.hash!==sha(code)||!u||u.ownerSuspended||(pair.sv&&(u.sv||1)!==pair.sv)||(pair.sid&&u.revokedSessions?.[pair.sid])||!e||e.ownerId!==session.uid||!desktopFolderMethods.has(session.method))throw new HE(404,'Pairing expired, already used, or unavailable. Copy a new pairing.');
+    if(!pair||pair.expires<=now()||session.created<now()-7200e3||pair.hash!==sha(code)||!u||u.ownerSuspended||(pair.sv&&(u.sv||1)!==pair.sv)||(pair.sid&&u.revokedSessions?.[pair.sid])||!e||e.ownerId!==session.uid||!desktopFolderMethods.has(session.method)||(session.method==='mobile-mtp'&&!(IS_VERCEL?process.env.PC_MTP_ENABLED==='1':process.env.PC_MTP_ENABLED!=='0')))throw new HE(404,'Pairing expired, already used, or unavailable. Copy a new pairing.');
     assertUploadOpen(e);if(e.revoked||e.status==='Ended'||(pair.fn&&fnOf(e,pair.fn)!==pair.fn))throw new HE(409,'The event or function changed. Create a new pairing.');
-    const ent=getPlanEnt(session.uid),allowed=(db.tokens||[]).filter(t=>t.uid===session.uid),existing=candidate&&allowed.slice(0,ent.features.maxUploaderTokens).find(t=>t.h===sha(candidate));
-    let token=candidate;
-    if(!existing){if(allowed.length>=ent.features.maxUploaderTokens)throw new HE(409,'Camera token limit reached. Use your existing token in Connect or revoke an unused token in Settings, then copy a new pairing.');token='vlu_'+rid(20);db.tokens.push({id:uniqueId(db.tokens,'t_',4),label:'PicCatchy Connect',h:sha(token),created:now(),used:0,uid:session.uid,email:u.email||''});}
+    pruneExpiredSftpTokens();const ent=getPlanEnt(session.uid),allowed=activeUploadTokens(session.uid),existing=candidate&&allowed.slice(0,ent.features.maxUploaderTokens).find(t=>t.kind!=='sftp'&&t.kind!=='mobile'&&t.h===sha(candidate));
+    let token=candidate,deviceToken=existing;
+    if(!existing){if(allowed.length>=ent.features.maxUploaderTokens)throw new HE(409,'Camera token limit reached. Use your existing token in Connect or revoke an unused token in Settings, then copy a new pairing.');token='vlu_'+rid(20);deviceToken={id:uniqueId(db.tokens,'t_',4),label:'PicCatchy Connect',h:sha(token),created:now(),used:0,uid:session.uid,email:u.email||''};db.tokens.push(deviceToken);}
+    deviceToken.device={brand:session.brand,model:session.model,method:session.method,eventId:e.id};session.uploaderTokenId=deviceToken.id;
     delete session.desktopPairing;
     return {token,studio:session.uid,event:e.id,eventName:e.name,function:pair.fn,session:session.id,brand:session.brand,model:session.model,method:session.method};
   },{durable:true});
@@ -2989,7 +3117,7 @@ route('POST','/api/connect/sessions/:id/redeem',{adminOnly:1},async c=>{
 route('POST', '/api/connect/sessions/:id/checkin', { auth: 'u', adminOnly: 1 }, async c => {
   if(c.s.scope!=='upload')throw new HE(403,'camera uploader token required');
   const b=await jbody(c.req,1000);
-  await mutateDb(()=>{const s=db.connectSessions?.[c.p.id];if(!s||s.uid!==c.s.uid||s.eventId!==b.eventId||s.created<now()-7200e3)throw new HE(404,'camera session expired or wrong event');s.uploaderAt=now();});
+  await mutateDb(()=>{const s=db.connectSessions?.[c.p.id];if(!s||s.uid!==c.s.uid||s.eventId!==b.eventId||(s.uploaderTokenId&&s.uploaderTokenId!==c.s.tid)||s.created<now()-7200e3)throw new HE(404,'camera session expired or wrong event');s.uploaderAt=now();});
   send(c.res,200,{ok:true});
 });
 function cameraDiagnostics(s){
@@ -3193,16 +3321,22 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
     allIds=available;
   }
   const ids = wantFn ? allIds.filter(id => (best.get(id).photo.fn || '') === wantFn) : allIds;
+  // Compare against the previous event-scoped capability, not just the first
+  // loaded page. A missing/expired capability must not produce false alerts.
+  let previous=null;
+  if(typeof b.previousK==='string'&&b.previousK){try{previous=await checkTicket(e0,b.previousK);}catch(err){if(!(err instanceof HE)||err.c!==403)throw err;}}
+  const newMatches=previous?ids.reduce((n,id)=>n+Number(!previous.ids.has(id)),0):null;
   const fnCounts = Object.create(null);
   for (const fn of fns) fnCounts[fn] = 0;
   for (const id of allIds) { const p = best.get(id).photo; if (p.fn && fnCounts[p.fn] !== undefined) fnCounts[p.fn]++; }
   const e = await recordGuestCounts(c, { searches: 1, matches: ids.length ? 1 : 0 });
   broadcastFlow({ type: 'scan', eid: e.id, message: 'Guest scanned QR and searched face' });
   if (ids.length) broadcastFlow({ type: 'matched', eid: e.id, count: ids.length, message: `${ids.length} photo${ids.length === 1 ? '' : 's'} matched for guest` });
-  if (!ids.length) return send(c.res, 200, { photos: [], rev: matchedRev, fn: wantFn, total: allIds.length, matchedTotal:0,offset:0,nextOffset:null,fnCounts });
+  if (!ids.length) return send(c.res, 200, { photos: [], rev: matchedRev, fn: wantFn, total: allIds.length, matchedTotal:0,offset:0,nextOffset:null,fnCounts,newMatches,newIds:[] });
   const k = rid(16), exp = Math.min(now() + 8 * 3600e3,e.retention?.expiresAt||Infinity), ticket={t:e.token,ids:new Set(ids),exp};
   if (kvStore) await kvStore.putGuestTicket('tk_' + k, Buffer.from(JSON.stringify({ t: e.token, ids, exp }), 'utf8'));
   rememberTicket(k,ticket);
+  const page=matchPage(e,ticket,k,b.offset,b.pageSize);
   send(c.res, 200, {
     k,
     rev: matchedRev,
@@ -3210,7 +3344,9 @@ route('POST', '/api/e/:t/match', { guestOnly: 1 }, async c => {
     total: allIds.length,
     unavailable,
     fnCounts,
-    ...matchPage(e,ticket,k,b.offset,b.pageSize)
+    ...page,
+    newMatches,
+    newIds:previous?page.photos.filter(p=>!previous.ids.has(p.id)).map(p=>p.id):[]
   });
 });
 
@@ -3685,7 +3821,7 @@ function resolveStaticFile(pn) {
   }
   if (p === '/studio-app/piccatchy-sw.js') return APP_MODE==='guest'?null:'piccatchy-sw.js';
   if (p === '/admin/download' || p === '/studio-app/install' || p === '/piccatchy-download.html') return APP_MODE==='guest'?null:'piccatchy-download.html';
-  if (p === '/piccatchy-download.js') return APP_MODE==='guest'?null:'piccatchy-download.js';
+  if (p === '/piccatchy-download.js' || p === '/piccatchy-webusb.js') return APP_MODE==='guest'?null:p.slice(1);
   if (p === '/camera-compatibility' || p === '/camera-compatibility.html') return 'camera-compatibility.html';
   if (p === '/pricing' || p === '/pricing.html') return 'pricing.html';
   if (p === '/privacy' || p === '/privacy.html') return 'privacy.html';
@@ -3848,6 +3984,9 @@ async function handle(req, res, overrideUrl) {
     if (APP_MODE === 'admin' && r.o.guestOnly) return send(res, 404, { error: 'not found' });
     let s = adminOf(req);
     if (!s && r.o.auth === 'u') s = await bearerOf(req);
+    if(s?.sftp&&(!sftpAuth.canUsePath(s,req.method,pn)||req.headers['x-connect-session']))return send(res,403,{error:'SFTP credential is restricted to its event uploads'});
+    if(s?.sftp)req.headers['x-source']='SFTP';
+    if(s?.mobile){const base='/api/events/'+s.eventId;const permitted=req.method==='POST'&&(pn==='/api/ingest/heartbeat'||['/has','/photos','/photos/presign','/photos/complete'].some(x=>pn===base+x))||req.method==='GET'&&pn===base+'/upload-quota';if(!permitted||req.headers['x-connect-session'])return send(res,403,{error:'Mobile credential restricted to its event uploads'});req.headers['x-source']='Mobile Wi-Fi';}
     if (r.o.auth && !s) return send(res, 401, { error: 'login required' });
     // Reject stale dashboard tabs before reading or mutating the newly signed-in studio.
     const expectedStudio=req.headers['x-blueflame-studio'] || ((/^(?:\/api\/events\/[^/]+\/stream|\/api\/(?:admin\/)?qr\/permanent\.svg)$/.test(pn)?u.searchParams.get('studio'):null));

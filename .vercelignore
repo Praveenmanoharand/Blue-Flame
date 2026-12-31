@@ -4,6 +4,7 @@
 data/
 ftp-inbox/
 camera-uploader-package/
+sftp-gateway/
 public/blueflame-admin-*.html
 public/vowlens-*.html
 start-guest-tunnel.ps1
@@ -22,3 +23,5 @@ public/guest-cookies-back.html
 # Keep the original standalone sample design out of deployed site bundles.
 design-source/
 public/super-dashboard.html
+
+android-connect/

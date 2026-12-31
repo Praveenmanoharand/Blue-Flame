@@ -18,7 +18,9 @@
     "ftp": "node ftp-bridge.js",
     "assets": "node scripts/get-assets.js",
     "test:camera:offline": "node test/camera-offline.test.js",
-    "test:camera:all": "node test/camera-offline.test.js && node test/camera-ftp.test.js && node test/camera-pipeline.test.js && npm run test:ftp-security && npm run test:camera:quota",
+    "test:camera:all": "node test/webusb-camera.test.js && npm run test:camera:monitor && node test/camera-offline.test.js && node test/camera-ftp.test.js && node test/camera-pipeline.test.js && npm run test:ftp-security && npm run test:camera:quota",
+    "test:camera:webusb": "node test/webusb-camera.test.js",
+    "test:camera:sftp": "npm --prefix sftp-gateway test && node test/sftp-ui.test.js",
     "test:camera:wire": "node test/camera-wire.test.js",
     "test:offline": "npm run test:camera:all && node test/api.test.js --offline && node test/postgres-recovery.test.js && node test/postgres-photos.test.js && node test/storage.test.js --offline && node test/storage-plan.test.js && node test/vercel.test.js --offline && node test/billing.test.js --offline && node test/billing-ui.test.js && node test/catalog-load.test.js && node test/site-audit.test.js && node test/camera-wizard-ui.test.js && npm run test:retention && npm run test:settings && npm run test:social && npm run test:security && npm run test:mobile && npm run test:owner && npm run test:index-worker && npm run test:catalog-backup && npm run test:team-privacy-camera && npm run test:guest-accessibility && npm run test:guest-flow && node test/scalability-queue.test.js && npm run test:contact && npm run test:delivery-features && npm run test:growth && npm run test:pwa && npm run test:desktop-connect && npm run test:quota",
     "storage:check": "node --env-file=.env scripts/check-storage.js",
@@ -44,13 +46,17 @@
     "test:delivery-features": "node test/delivery-features.test.js && node test/camera-reconnect.test.js",
     "test:growth": "node test/growth.test.js && node test/growth-ui.test.js",
     "test:pwa": "node test/pwa.test.js && node test/download-page.test.js",
-    "test:desktop-connect": "node test/desktop-smart-pairing.test.js && node test/desktop-connect.test.js && node test/desktop-connect-guards.test.js && node test/desktop-connect-native.test.js",
+    "test:desktop-connect": "node test/mobile-mtp-runner.test.js && node test/desktop-smart-pairing.test.js && node test/desktop-connect.test.js && node test/desktop-connect-guards.test.js && node test/desktop-connect-native.test.js",
     "test:quota": "node test/quota.test.js",
     "test:camera:quota": "node test/camera-quota.test.js",
     "test:guest-flow": "node test/guest-contact.test.js",
     "check:release": "node --env-file=.env scripts/check-release-v3.js",
     "check:tigris-app": "node --env-file=.env scripts/check-tigris-app-v3.js --check",
-    "check:hosted-readonly": "node --env-file=.env scripts/check-hosted-readonly-v3.js --check"
+    "check:hosted-readonly": "node --env-file=.env scripts/check-hosted-readonly-v3.js --check",
+    "test:camera:monitor": "node test/camera-device-monitor.test.js",
+    "camera:simulate": "node scripts/virtual-camera.js",
+    "test:camera:virtual": "node test/virtual-camera.test.js",
+    "test:camera:generator": "node test/virtual-camera-generator.test.js"
   },
   "engines": {
     "node": ">=20.9.0"

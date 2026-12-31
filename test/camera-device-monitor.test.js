@@ -1,0 +1,44 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path'),vm=require('node:vm');
+const keep=/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|USERPROFILE|HOME|APPDATA|LOCALAPPDATA)$/i;
+for(const key of Object.keys(process.env))if(!keep.test(key))delete process.env[key];
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pc-device-monitor-'));
+Object.assign(process.env,{DATA_DIR:dir,PHOTO_STORAGE:'local',ADMIN_EMAIL:'monitor@test.invalid',ADMIN_PASSWORD:'monitor-test-password-123'});
+fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify({billing:{plan:'studio',status:'active',cycle:'monthly',currentEnd:Date.now()+86400000}}));
+let now=Date.now();Date.now=()=>now;
+const transport=require('./offline-transport').createTransport(require('../server').handle);let cookie='';
+async function call(method,url,b,code=200,token,sid){
+ const r=await transport('http://test.invalid'+url,{method,headers:{cookie:token?'':cookie,'x-requested-with':'blueflame','content-type':Buffer.isBuffer(b)?'application/octet-stream':'application/json','x-filename':'test.jpg',...(token?{authorization:'Bearer '+token}:{}),...(sid?{'x-connect-session':sid}:{})},body:b===undefined?undefined:Buffer.isBuffer(b)?b:JSON.stringify(b)});
+ assert.equal(r.status,code,method+' '+url);
+ if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return r.json();
+}
+const jpeg=s=>Buffer.concat([Buffer.from([255,216,255,224]),Buffer.from('synthetic monitor '+s),Buffer.from([255,217])]);
+(async()=>{
+ await call('POST','/api/auth/login',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD});
+ const owner=cookie,{event}=await call('POST','/api/events',{name:'Monitor event'},201),url='/api/events/'+event.id;
+ const connect=async(brand,model,method)=>{const s=await call('POST','/api/connect/sessions',{brand,model,method,eventId:event.id},201),u='/api/connect/sessions/'+s.id,p=await call('POST',u+'/pairing',{},201),r=await call('POST',u+'/redeem',{code:p.code},200);return {s,u,token:r.token}};
+ const a=await connect('canon','r5','canon-wifi'),b=await connect('nikon','z8','nikon-wifi');
+ assert.notEqual(a.token,b.token);
+ await call('POST',a.u+'/checkin',{eventId:event.id},404,b.token);
+ await call('POST',a.u+'/checkin',{eventId:event.id},200,a.token);
+ await call('POST',b.u+'/checkin',{eventId:event.id},200,b.token);
+ await Promise.all([call('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:true,queued:1},200,a.token),call('POST','/api/ingest/heartbeat',{eventId:event.id,foldersOk:false,queued:3},200,b.token)]);
+ await Promise.all([call('POST',url+'/photos',jpeg('a'),201,a.token,a.s.id),call('POST',url+'/photos',jpeg('b'),201,b.token,b.s.id)]);
+ await call('POST',url+'/photos',jpeg('a'),409,b.token,b.s.id);
+ const m=await call('GET','/api/connect/devices');assert.equal(m.used,2);assert.equal(m.devices.length,2);
+ const ca=m.devices.find(x=>x.model==='r5'),ni=m.devices.find(x=>x.model==='z8');
+ assert.equal(ca.state,'online');assert.equal(ni.state,'folder-unavailable');assert.equal(ca.queued,1);assert.equal(ni.queued,3);
+ assert.equal(ca.photos,1);assert.equal(ni.photos,1);assert.ok(ca.lastPhotoAt);assert.ok(!JSON.stringify(m).includes(a.token));assert.ok(!JSON.stringify(m).includes(b.token));
+ now+=151000;assert.equal((await call('GET','/api/connect/devices')).devices[0].state,'unreachable');
+ await call('POST','/api/auth/signup',{name:'Other',email:'other@monitor.test',password:'other-test-password-123'},201);
+ assert.equal((await call('GET','/api/connect/devices')).devices.length,0);await call('DELETE','/api/auth/tokens/'+ca.id,undefined,403);
+ cookie=owner;await call('DELETE','/api/auth/tokens/'+ca.id);
+ assert.equal((await call('GET','/api/connect/devices')).used,1);await call('POST',url+'/photos',jpeg('revoked'),401,a.token,a.s.id);
+ assert.equal((await call('GET',url+'/photos')).photos.length,2);
+ await call('POST',url+'/end',{});assert.equal((await call('GET','/api/connect/devices')).devices[0].state,'event-closed');
+ const html=fs.readFileSync(path.join(__dirname,'../public/blueflame-admin.html'),'utf8'),start=html.indexOf('const cameraDeviceStates='),end=html.indexOf('function resetCameraDevices()',start);
+ const esc=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const ctx={esc,brandOf:()=>null,modelOf:()=>null,methodOf:()=>null,tr:x=>x,assert};
+ vm.runInNewContext(html.slice(start,end)+"\nconst h=deviceMonitorMarkup([{id:'t_test',label:'<script>',model:'',state:'online',photos:1,queued:3,eventName:'<img>'}]);assert.ok(h.includes('&lt;script&gt;'));assert.ok(h.includes('Uploader reporting'));assert.ok(!h.includes('<script>'));assert.ok(h.includes('Revoke credential'));",ctx);
+ console.log('PASS two independent device credentials, simultaneous uploads, no duplicate count, heartbeat states, cross-token check-in rejection, tenant isolation, revoke, event close and escaped monitoring UI');process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});

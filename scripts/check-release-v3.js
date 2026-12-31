@@ -18,8 +18,8 @@ try{
  let end=-1;for(let p=zip.length-22;p>=Math.max(0,zip.length-65557);p--)if(zip.readUInt32LE(p)===0x06054b50&&p+22+zip.readUInt16LE(p+20)===zip.length){end=p;break;}
  if(end<0)throw Error('ZIP end missing');let p=zip.readUInt32LE(end+16);const entries=new Map();
  for(let i=0;i<zip.readUInt16LE(end+10);i++){if(zip.readUInt32LE(p)!==0x02014b50)throw Error('ZIP index invalid');const n=zip.readUInt16LE(p+28),x=zip.readUInt16LE(p+30),c=zip.readUInt16LE(p+32),name=zip.toString('utf8',p+46,p+46+n).replace(/\\/g,'/');if(entries.has(name))throw Error('Duplicate ZIP entry');entries.set(name,{method:zip.readUInt16LE(p+10),compressed:zip.readUInt32LE(p+20),size:zip.readUInt32LE(p+24),offset:zip.readUInt32LE(p+42)});p+=46+n+x+c;}
- for(const name of ['watch-folder.js','ftp-bridge.js','camera-ftp-filesystem.js','delivery-compression.js']){
-  const a=entries.get(name);let equal=false;if(a&&a.size<=2*1024*1024&&zip.readUInt32LE(a.offset)===0x04034b50){const begin=a.offset+30+zip.readUInt16LE(a.offset+26)+zip.readUInt16LE(a.offset+28),raw=zip.subarray(begin,begin+a.compressed);const data=a.method===0?raw:a.method===8?zlib.inflateRawSync(raw,{maxOutputLength:2*1024*1024}):null;equal=!!data&&data.equals(fs.readFileSync(path.join(root,name)));}check('Packaged '+name+' matches current source',equal);
+ for(const name of ['watch-folder.js','ftp-bridge.js','camera-ftp-filesystem.js','delivery-compression.js','mobile-mtp-runner.js','mobile-mtp-import.ps1']){
+  const a=entries.get(name);let equal=false;if(a&&a.size<=2*1024*1024&&zip.readUInt32LE(a.offset)===0x04034b50){const begin=a.offset+30+zip.readUInt16LE(a.offset+26)+zip.readUInt16LE(a.offset+28),raw=zip.subarray(begin,begin+a.compressed);const data=a.method===0?raw:a.method===8?zlib.inflateRawSync(raw,{maxOutputLength:2*1024*1024}):null;equal=!!data&&data.equals(fs.readFileSync(path.join(root,name.endsWith(".ps1")?"scripts":"",name)));}check('Packaged '+name+' matches current source',equal);
  }
  check('Windows installer embeds exact current ZIP',exe.indexOf(zip)>=0);
 }catch{check('Camera release archives readable',false);}

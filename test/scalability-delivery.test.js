@@ -45,6 +45,18 @@ async function batch(label,n,fn){const start=performance.now(),times=[];const re
   batch('8 concurrent ZIP downloads, 12 original photos each',8,async i=>{const m=matches[i+12],zip=await download('zip','POST',guest+'/zip',{k:m.k,ids:m.photos.map(p=>p.id)});assert.equal(zip.readUInt32LE(0),0x04034b50);for(const original of originals)assert.ok(zip.includes(original),'ZIP must contain exact original bytes');})
  ]);
  console.log(JSON.stringify({downloadQueueRetries:downloadRetries}));
+ // A new match can be beyond the currently visible page; the count must use
+ // the full prior capability, and a non-matching upload must not trigger it.
+ const first=await json('POST',guest+'/match',{d,pageSize:1},200,{cookie:''});
+ const late=await json('POST',route+'/photos',await sharp({create:{width:64,height:64,channels:3,background:'#aa3421'}}).jpeg().toBuffer(),201,{...auth,'x-filename':'new-match.jpg'});
+ await json('POST','/api/photos/'+late.photo.id+'/faces',{faces:[{d}]});
+ const other=await json('POST',route+'/photos',await sharp({create:{width:64,height:64,channels:3,background:'#eea332'}}).jpeg().toBuffer(),201,{...auth,'x-filename':'non-match.jpg'});
+ await json('POST','/api/photos/'+other.photo.id+'/faces',{faces:[{d:d.map(x=>x+0.8)}]});
+ const fresh=await json('POST',guest+'/match',{d,previousK:first.k,pageSize:1},200,{cookie:''});
+ assert.equal(fresh.newMatches,1);assert.equal(fresh.matchedTotal,13);assert.ok(fresh.rev>first.rev);assert.ok(fresh.newIds.every(id=>id===late.photo.id));
+ const unchanged=await json('POST',guest+'/match',{d,previousK:fresh.k},200,{cookie:''});assert.equal(unchanged.newMatches,0);
+ const stale=await json('POST',guest+'/match',{d,previousK:'0'.repeat(32)},200,{cookie:''});assert.equal(stale.newMatches,null);assert.deepEqual(stale.newIds,[]);
+ console.log('PASS live match notifications: paginated previous results, new true match, unrelated photo, duplicate and invalid previous ticket.');
  await json('DELETE',route);assert.equal(fs.readdirSync(path.join(dir,'photos')).length,0);
  console.log('PASS concurrent camera upload, guest matching, dashboard reads, byte-exact originals/ZIPs and event cleanup; synthetic local fixture, not production capacity.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>{if(path.dirname(path.resolve(dir))===root&&path.basename(dir).startsWith('pc-delivery-load-'))fs.rmSync(dir,{recursive:true,force:true});process.exit(process.exitCode||0);});

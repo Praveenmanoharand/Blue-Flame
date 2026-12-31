@@ -1,0 +1,8 @@
+{
+  "name": "piccatchy-sftp-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "engines": { "node": ">=20.9.0" },
+  "scripts": { "start": "node server.js", "test": "node wire-test.js && node multi-test.js && node security-test.js && node capacity-test.js" },
+  "dependencies": { "ssh2": "1.17.0" }
+}

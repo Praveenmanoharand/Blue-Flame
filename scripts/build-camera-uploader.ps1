@@ -3,8 +3,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $root 'camera-uploader-package'
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
-$files = @('watch-folder.js','ftp-bridge.js','camera-ftp-filesystem.js','delivery-compression.js')
+$files = @('watch-folder.js','ftp-bridge.js','camera-ftp-filesystem.js','delivery-compression.js','mobile-mtp-runner.js')
 foreach($name in $files){ Copy-Item -LiteralPath (Join-Path $root $name) -Destination $stage -Force }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'mobile-mtp-import.ps1') -Destination $stage -Force
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'camera-uploader-readme.txt') -Destination (Join-Path $stage 'README.txt') -Force
 $vendor = Join-Path $stage 'vendor/camera-ftp'
 New-Item -ItemType Directory -Force -Path $vendor | Out-Null
@@ -35,7 +36,7 @@ foreach($dep in @('sharp','detect-libc','semver','@img/colour','@img/sharp-win32
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
   Copy-Item -Path (Join-Path $root "node_modules/$dep/*") -Destination $dest -Recurse -Force
 }
-$entries = @($files + 'README.txt' + 'package.json' + 'package-lock.json' + 'vendor' + 'PicCatchyConnect.exe' + 'node_modules' | ForEach-Object {Join-Path $stage $_})
+$entries = @($files + 'mobile-mtp-import.ps1' + 'README.txt' + 'package.json' + 'package-lock.json' + 'vendor' + 'PicCatchyConnect.exe' + 'node_modules' | ForEach-Object {Join-Path $stage $_})
 Compress-Archive -LiteralPath $entries -DestinationPath (Join-Path $root 'public/blueflame-camera-uploader.zip') -Force
 Write-Host 'PicCatchy uploader bundle rebuilt.'
 $installer=Join-Path $root 'public/piccatchy-connect-setup.exe'

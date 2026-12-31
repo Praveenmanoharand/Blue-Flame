@@ -39,3 +39,15 @@ test-results/
 # Keep the original standalone sample design out of deployed site bundles.
 design-source/
 public/super-dashboard.html
+
+# SFTP gateway host keys and local credentials must never enter Git.
+sftp-gateway/keys/
+sftp-gateway/*.pem
+sftp-gateway/*.key
+
+# Android local development artifacts
+android-connect/.gradle/
+android-connect/local.properties
+android-connect/**/build/
+android-connect/*.jks
+android-connect/*.keystore

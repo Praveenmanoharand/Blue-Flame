@@ -1,6 +1,21 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../public/vowlens.html'),'utf8');
+// Exercise the actual refresh controller: notifications are capability-wide,
+// not based on the currently loaded page, and hidden-tab races cannot consume a revision.
+async function liveNotificationTest(){
+ const notices=[],connection={hidden:true},document={hidden:false,body:{dataset:{s:'res'}}};
+ let hideOnMatch=true,matchCalls=0;
+ const c=vm.createContext({document,liveBusy:false,fnBusy:false,busy:false,downloadPlan:null,fnRequest:0,DESC:[0],TOKEN:'event',TICKET:'old',matchedTotal:2,lastRev:1,fnSel:'',GUEST_PAGE:1,photos:[{id:'a'}],sel:new Set([0]),fav:new Set([0]),FN_COUNTS:{},FN_TOTAL:2,nextOffset:null,
+  $:id=>id==='lb'?{classList:{contains:()=>false}}:connection,asPhoto:x=>x,pageState:r=>{c.matchedTotal=r.matchedTotal;},grid:()=>{},upd:()=>{},toast:n=>notices.push(n),T:(key,args)=>args?.n,confetti:()=>{},
+  gapi:async(method,path,body)=>{if(method==='GET')return {rev:2};matchCalls++;assert.equal(body.previousK,'old');if(hideOnMatch)document.hidden=true;return {k:'new',rev:2,photos:[{id:'a'}],matchedTotal:3,total:3,newMatches:1,newIds:[],nextOffset:1};}});
+ const start=html.indexOf('async function liveRefresh()'),end=html.indexOf('async function stampWatermark',start);assert.ok(start>=0&&end>start);vm.runInContext(html.slice(start,end),c);
+ await c.liveRefresh();assert.equal(c.lastRev,1);assert.equal(c.TICKET,'old');assert.equal(notices.length,0);
+ document.hidden=false;hideOnMatch=false;await c.liveRefresh();assert.equal(c.lastRev,2);assert.equal(c.TICKET,'new');assert.deepEqual(notices,[1]);assert.equal(c.photos[0].isNew,false);assert.ok(c.sel.has(0)&&c.fav.has(0));
+ await c.liveRefresh();assert.equal(matchCalls,2);assert.deepEqual(notices,[1]);
+ console.log('PASS live notification controller: hidden-tab race, off-page match count, preserved selection and no duplicate notice.');
+}
+liveNotificationTest().catch(e=>{console.error(e);process.exitCode=1;});
 const guestInitStart=html.indexOf('const GUEST_DEMO='),guestInitEnd=html.indexOf('const DEMO_MATCHES=',guestInitStart);
 assert.ok(guestInitStart>=0&&guestInitEnd>guestInitStart);
 function guestInit(protocol,search,config){return vm.runInNewContext(html.slice(guestInitStart,guestInitEnd)+'\n;({demo:GUEST_DEMO,event:EVENT,contact:CONTACT})',{location:{protocol,search},URLSearchParams,localStorage:{getItem:()=>JSON.stringify(config)}})}
