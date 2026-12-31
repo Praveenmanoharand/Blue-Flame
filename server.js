@@ -700,7 +700,7 @@ function mobileWirelessFor(uid){
  if(mobileWirelessTestEmail&&String(u.email||'').toLowerCase()!==mobileWirelessTestEmail)return false;
  if(!IS_VERCEL)return true;
  if(!mobileWirelessTestEmail||PG_PHOTOS||!s3Store||!getPlanEnt(uid).features.r2FullRes)return false;
- try{const url=new URL(s3Store.endpointOrigin);return url.protocol==='https:'&&(!url.port||url.port==='443')&&(url.hostname==='storage.tigris.dev'||url.hostname.endsWith('.storage.tigris.dev'));}catch{return false;}
+ return require('./s3').isTigrisHttpsOrigin(s3Store.endpointOrigin);
 }
 const activeCameraToken=(t,at)=>t.kind==='mobile'?Number.isSafeInteger(t.expires)&&t.expires>at:sftpAuth.active(t,at);
 const activeUploadTokens=uid=>(db.tokens||[]).filter(t=>(t.uid||'')===(uid||'')&&activeCameraToken(t,now()));

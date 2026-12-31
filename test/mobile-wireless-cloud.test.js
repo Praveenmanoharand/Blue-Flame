@@ -4,7 +4,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),os=require('nod
 const keep=/^(PATH|PATHEXT|SYSTEMROOT|WINDIR|TEMP|TMP|USERPROFILE|HOME|APPDATA|LOCALAPPDATA)$/i;
 for(const key of Object.keys(process.env))if(!keep.test(key))delete process.env[key];
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'pc-mobile-cloud-mock-'));
-Object.assign(process.env,{DATA_DIR:dir,PHOTO_STORAGE:'auto',APP_MODE:'both',ADMIN_EMAIL:'mobile@fixture.test',ADMIN_PASSWORD:'fixture-password-123',SESSION_SECRET:crypto.randomBytes(32).toString('hex'),PC_MOBILE_WIRELESS_ENABLED:'1',PC_MOBILE_WIRELESS_TEST_EMAIL:'mobile@fixture.test',S3_BUCKET:'mock-bucket',S3_ENDPOINT:'https://storage.invalid',S3_ACCESS_KEY:'synthetic',S3_SECRET_KEY:'synthetic',S3_REGION:'auto'});
+Object.assign(process.env,{DATA_DIR:dir,PHOTO_STORAGE:'auto',APP_MODE:'both',ADMIN_EMAIL:'mobile@fixture.test',ADMIN_PASSWORD:'fixture-password-123',SESSION_SECRET:crypto.randomBytes(32).toString('hex'),PC_MOBILE_WIRELESS_ENABLED:'1',PC_MOBILE_WIRELESS_TEST_EMAIL:'mobile@fixture.test',S3_BUCKET:'mock-bucket',S3_ENDPOINT:'https://t3.storage.dev',S3_ACCESS_KEY:'synthetic',S3_SECRET_KEY:'synthetic',S3_REGION:'auto'});
 fs.writeFileSync(path.join(dir,'db.json'),JSON.stringify({billing:{plan:'studio',status:'active',cycle:'monthly',currentEnd:Date.now()+86400000}}));
 const transport=require('./offline-transport').createTransport,objects=new Map();
 const etag=b=>'"'+crypto.createHash('md5').update(b).digest('hex')+'"';
@@ -35,7 +35,7 @@ async function call(method,url,body,status=200,token){
  const token=await issue(),other=await issue();
  const bytes=await require('sharp')({create:{width:96,height:64,channels:3,background:'#5544aa'}}).jpeg().toBuffer();
  const hash=crypto.createHash('sha256').update(bytes).digest('hex'),meta={size:bytes.length,hash,mime:'image/jpeg',name:'synthetic.jpg'};
- const pre=await (await call('POST',base+'/presign',meta,200,token)).json();assert.equal(pre.direct,true);
+ const pre=await (await call('POST',base+'/presign',meta,200,token)).json();assert.equal(pre.direct,true);assert.equal(new URL(pre.uploadUrl).hostname,"t3.storage.dev");
  const payload={...meta,photoId:pre.photoId,uploadTicket:pre.uploadTicket};
  await call('POST',base+'/complete',payload,503,token); // stage missing: retry required
  await global.fetch(pre.uploadUrl,{method:'PUT',body:bytes});

@@ -54,7 +54,7 @@ final class WirelessClient {
     private static byte[] json(JSONObject value){return value.toString().getBytes(StandardCharsets.UTF_8);}
     private static Reply request(String url,String method,String token,byte[] bytes,String filename,boolean storage)throws Exception{
         URL u=new URL(url);
-        if(storage){String host=u.getHost().toLowerCase(java.util.Locale.ROOT);if(!"https".equals(u.getProtocol())||u.getUserInfo()!=null||(u.getPort()!=-1&&u.getPort()!=443)||!(host.equals("storage.tigris.dev")||host.endsWith(".storage.tigris.dev")))throw new SecurityException("Unapproved cloud storage origin");}
+        if(storage&&!StorageOrigin.allowed(u))throw new SecurityException("Unapproved cloud storage origin");
         HttpURLConnection c=(HttpURLConnection)u.openConnection();
         try{
             c.setConnectTimeout(10000);c.setReadTimeout(20000);c.setInstanceFollowRedirects(false);c.setUseCaches(false);c.setRequestMethod(method);

@@ -97,4 +97,12 @@ function createStore(c) {
     },
   };
 }
-module.exports = { sign, presignUrl, createStore };
+// Only known Tigris HTTPS hosts; callers must still validate the signed ticket.
+function isTigrisHttpsOrigin(value) {
+  try {
+    const u = new URL(value);
+    return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443') &&
+      (u.hostname === 't3.storage.dev' || u.hostname === 'storage.tigris.dev' || u.hostname.endsWith('.storage.tigris.dev'));
+  } catch { return false; }
+}
+module.exports = { sign, presignUrl, createStore, isTigrisHttpsOrigin };
